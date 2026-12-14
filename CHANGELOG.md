@@ -1,3 +1,32 @@
+## [0.4.0] - undated
+
+### All platforms
+**Breaking**
+- A model's `raw` is a `Map<String, Object?>?` and is `null` unless `PlexClient.keepRaw` is on. 50 held pages of 1000 tracks took 224 MB with the map and take 30 MB without it. Code that reads `raw` fails to compile until it handles `null`. `PlexTranscodeDecision` keeps a non-null `raw`, because the library sends it back to the server. Events keep their frame.
+- `account.friends()` and `PlexFriend`, `streaming.universalVideoUrl()` and `transcoder.startUrl()`, deprecated in 0.3.1, are gone. plex.tv answers the friends route with `410 Gone`; `account.connectedUsers()` lists the users the account shares with. `streaming.startVideoTranscode()` and `startAudioTranscode()` start a transcode.
+- A GET sent while the same GET is in flight waits for that one's answer instead of going out again (see Added). A test that counts requests to a fake server sees one where it saw two.
+
+**Added**
+- `PlexClient.keepRaw`: whether models keep the JSON they were read from, for every client on the isolate. It reaches the background isolate a large answer is parsed on.
+- `PlexClient(coalesceGets:)`, on by default: concurrent callers of one GET, with the same URL, headers and token, share a single request. Each caller gets its own copy of the answer. Cancelling one caller leaves the others waiting, and the request is aborted only when every caller has cancelled. A write (`POST`, `PUT`, `DELETE`) sends what follows it alone, so a read after a write never gets an answer from before it. While the token is being renewed, every GET goes alone. `false` sends every GET on its own. `request()` and `requestJson()` take `coalesce: false` for a single GET; `authNonce()` uses it.
+- `server.myPlexStatus()` reads `GET /myplex/account` as a `PlexMyPlexStatus`: sign-in and mapping state, public and private address and port, subscription, and `reachabilityPending`, which PMS 1.43.6 adds.
+- `preferences.settings()` reads `GET /:/settings` (PMS 1.43.6; `404` before). It is read-only and not a superset of `/:/prefs`: three of its ids replace five there, and `set()` answers `400` to them. The Server topic has the table.
+- `PlexSetting` reads both shapes, with `category`, `requiresPlexPass` and `dependsOn`; `defaultValue`, `hidden`, `advanced` and `enumValues` come from either.
+
+**Changed**
+- A calendar date and an ISO timestamp are read without `DateTime.tryParse`: an album page builds in about a seventh of the time (100 albums, AOT: 731 µs before, 99 µs after). Any other shape still goes through `DateTime.tryParse`.
+
+### Docs
+- The Raw requests topic has a section on `raw` and `keepRaw`.
+- The Client and sign-in topic's options table names `maxConnectionsPerHost` and `coalesceGets`, and says what cancelling a joined GET does.
+- The Errors and paging topic gives the 503 sequence of a real PMS 1.43.6 database migration: `migrating` 1/3, then `optimizing` 3/3, then the state alone, with `Retry-After: 5`.
+- The Library topic says why the hubs take no `excludeElements` or `excludeFields`: on PMS 1.43.2 and 1.43.6, excluding `Media` made them larger, and every exclusion together saved 3-4%.
+
+### Tests and CI
+- The integration suite also ran against PMS 1.43.6.11212; `PLEX_BOOTSTRAP_CACHE` points it at a second stack.
+- `PlexMaintenance` is tested on the 503 bodies of a real 1.43.6 migration, in JSON and XML.
+- `keepRaw` is tested on the caller's isolate and on the background one.
+
 ## [0.3.3] - 14-12-2026
 
 ### All platforms

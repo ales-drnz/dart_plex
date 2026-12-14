@@ -1,3 +1,62 @@
+# Migrating to 0.4.0
+
+0.4.0 has three changes that can break code written for 0.3.3: the
+`raw` map is off by default, the members deprecated in 0.3 are
+gone, and concurrent identical GETs share one request.
+
+## The `raw` map
+
+Every model's `raw` is now `Map<String, Object?>?`, and it is `null`
+unless you turn it on. A page of `PlexMetadata` kept the whole decoded body
+beside its typed fields; 50 held pages of 1000 tracks now take about a
+tenth of the memory.
+
+Code that reads `raw` stops compiling. If it reads a field the models
+type, use the typed field. Otherwise turn the map on, once, before the
+requests whose models need it:
+
+```dart
+PlexClient.keepRaw = true;
+```
+
+| 0.3.3 | 0.4.0 |
+| --- | --- |
+| `item.raw['Field']` | `item.raw?['Field']`, with `PlexClient.keepRaw = true` |
+| `expect(model.raw, …)` in a test | set `PlexClient.keepRaw = true` in `setUpAll` |
+| `PlexMetadata(…, raw: {})` built in code | `raw` is optional: leave it out |
+
+`keepRaw` holds for every client on the isolate, and the connection
+carries it to the background isolate a large answer is parsed on. A
+model you build with `fromJson()` follows it too. Events keep their
+`raw` frame either way, and so does `PlexTranscodeDecision`, whose map the library sends
+back.
+
+## Removed
+
+| 0.3.x | 0.4.0 |
+| --- | --- |
+| `plex.account.friends()` and `PlexFriend` | Nothing: plex.tv answers the route with `410 Gone`. `plex.account.connectedUsers()` lists the users the account shares with. |
+| `plex.streaming.universalVideoUrl(…)` | `await plex.streaming.startVideoTranscode(…)`, which makes the decision PMS needs before the start |
+| `plex.transcoder.startUrl(…)` | `plex.streaming.startVideoTranscode(…)` or `startAudioTranscode(…)` |
+
+## Concurrent GETs
+
+A GET sent while the same GET is in flight, with the same URL, headers
+and token, no longer goes out again: it waits for the first one's
+answer, and each caller gets its own copy. Cancelling one caller leaves
+the others waiting. A write sends what follows it alone, so a read after
+a write never gets an answer from before it.
+
+Nothing changes for an app, apart from fewer requests. A test that
+counts requests to a fake server, or a fake that answers the same GET
+differently each time, can see one request where it saw two. Turn it
+off for the whole client, or for one call:
+
+```dart
+final plex = PlexClient(credentials: credentials, coalesceGets: false);
+await plex.request<Map<String, Object?>>('/path', coalesce: false);
+```
+
 # Migrating to 0.3.1
 
 0.3.1 changes no signature. Three members are deprecated, two enum
