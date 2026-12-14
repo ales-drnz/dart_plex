@@ -1,3 +1,22 @@
+## [0.3.3] - undated
+
+### All platforms
+**Added**
+- `PlexException.maintenance` reads the body of the `503` a server answers during startup maintenance (documented from PMS 1.43.6), JSON or XML, as a `PlexMaintenance`: `state`, `phase`, `step` of `totalSteps`, `progress`, `elapsed` and the localized `status`. `null` for any other answer. `PlexMaintenanceState` and `PlexMaintenancePhase` keep a value they do not name.
+- `findConnection(grace:)` and `connectToResource(grace:)`: how long better-ranked connections still get once one has answered, 400 ms by default; `null` waits for them until the timeout.
+- A failover recipe in the Client and sign-in topic: on a `connection` or `timeout` error, `connectToResource()` again and retry the call.
+
+**Fixed**
+- `findConnection()` and `connectToResource()` no longer wait the whole timeout, 10 s by default, for a better-ranked address that accepts and stays silent, such as a Docker bridge address the server lists among its local ones, when another has answered. It costs the grace.
+
+**Changed**
+- The Playback topic says what PMS 1.43.6 changes in play queues: a window can come back short, and the selected item and playlist ids can be absent. The models already read them as optional.
+
+### Tests and CI
+- The weekly upstream check fails when the community spec has operations the pinned one lacks, or the other way round: it printed them in a passing run. It is tagged `network`, so a plain `dart test` never reaches the network.
+- The integration stack defaults to PMS 1.43.6.11212.
+- `findConnection()`'s grace is tested against local servers, one of them silent.
+
 ## [0.3.2] - 14-11-2026
 
 ### All platforms
