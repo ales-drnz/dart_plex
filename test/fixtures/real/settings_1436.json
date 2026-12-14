@@ -1,0 +1,170 @@
+{
+ "MediaContainer": {
+  "size": 8,
+  "Setting": [
+   {
+    "id": "FriendlyName",
+    "type": "text",
+    "label": "Friendly name",
+    "summary": "This name will be used to identify this media server to other computers on your network. If you leave it blank, your computer's name will be used instead.",
+    "value": "",
+    "defaultValue": "",
+    "category": "identity",
+    "group": "general"
+   },
+   {
+    "id": "watchMusicSections",
+    "type": "bool",
+    "label": "Include music libraries in automatic updates",
+    "summary": "Linux systems limit the maximum number of watched directories; this may cause problems with large music libraries.",
+    "defaultValue": false,
+    "category": "scanning",
+    "group": "library",
+    "Flags": {
+     "advanced": true
+    },
+    "DependsOn": [
+     {
+      "id": "FSEventLibraryUpdatesEnabled",
+      "value": true
+     }
+    ]
+   },
+   {
+    "id": "ScheduledLibraryUpdateInterval",
+    "type": "int",
+    "label": "Library scan interval",
+    "summary": "Trigger library scans at regular intervals. Choose never to turn off these scans. Works with or without automatic library scanning enabled.",
+    "defaultValue": 0,
+    "category": "scanning",
+    "group": "library",
+    "Enum": [
+     {
+      "value": 0,
+      "label": "never"
+     },
+     {
+      "value": 900,
+      "label": "every 15 minutes"
+     },
+     {
+      "value": 1800,
+      "label": "every 30 minutes"
+     },
+     {
+      "value": 3600,
+      "label": "hourly"
+     },
+     {
+      "value": 7200,
+      "label": "every 2 hours"
+     },
+     {
+      "value": 21600,
+      "label": "every 6 hours"
+     },
+     {
+      "value": 43200,
+      "label": "every 12 hours"
+     },
+     {
+      "value": 86400,
+      "label": "daily"
+     }
+    ]
+   },
+   {
+    "id": "LibraryVideoPlayedAtBehaviour",
+    "type": "text",
+    "label": "Video play completion behaviour",
+    "summary": "Decide whether to use end credits markers to determine the 'watched' state of video items. When markers are not available the selected threshold percentage will be used.",
+    "defaultValue": "3",
+    "category": "watchState",
+    "group": "library",
+    "Flags": {
+     "advanced": true,
+     "plexPass": true
+    },
+    "Limitation": [
+     {
+      "type": "plexPass"
+     }
+    ],
+    "Enum": [
+     {
+      "value": "0",
+      "label": "at selected threshold percentage"
+     },
+     {
+      "value": "1",
+      "label": "at final credits marker position"
+     },
+     {
+      "value": "2",
+      "label": "at first credits marker position"
+     }
+    ]
+   },
+   {
+    "id": "allowedNetworks",
+    "type": "text",
+    "label": "List of IP addresses and networks that are allowed without auth",
+    "summary": "Comma separated list of IP addresses or IP/netmask entries for networks that are allowed to access Plex Media Server without logging in. When the server is signed out and this value is set, only localhost and addresses on this list will be allowed.",
+    "value": "",
+    "defaultValue": "",
+    "category": "security",
+    "group": "network",
+    "Flags": {
+     "advanced": true
+    }
+   },
+   {
+    "id": "ButlerSchedule",
+    "type": "range",
+    "rangeElementType": "int",
+    "label": "Scheduled task window",
+    "summary": "The times of day between which the server runs background maintenance tasks.",
+    "acceptsUnlistedValues": true,
+    "category": "schedule",
+    "group": "butler",
+    "defaultValue": {
+     "start": 7200,
+     "end": 18000
+    },
+    "Enum": [
+     {
+      "value": 0,
+      "label": "0:00"
+     },
+     {
+      "value": 3600,
+      "label": "1:00"
+     },
+     {
+      "value": 7200,
+      "label": "2:00"
+     }
+    ]
+   },
+   {
+    "id": "allowMediaDeletionLanOnly",
+    "type": "bool",
+    "defaultValue": false,
+    "group": "library",
+    "Flags": {
+     "hidden": true
+    }
+   },
+   {
+    "id": "MachineIdentifier",
+    "type": "text",
+    "label": "A unique identifier for the machine",
+    "value": "00000000-0000-0000-0000-000000000000",
+    "defaultValue": "",
+    "Flags": {
+     "hidden": true
+    }
+   }
+  ]
+ }
+}

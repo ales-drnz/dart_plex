@@ -21,6 +21,19 @@ again. `info()` adds `friendlyName`, `platform`, `platformVersion`,
 returns `false` instead of throwing; call `identity()` to see why a
 server is unreachable.
 
+```dart
+final myPlex = await plex.server.myPlexStatus(); // admin only
+if (myPlex.reachabilityPending ?? false) {
+  // PMS 1.43.6+: the remote access check is still running.
+}
+print('${myPlex.signInState} ${myPlex.mappingState} ${myPlex.mappingError}');
+```
+
+`myPlexStatus()` reads `/myplex/account`: the server's plex.tv sign-in and
+its remote access mapping. `reachabilityPending` is `null` from a server
+older than PMS 1.43.6, which does not send it; 1.43.6 also leaves out the
+public and private address until the server is mapped.
+
 ## Activities, butler tasks and settings
 
 ```dart
@@ -42,6 +55,22 @@ print('${settings.length} settings, previous name ${name?.value}');
 
 `butler.stop()`, `startAll()` and `stopAll()` control the other
 maintenance tasks.
+
+From PMS 1.43.6, `preferences.settings()` reads `/:/settings`, the list
+a settings screen is built from: each `PlexSetting` adds its `category`,
+`requiresPlexPass` and `dependsOn`, and its `enumValues` come from the
+server's `Enum`. A preference left at its default has no `value` there;
+`defaultValue` has it. An older server answers `404`.
+
+`settings()` is not `all()` with more fields. It lists preferences that
+`all()` leaves out, and three of its own merge older ones that `set()`
+must be given instead (`set()` answers `400` to the new ids):
+
+| `settings()` | `set()` |
+| --- | --- |
+| `ButlerSchedule`, a `range` | `ButlerStartHour`, `ButlerEndHour` |
+| `loggingLevel` | `logDebug`, `LogVerbose` |
+| `ScheduledLibraryUpdateInterval`, `0` for never | `ScheduledLibraryUpdatesEnabled` and `ScheduledLibraryUpdateInterval` |
 
 ## Administration
 

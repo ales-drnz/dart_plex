@@ -64,5 +64,84 @@ void main() {
       final jobs = await plex.server.backgroundTasks();
       expect((jobs.single.progress, jobs.single.generatorId), (42.5, 3));
     });
+
+    test('myPlexStatus on PMS 1.43.6: reachabilityPending, no addresses '
+        'until mapped', () async {
+      answer(realFixture('myplex_account_1436'));
+      final m = await plex.server.myPlexStatus();
+      expect(adapter.last!.path, endsWith('/myplex/account'));
+      expect(m.reachabilityPending, isFalse);
+      expect((m.mappingState, m.mappingError), ('unknown', ''));
+      expect(m.signInState, 'ok');
+      expect((m.publicAddress, m.publicPort), (null, null));
+      expect(m.subscriptionActive, isFalse);
+      expect(m.subscriptionFeatures, hasLength(2));
+    });
+
+    test('myPlexStatus on PMS 1.43.2: no reachabilityPending', () async {
+      answer(realFixture('myplex_account'));
+      final m = await plex.server.myPlexStatus();
+      expect(m.reachabilityPending, isNull);
+      expect((m.mappingState, m.mappingError), ('mapped', 'unreachable'));
+      expect((m.publicAddress, m.publicPort), ('', 0));
+    });
+
+    test('myPlexStatus reads the XML attributes', () async {
+      final m = PlexMyPlexStatus.fromJson(const {
+        'reachabilityPending': '1',
+        'subscriptionActive': '0',
+        'publicPort': '32400',
+      });
+      expect(m.reachabilityPending, isTrue);
+      expect(m.subscriptionActive, isFalse);
+      expect(m.publicPort, 32400);
+    });
+
+    test('preferences.settings reads /:/settings (PMS 1.43.6)', () async {
+      answer(realFixture('settings_1436'));
+      final all = await plex.preferences.settings();
+      expect(adapter.last!.path, endsWith('/:/settings'));
+      final byId = {for (final s in all) s.id: s};
+
+      final interval = byId['ScheduledLibraryUpdateInterval']!;
+      expect((interval.type, interval.defaultValue), ('int', 0));
+      expect(interval.value, isNull, reason: 'left at its default');
+      expect(interval.enumValues['900'], 'every 15 minutes');
+      expect((interval.group, interval.category), ('library', 'scanning'));
+
+      final watch = byId['watchMusicSections']!;
+      expect(watch.advanced, isTrue);
+      expect(watch.dependsOn, {'FSEventLibraryUpdatesEnabled': true});
+
+      final played = byId['LibraryVideoPlayedAtBehaviour']!;
+      expect(played.requiresPlexPass, isTrue);
+      expect(played.defaultValue, '3');
+
+      expect(byId['ButlerSchedule']!.type, 'range');
+      expect(byId['ButlerSchedule']!.defaultValue, {
+        'start': 7200,
+        'end': 18000,
+      });
+      expect(byId['MachineIdentifier']!.hidden, isTrue);
+      expect(byId['MachineIdentifier']!.value, isNotNull);
+      expect(byId['FriendlyName']!.requiresPlexPass, isFalse);
+    });
+
+    test('a /:/prefs entry reads as before', () {
+      final s = PlexSetting.fromJson(const {
+        'id': 'ScheduledLibraryUpdateInterval',
+        'type': 'int',
+        'default': 3600,
+        'value': 3600,
+        'hidden': false,
+        'advanced': true,
+        'group': 'library',
+        'enumValues': '900:every 15 minutes|3600:hourly',
+      });
+      expect((s.defaultValue, s.value, s.advanced), (3600, 3600, true));
+      expect(s.enumValues, {'900': 'every 15 minutes', '3600': 'hourly'});
+      expect((s.category, s.requiresPlexPass), (null, false));
+      expect(s.dependsOn, isEmpty);
+    });
   });
 }

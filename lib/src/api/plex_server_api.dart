@@ -54,6 +54,21 @@ class PlexServerApi {
     }
   }
 
+  /// `GET /myplex/account` — the server's own view of its plex.tv
+  /// sign-in and remote access mapping. Admin only.
+  ///
+  /// From PMS 1.43.6, [PlexMyPlexStatus.reachabilityPending] says that a
+  /// reachability check is still running, so [PlexMyPlexStatus.mappingState]
+  /// is not final yet.
+  Future<PlexMyPlexStatus> myPlexStatus() => _http.requestJson(
+    '/myplex/account',
+    (json) => PlexMyPlexStatus.fromJson(
+      json is Map<String, Object?>
+          ? asObject(json['MyPlex']) ?? json
+          : const <String, Object?>{},
+    ),
+  );
+
   /// `GET /security/resources?source={s}` — fetch connection info
   /// for a source (used during cross-server playback negotiation).
   ///

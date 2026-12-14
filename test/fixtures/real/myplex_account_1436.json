@@ -1,0 +1,12 @@
+{
+ "MyPlex": {
+  "username": "user@example.com",
+  "mappingState": "unknown",
+  "mappingError": "",
+  "reachabilityPending": false,
+  "signInState": "ok",
+  "subscriptionFeatures": "00077925-6031-401b-8679-f6617ed0cec6,007fb90d-2224-4d24-bd42-e87ffde13558",
+  "subscriptionActive": false,
+  "subscriptionState": "Inactive"
+ }
+}

@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// @docImport '../plex_client.dart';
+/// @docImport '../plex_exception.dart';
 library;
 
 import '../models/plex_server_models.dart';
@@ -25,6 +26,25 @@ class PlexPreferencesApi {
   /// `GET /:/prefs` — every preference.
   Future<List<PlexSetting>> all() =>
       _http.requestJson('/:/prefs', itemsOf('Setting', PlexSetting.fromJson));
+
+  /// `GET /:/settings` (PMS 1.43.6 and later) — the preferences as a
+  /// settings screen shows them: each with its [PlexSetting.category],
+  /// whether it needs a Plex Pass, what it depends on, its allowed
+  /// values. A preference left at its default has no
+  /// [PlexSetting.value]. An older server answers `404`, a `notFound`
+  /// [PlexException].
+  ///
+  /// The list is read-only and is not [all] with more fields. On PMS
+  /// 1.43.6 it lists preferences that [all] leaves out, and three of its
+  /// own merge older ones, which [set] cannot write (`400`): write
+  /// `ButlerStartHour` and `ButlerEndHour` for `ButlerSchedule`,
+  /// `logDebug` and `LogVerbose` for `loggingLevel`, and
+  /// `ScheduledLibraryUpdatesEnabled` with `ScheduledLibraryUpdateInterval`,
+  /// whose `0` here means never.
+  Future<List<PlexSetting>> settings() => _http.requestJson(
+    '/:/settings',
+    itemsOf('Setting', PlexSetting.fromJson),
+  );
 
   /// `GET /:/prefs/get?id={id}` — fetch a single preference.
   ///

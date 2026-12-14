@@ -318,7 +318,14 @@ final class PlexButlerTask {
   );
 }
 
-/// One server preference (`/:/prefs` → `Setting`).
+/// One server preference: a `Setting` of `/:/prefs` or, from PMS 1.43.6,
+/// of `/:/settings`.
+///
+/// The two lists differ. `/:/settings` names the default `defaultValue`,
+/// puts `hidden`, `advanced` and `plexPass` under `Flags`, lists the
+/// allowed values as `Enum` objects, adds a [category] and [dependsOn],
+/// and sends `value` only for a preference set away from its default:
+/// there, a `null` [value] means [defaultValue].
 ///
 /// {@category Server}
 final class PlexSetting {
@@ -331,7 +338,7 @@ final class PlexSetting {
   /// Help text.
   final String? summary;
 
-  /// `bool`, `int`, `double` or `text`.
+  /// `bool`, `int`, `double`, `text` or, in `/:/settings`, `range`.
   final String type;
 
   /// The current value, as the server typed it.
@@ -349,8 +356,20 @@ final class PlexSetting {
   /// Settings group, e.g. `library`.
   final String? group;
 
-  /// The allowed values and their labels, parsed from `enumValues`
-  /// (`"never:never|asap:as soon as possible"`); empty when free-form.
+  /// The finer section within [group], e.g. `scanning` (`/:/settings`
+  /// only).
+  final String? category;
+
+  /// Needs a Plex Pass (`Flags.plexPass` in `/:/settings`).
+  final bool requiresPlexPass;
+
+  /// The preferences, and the values they need, for this one to apply
+  /// (`DependsOn` in `/:/settings`): `{FSEventLibraryUpdatesEnabled: true}`.
+  final Map<String, Object?> dependsOn;
+
+  /// The allowed values and their labels, from `enumValues`
+  /// (`"never:never|asap:as soon as possible"`) or `Enum`; empty when
+  /// free-form. Each value as a string.
   final Map<String, String> enumValues;
 
   /// The decoded entry.
@@ -369,9 +388,12 @@ final class PlexSetting {
     this.value,
     this.defaultValue,
     this.group,
+    this.category,
+    this.requiresPlexPass = false,
+    this.dependsOn = const {},
   });
 
-  /// Decodes a `Setting` entry.
+  /// Decodes a `Setting` entry of either list.
   factory PlexSetting.fromJson(Map<String, Object?> json) {
     final enums = <String, String>{};
     final rawEnums = json['enumValues'];
@@ -385,20 +407,119 @@ final class PlexSetting {
         }
       }
     }
+    for (final e in asObjectList(json['Enum'], (e) => e)) {
+      final value = asString(e['value']);
+      if (value != null) enums[value] = asString(e['label']) ?? value;
+    }
+    final flags = asObject(json['Flags']) ?? const <String, Object?>{};
     return PlexSetting(
       id: asString(json['id']) ?? '',
       label: asString(json['label']),
       summary: asString(json['summary']),
       type: asString(json['type']) ?? '',
       value: json['value'],
-      defaultValue: json['default'],
-      hidden: asBool(json['hidden']),
-      advanced: asBool(json['advanced']),
+      defaultValue: json.containsKey('default')
+          ? json['default']
+          : json['defaultValue'],
+      hidden: asBool(json['hidden'] ?? flags['hidden']),
+      advanced: asBool(json['advanced'] ?? flags['advanced']),
       group: asString(json['group']),
+      category: asString(json['category']),
+      requiresPlexPass: asBool(flags['plexPass']),
+      dependsOn: {
+        for (final d in asObjectList(json['DependsOn'], (d) => d))
+          ?asString(d['id']): d['value'],
+      },
       enumValues: enums,
       raw: json,
     );
   }
+}
+
+/// The server's plex.tv sign-in and remote access mapping
+/// (`GET /myplex/account` → `MyPlex`).
+///
+/// {@category Server}
+final class PlexMyPlexStatus {
+  /// The plex.tv account the server is signed in with.
+  final String? username;
+
+  /// `signInState`, e.g. `ok`.
+  final String? signInState;
+
+  /// `mappingState`: `mapped`, `unknown`, `failed`…
+  final String? mappingState;
+
+  /// `mappingError`, e.g. `unreachable`; empty or `null` when there is none.
+  final String? mappingError;
+
+  /// `reachabilityPending` (PMS 1.43.6 and later): a reachability check is
+  /// still running, so [mappingState] and [mappingError] may change. `null`
+  /// from a server that does not send it.
+  final bool? reachabilityPending;
+
+  /// The public address and port plex.tv sees, when the server sends them
+  /// (PMS 1.43.6 leaves them out until it is mapped).
+  final String? publicAddress;
+
+  /// See [publicAddress].
+  final int? publicPort;
+
+  /// The address and port the server listens on, when it sends them.
+  final String? privateAddress;
+
+  /// See [privateAddress].
+  final int? privatePort;
+
+  /// Whether the account has an active Plex Pass.
+  final bool subscriptionActive;
+
+  /// `subscriptionState`, e.g. `Active` or `Inactive`.
+  final String? subscriptionState;
+
+  /// The feature ids the account is entitled to.
+  final List<String> subscriptionFeatures;
+
+  /// The decoded `MyPlex` object.
+  final Map<String, Object?> raw;
+
+  /// Builds a status from already-parsed components.
+  const PlexMyPlexStatus({
+    required this.subscriptionActive,
+    required this.subscriptionFeatures,
+    required this.raw,
+    this.username,
+    this.signInState,
+    this.mappingState,
+    this.mappingError,
+    this.reachabilityPending,
+    this.publicAddress,
+    this.publicPort,
+    this.privateAddress,
+    this.privatePort,
+    this.subscriptionState,
+  });
+
+  /// Decodes a `MyPlex` object, in JSON or as the attributes of the XML
+  /// element.
+  factory PlexMyPlexStatus.fromJson(Map<String, Object?> json) =>
+      PlexMyPlexStatus(
+        username: asString(json['username']),
+        signInState: asString(json['signInState']),
+        mappingState: asString(json['mappingState']),
+        mappingError: asString(json['mappingError']),
+        reachabilityPending: json['reachabilityPending'] == null
+            ? null
+            : asBool(json['reachabilityPending']),
+        publicAddress: asString(json['publicAddress']),
+        publicPort: asInt(json['publicPort']),
+        privateAddress: asString(json['privateAddress']),
+        privatePort: asInt(json['privatePort']),
+        subscriptionActive: asBool(json['subscriptionActive']),
+        subscriptionState: asString(json['subscriptionState']),
+        subscriptionFeatures: asCsv(json['subscriptionFeatures']),
+        raw: json,
+      );
 }
 
 /// What a server in startup maintenance says it is doing, as in the

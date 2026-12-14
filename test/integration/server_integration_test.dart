@@ -11,6 +11,17 @@ import 'package:test/test.dart';
 import '_fixture.dart';
 
 /// Smoke tests for [PlexServerApi] against a live PMS.
+/// Whether [version] (`1.43.6.11212-fa660d0cd`) is at least [floor].
+bool _atLeast(String? version, List<int> floor) {
+  final parts = (version ?? '').split(RegExp(r'[.-]')).map(int.tryParse);
+  final have = parts.take(floor.length).toList();
+  for (var i = 0; i < floor.length; i++) {
+    final n = i < have.length ? have[i] ?? 0 : 0;
+    if (n != floor[i]) return n > floor[i];
+  }
+  return true;
+}
+
 void main() {
   group('Plex server', () {
     late PlexClient plex;
@@ -59,6 +70,69 @@ void main() {
     test('backgroundTasks is callable', () async {
       final bg = await plex.server.backgroundTasks();
       expect(bg, isA<List<PlexTranscodeJob>>());
+    });
+
+    test('myPlexStatus: reachabilityPending from PMS 1.43.6', () async {
+      final version = (await plex.server.identity()).version;
+      final m = await plex.server.myPlexStatus();
+      expect(m.signInState, 'ok');
+      expect(m.mappingState, isNotNull);
+      if (_atLeast(version, [1, 43, 6])) {
+        expect(m.reachabilityPending, isNotNull);
+      } else {
+        expect(m.reachabilityPending, isNull);
+      }
+    });
+
+    test('preferences.settings: /:/settings from PMS 1.43.6, 404 '
+        'before', () async {
+      final version = (await plex.server.identity()).version;
+      if (!_atLeast(version, [1, 43, 6])) {
+        await expectLater(
+          plex.preferences.settings(),
+          throwsA(
+            isA<PlexException>().having((e) => e.isNotFound, '404', true),
+          ),
+        );
+        return;
+      }
+      final settings = await plex.preferences.settings();
+      final prefs = await plex.preferences.all();
+      final byId = {for (final s in settings) s.id: s};
+      expect(byId['FriendlyName'], isNotNull);
+      expect(settings.where((s) => s.category != null), isNotEmpty);
+      expect(settings.where((s) => s.enumValues.isNotEmpty), isNotEmpty);
+      expect(settings.where((s) => s.dependsOn.isNotEmpty), isNotEmpty);
+      // The old list's preferences are all there, but for five that three
+      // of the new ones merge and one it leaves out (PMS 1.43.6).
+      expect(prefs.map((p) => p.id).where((id) => !byId.containsKey(id)), {
+        'ButlerStartHour',
+        'ButlerEndHour',
+        'logDebug',
+        'LogVerbose',
+        'ScheduledLibraryUpdatesEnabled',
+        '_CPU-TranscodeCountLimit',
+      });
+      expect(byId['ButlerSchedule']!.type, 'range');
+      expect(byId['loggingLevel']!.enumValues.keys, contains('debug'));
+    });
+
+    test('a library page has no mediaTagPrefix from PMS 1.43.6, and reads '
+        'the same', () async {
+      final version = (await plex.server.identity()).version;
+      final music = (await plex.library.sections()).firstWhere(
+        (s) => s.type == PlexLibraryType.music,
+      );
+      final page = await plex.library.allByType(
+        sectionId: music.id,
+        type: PlexMetadataType.track,
+      );
+      expect(page.items, isNotEmpty);
+      expect(page.items.first.title, isNotEmpty);
+      if (_atLeast(version, [1, 43, 6])) {
+        expect(page.raw.containsKey('mediaTagPrefix'), isFalse);
+        expect(page.raw.containsKey('mediaTagVersion'), isFalse);
+      }
     });
   }, skip: bootstrapSkipReason);
 }
