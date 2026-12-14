@@ -70,7 +70,10 @@ await plex.playlists.moveItem(
 `PlexMetadata.playlistItemId`, not the track's rating key, so a track
 listed twice loses or moves only the entry you name. Items read with
 `items()` carry it. Pass `size` (and `start`) to `items()` to read one
-page of a long playlist.
+page of a long playlist, and `excludeElements: ['Media']` for rows
+without their media, which are lighter but play only once read again
+(see the lighter pages in
+[Library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html)).
 
 ## Renaming and deleting
 

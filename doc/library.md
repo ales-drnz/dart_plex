@@ -251,6 +251,30 @@ page (see the page parameters in
 the server ignores it and answers in library order.
 `sectionAllLeaves(sectionId:)` returns every leaf of a section.
 
+### Lighter pages
+
+```dart
+// Track rows for a list screen, without their media.
+final rows = await plex.library.children(
+  ratingKey: album.ratingKey,
+  excludeElements: ['Media'],
+  excludeFields: ['summary'],
+);
+```
+
+`allByType()`, `albums()`, `children()`, `allLeaves()`, `grandchildren()`
+and `playlists.items()` take `excludeElements` (child elements such as
+`Media`, `Genre`, `Image`) and `excludeFields` (attributes such as
+`summary`, `thumb`), which the server leaves out of the answer. On PMS
+1.43.2 `excludeElements: ['Media']` took 21% off an album's tracks. It
+pays on leaves (tracks, episodes, movies): an album has no `Media`, and
+there the server sends `mediaCount` attributes instead, a few bytes
+more. A row without `Media` has no parts, streams or file details, so no
+stream or download URL comes from it: read the item again
+(`library.item()`) before playing it. `excludeFields` drops the
+container's attributes of that name as well as the rows'. There is no
+`includeFields`: PMS 1.43.2 ignores it.
+
 ## Recently added, A-Z index and autocomplete
 
 ```dart

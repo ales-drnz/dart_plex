@@ -66,6 +66,11 @@ class PlexLibraryApi
   /// Throws a [PlexException] of type [PlexErrorType.state] when two
   /// filters collide on the same query parameter, since only one of the
   /// two could survive into the request.
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
   Future<PlexMediaContainer<PlexMetadata>> allByType({
     required String sectionId,
     required PlexMetadataType type,
@@ -73,12 +78,15 @@ class PlexLibraryApi
     int size = 50,
     PlexSort? sort,
     List<PlexFilter> filters = const [],
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) async {
     final qp = <String, Object?>{
       'type': type.value,
       'X-Plex-Container-Start': start,
       'X-Plex-Container-Size': size,
       'sort': ?sort,
+      ...excludeQuery(elements: excludeElements, fields: excludeFields),
     };
     applyFilters(qp, filters);
     return _http.requestJson(
@@ -203,17 +211,25 @@ class PlexLibraryApi
   /// [sort] takes the section sort syntax, e.g. `PlexSort.year.desc` or
   /// `PlexSort.titleSort` (verified on PMS 1.43.2). For the number of
   /// children alone use [countChildren].
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
   Future<List<PlexMetadata>> children({
     required String ratingKey,
     int? start,
     int? size,
     PlexSort? sort,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) async {
     return _http.requestJson(
       '/library/metadata/${seg(ratingKey)}/children',
       queryParameters: {
         ...containerPage(start: start, size: size),
         'sort': ?sort,
+        ...excludeQuery(elements: excludeElements, fields: excludeFields),
       },
       itemsOf('Metadata', PlexMetadata.fromJson),
     );
@@ -236,14 +252,24 @@ class PlexLibraryApi
   /// [size] (with [start], default 0) reads one page. There is no `sort`:
   /// PMS 1.43.2 ignores it on this endpoint (verified) and answers in
   /// library order.
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
   Future<List<PlexMetadata>> allLeaves({
     required String ratingKey,
     int? start,
     int? size,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) async {
     return _http.requestJson(
       '/library/metadata/${seg(ratingKey)}/allLeaves',
-      queryParameters: containerPage(start: start, size: size),
+      queryParameters: {
+        ...containerPage(start: start, size: size),
+        ...excludeQuery(elements: excludeElements, fields: excludeFields),
+      },
       itemsOf('Metadata', PlexMetadata.fromJson),
     );
   }
@@ -252,14 +278,24 @@ class PlexLibraryApi
   /// — every track of an artist, in album order, without a request per
   /// album. Pages with [size] (and [start], default 0); verified on PMS
   /// 1.43.2.
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
   Future<List<PlexMetadata>> grandchildren({
     required String ratingKey,
     int? start,
     int? size,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) async {
     return _http.requestJson(
       '/library/metadata/${seg(ratingKey)}/grandchildren',
-      queryParameters: containerPage(start: start, size: size),
+      queryParameters: {
+        ...containerPage(start: start, size: size),
+        ...excludeQuery(elements: excludeElements, fields: excludeFields),
+      },
       itemsOf('Metadata', PlexMetadata.fromJson),
     );
   }
@@ -399,16 +435,24 @@ class PlexLibraryApi
   /// `/library/sections/{sectionId}/albums` — every album in a music
   /// section. Cheaper than `allByType(type: album)` when no sort or
   /// filter is needed.
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
   Future<PlexMediaContainer<PlexMetadata>> albums({
     required String sectionId,
     int start = 0,
     int size = 50,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) async {
     return _http.requestJson(
       '/library/sections/${seg(sectionId)}/albums',
       queryParameters: {
         'X-Plex-Container-Start': start,
         'X-Plex-Container-Size': size,
+        ...excludeQuery(elements: excludeElements, fields: excludeFields),
       },
       containerOf('Metadata', PlexMetadata.fromJson),
     );

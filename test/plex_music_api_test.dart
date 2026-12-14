@@ -211,6 +211,75 @@ void main() {
     });
   });
 
+  group('excludeElements and excludeFields', () {
+    test('are not sent when empty', () async {
+      await plex.library.children(ratingKey: '42');
+      await plex.library.allByType(
+        sectionId: '1',
+        type: PlexMetadataType.track,
+      );
+      expect(query().keys, isNot(contains('excludeElements')));
+      expect(query().keys, isNot(contains('excludeFields')));
+    });
+
+    test('travel comma-joined on every list route that takes them', () async {
+      const elements = ['Media', 'Genre'];
+      const fields = ['summary', 'thumb'];
+      final calls = <String, Future<Object?> Function()>{
+        '/library/sections/1/all': () => plex.library.allByType(
+          sectionId: '1',
+          type: PlexMetadataType.track,
+          excludeElements: elements,
+          excludeFields: fields,
+        ),
+        '/library/sections/1/albums': () => plex.library.albums(
+          sectionId: '1',
+          excludeElements: elements,
+          excludeFields: fields,
+        ),
+        '/library/metadata/2/children': () => plex.library.children(
+          ratingKey: '2',
+          excludeElements: elements,
+          excludeFields: fields,
+        ),
+        '/library/metadata/2/allLeaves': () => plex.library.allLeaves(
+          ratingKey: '2',
+          excludeElements: elements,
+          excludeFields: fields,
+        ),
+        '/library/metadata/2/grandchildren': () => plex.library.grandchildren(
+          ratingKey: '2',
+          excludeElements: elements,
+          excludeFields: fields,
+        ),
+        '/playlists/3/items': () => plex.playlists.items(
+          playlistId: '3',
+          excludeElements: elements,
+          excludeFields: fields,
+        ),
+      };
+      for (final MapEntry(key: path, value: call) in calls.entries) {
+        await call();
+        expect(adapter.lastRequest!.uri.path, path);
+        expect(query()['excludeElements'], 'Media,Genre', reason: path);
+        expect(query()['excludeFields'], 'summary,thumb', reason: path);
+      }
+    });
+
+    test('one without the other sends only that one', () async {
+      await plex.library.children(
+        ratingKey: '2',
+        size: 10,
+        excludeElements: ['Media'],
+      );
+      expect(query(), {
+        'X-Plex-Container-Start': '0',
+        'X-Plex-Container-Size': '10',
+        'excludeElements': 'Media',
+      });
+    });
+  });
+
   group('playback', () {
     test('timeline sends the report with a real duration', () async {
       await plex.playback.timeline(

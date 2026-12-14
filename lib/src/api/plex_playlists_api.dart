@@ -105,13 +105,23 @@ class PlexPlaylistsApi {
   /// hundreds of KB. Pass it (and [start], default 0) to read a page — for
   /// example the first few rows, when all you need is some cover art. Each
   /// entry carries its [PlexMetadata.playlistItemId].
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
   Future<List<PlexMetadata>> items({
     required String playlistId,
     int? start,
     int? size,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) async => _http.requestJson(
     '/playlists/${seg(playlistId)}/items',
-    queryParameters: containerPage(start: start, size: size),
+    queryParameters: {
+      ...containerPage(start: start, size: size),
+      ...excludeQuery(elements: excludeElements, fields: excludeFields),
+    },
     itemsOf('Metadata', PlexMetadata.fromJson),
   );
 

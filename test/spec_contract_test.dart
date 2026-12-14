@@ -72,7 +72,12 @@ const _allowedExtras = <String, Map<String, String>>{
   },
   'GET /library/metadata/{id}/children': {
     'sort': 'index:desc reversed an album; verified on PMS 1.43.2',
+    ..._excludeParams,
   },
+  'GET /library/metadata/{ids}/allLeaves': _excludeParams,
+  'GET /library/metadata/{id}/grandchildren': _excludeParams,
+  'GET /library/sections/{sectionId}/albums': _excludeParams,
+  'GET /playlists/{playlistId}/items': _excludeParams,
   'PUT /library/metadata/{ids}': {
     'type': 'edit with type=9 changed an album title; verified on PMS 1.43.2',
   },
@@ -161,6 +166,16 @@ const _filterFields = <String, String>{
   'title=': 'exact title match; verified on PMS 1.43.2',
   'userRating>>': 'rated() narrowed; verified on PMS 1.43.2',
   'unwatched': 'played()/unplayed() partition a section; verified',
+};
+
+/// `excludeElements` and `excludeFields` on the list routes the document
+/// leaves them off (it lists them on `/all` and the history).
+const _excludeParams = <String, String>{
+  'excludeElements':
+      'excludeElements=Media dropped Media from tracks; verified on PMS '
+      '1.43.2 (integration: music, playlists)',
+  'excludeFields':
+      'excludeFields=summary,thumb dropped both; verified on PMS 1.43.2',
 };
 
 /// One filter of each kind, so every field name is checked.

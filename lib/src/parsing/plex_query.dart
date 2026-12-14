@@ -49,3 +49,21 @@ Map<String, Object?> containerPage({int? start, int? size}) {
   }
   return {'X-Plex-Container-Start': start ?? 0, 'X-Plex-Container-Size': size};
 }
+
+/// `excludeElements` and `excludeFields`, each comma-joined; a list that
+/// is empty is not sent at all.
+///
+/// [elements] names child elements the server leaves out of each item
+/// (`Media`, `Genre`, `Image`), [fields] attributes (`summary`, `thumb`)
+/// — the container's own as well as the items'. On PMS 1.43.2
+/// `excludeElements=Media` took 21% off an album's tracks. It is for
+/// leaves: an album has no `Media`, and there PMS answers `mediaCount`
+/// attributes instead, a few bytes more. `includeFields` is not offered:
+/// PMS 1.43.2 ignores it and answers every field.
+Map<String, Object?> excludeQuery({
+  List<String> elements = const [],
+  List<String> fields = const [],
+}) => {
+  if (elements.isNotEmpty) 'excludeElements': elements.join(','),
+  if (fields.isNotEmpty) 'excludeFields': fields.join(','),
+};

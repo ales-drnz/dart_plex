@@ -136,6 +136,36 @@ void main() {
       expect(page, hasLength(2));
     });
 
+    test('excludeElements and excludeFields trim the rows', () async {
+      expect(tracks.every((t) => t.media.isNotEmpty), isTrue);
+      final lean = await plex.library.children(
+        ratingKey: album.ratingKey,
+        excludeElements: ['Media'],
+        excludeFields: ['thumb'],
+      );
+      expect(lean.map((t) => t.ratingKey), tracks.map((t) => t.ratingKey));
+      expect(lean.every((t) => t.media.isEmpty), isTrue);
+      expect(lean.every((t) => t.thumb == null), isTrue);
+      for (final leaves in [
+        await plex.library.allLeaves(
+          ratingKey: artist.ratingKey,
+          excludeElements: ['Media'],
+        ),
+        await plex.library.grandchildren(
+          ratingKey: artist.ratingKey,
+          excludeElements: ['Media'],
+        ),
+        (await plex.library.allByType(
+          sectionId: sectionId,
+          type: PlexMetadataType.track,
+          excludeElements: ['Media'],
+        )).items,
+      ]) {
+        expect(leaves, isNotEmpty);
+        expect(leaves.every((t) => t.media.isEmpty), isTrue);
+      }
+    });
+
     test('playlists narrow on the server and expose entry ids', () async {
       final mid = PlexBootstrapCache.load().machineIdentifier;
       final mix = await plex.playlists.create(
@@ -172,6 +202,13 @@ void main() {
 
         final entries = await plex.playlists.items(playlistId: mix.ratingKey);
         expect(entries, hasLength(2));
+        final lean = await plex.playlists.items(
+          playlistId: mix.ratingKey,
+          excludeElements: ['Media'],
+        );
+        expect(lean, hasLength(2));
+        expect(entries.every((e) => e.media.isNotEmpty), isTrue);
+        expect(lean.every((e) => e.media.isEmpty), isTrue);
         expect(entries.every((e) => e.playlistItemId != null), isTrue);
         await plex.playlists.removeItem(
           playlistId: mix.ratingKey,
