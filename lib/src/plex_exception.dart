@@ -5,6 +5,11 @@
 /// @docImport 'plex_client.dart';
 library;
 
+import 'dart:convert';
+
+import 'models/plex_server_models.dart';
+import 'parsing/plex_json.dart';
+import 'parsing/plex_xml.dart';
 import 'plex_error_type.dart';
 
 /// Exception thrown by [PlexClient] for any failed operation.
@@ -114,6 +119,28 @@ final class PlexException implements Exception {
   /// a Plex Pass or a Remote Watch Pass ([PlexErrorType.passRequired]).
   /// The token is fine: do not sign the user out, tell them why.
   bool get isPassRequired => type == PlexErrorType.passRequired;
+
+  /// What the server says it is doing, when this is the `503` a server
+  /// answers during startup maintenance (documented from PMS 1.43.6):
+  /// read from [body], a `Response` object in JSON or a `<Response>`
+  /// element in XML. `null` for any other status or body. Wait
+  /// [retryAfter] before asking again.
+  PlexMaintenance? get maintenance {
+    final text = body;
+    if (statusCode != 503 || text == null || text.trim().isEmpty) return null;
+    try {
+      final Object? doc = looksLikeXml(text)
+          ? plexXmlToJson(text)
+          : jsonDecode(text);
+      if (doc is! Map) return null;
+      final response = asObject(doc['Response']);
+      if (response == null) return null;
+      final m = PlexMaintenance.fromJson(response);
+      return m.state == null && m.title == null && m.code == null ? null : m;
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// A copy with [type] replaced, keeping everything else.
   PlexException withType(PlexErrorType type) => PlexException(

@@ -2,11 +2,13 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-/// Typed answers of the server, history and housekeeping endpoints.
+/// Typed answers of the server, history and housekeeping endpoints, and
+/// the body of a maintenance `503`.
 ///
 /// Every model keeps the decoded entry in `raw`, so a field not lifted here
 /// is still one map lookup away. Shapes were checked against PMS 1.43.2
 /// responses, not only the API document.
+/// @docImport '../plex_exception.dart';
 library;
 
 import '../parsing/plex_json.dart';
@@ -394,6 +396,116 @@ final class PlexSetting {
       advanced: asBool(json['advanced']),
       group: asString(json['group']),
       enumValues: enums,
+      raw: json,
+    );
+  }
+}
+
+/// What a server in startup maintenance says it is doing, as in the
+/// `state` of a maintenance `503` ([PlexMaintenance.state]).
+///
+/// An open set: a value this package does not list yet comes through as
+/// `PlexMaintenanceState('…')`.
+///
+/// {@category Errors and paging}
+extension type const PlexMaintenanceState(String wire) implements String {
+  /// `genericStartup` — the server is starting.
+  static const genericStartup = PlexMaintenanceState('genericStartup');
+
+  /// `databaseMigration` — the server is migrating its database.
+  static const databaseMigration = PlexMaintenanceState('databaseMigration');
+}
+
+/// The phase of a database migration, as in the `phase` of a maintenance
+/// `503` ([PlexMaintenance.phase]).
+///
+/// An open set: a value this package does not list yet comes through as
+/// `PlexMaintenancePhase('…')`.
+///
+/// {@category Errors and paging}
+extension type const PlexMaintenancePhase(String wire) implements String {
+  /// `migrating`.
+  static const migrating = PlexMaintenancePhase('migrating');
+
+  /// `optimizing`.
+  static const optimizing = PlexMaintenancePhase('optimizing');
+}
+
+/// The body of the `503` a server answers to any request while it is in
+/// startup maintenance (documented from PMS 1.43.6), read from
+/// [PlexException.maintenance].
+///
+/// The answer also carries `Retry-After` ([PlexException.retryAfter]).
+///
+/// {@category Errors and paging}
+final class PlexMaintenance {
+  /// `code`, `503`.
+  final int? code;
+
+  /// `title`, `Maintenance`.
+  final String? title;
+
+  /// `status`: a sentence in the server's language, to show; not to
+  /// compare.
+  final String? status;
+
+  /// `state`: what the server is doing.
+  final PlexMaintenanceState? state;
+
+  /// `phase`, during a database migration.
+  final PlexMaintenancePhase? phase;
+
+  /// `step`, counted from 1, of [totalSteps].
+  final int? step;
+
+  /// `totalSteps`.
+  final int? totalSteps;
+
+  /// `progress`, from 0 to 100.
+  final double? progress;
+
+  /// `elapsed`: how long the maintenance has been running.
+  final Duration? elapsed;
+
+  /// The decoded `Response` object.
+  final Map<String, Object?> raw;
+
+  /// Builds a maintenance state from already-parsed components.
+  const PlexMaintenance({
+    required this.raw,
+    this.code,
+    this.title,
+    this.status,
+    this.state,
+    this.phase,
+    this.step,
+    this.totalSteps,
+    this.progress,
+    this.elapsed,
+  });
+
+  /// Decodes a `Response` object (JSON) or the attributes of the
+  /// `<Response>` element (XML).
+  factory PlexMaintenance.fromJson(Map<String, Object?> json) {
+    final state = asString(json['state']);
+    final phase = asString(json['phase']);
+    final elapsed = asDouble(json['elapsed']);
+    return PlexMaintenance(
+      code: asInt(json['code']),
+      title: asString(json['title']),
+      status: asString(json['status']),
+      state: state == null || state.isEmpty
+          ? null
+          : PlexMaintenanceState(state),
+      phase: phase == null || phase.isEmpty
+          ? null
+          : PlexMaintenancePhase(phase),
+      step: asInt(json['step']),
+      totalSteps: asInt(json['totalSteps']),
+      progress: asDouble(json['progress']),
+      elapsed: elapsed == null || !elapsed.isFinite || elapsed < 0
+          ? null
+          : Duration(microseconds: (elapsed * 1000000).round()),
       raw: json,
     );
   }

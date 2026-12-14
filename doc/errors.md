@@ -88,6 +88,33 @@ the refused request once; `tokenRenewer` does the same for tokens you
 renew yourself. Otherwise, on `isAuthError`, sign in again (see
 [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html)).
 
+### A server in maintenance
+
+While it starts up, a server answers every request with `503` and
+`Retry-After` (documented from PMS 1.43.6). The body says what it is
+doing, and `maintenance` reads it:
+
+```dart
+try {
+  await plex.library.sections();
+} on PlexException catch (e) {
+  final m = e.maintenance;
+  if (m == null) rethrow;
+  // m.state: genericStartup or databaseMigration; m.phase: migrating or
+  // optimizing; m.step of m.totalSteps; m.progress, 0 to 100.
+  showStarting(m.status, m.progress); // m.status is localized: show it
+  await Future<void>.delayed(e.retryAfter ?? const Duration(seconds: 5));
+}
+```
+
+`maintenance` is `null` for any other status, and for a `503` whose body
+is not a `Response` object (JSON) or `<Response>` element (XML). The
+fields the server leaves out are `null`. `state` and `phase` are open
+sets: a value the package does not name is still there, as
+`PlexMaintenanceState('…')`. `status` is a sentence in the server's
+language, not a value to compare. `isTransient` is true for it, as for
+any `503`.
+
 ## Cancellation and retries
 
 ### Cancelling requests
