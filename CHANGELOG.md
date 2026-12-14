@@ -5,12 +5,25 @@
 - `PlexException.maintenance` reads the body of the `503` a server answers during startup maintenance (documented from PMS 1.43.6), JSON or XML, as a `PlexMaintenance`: `state`, `phase`, `step` of `totalSteps`, `progress`, `elapsed` and the localized `status`. `null` for any other answer. `PlexMaintenanceState` and `PlexMaintenancePhase` keep a value they do not name.
 - `findConnection(grace:)` and `connectToResource(grace:)`: how long better-ranked connections still get once one has answered, 400 ms by default; `null` waits for them until the timeout. A fake that implements `PlexAccountApi` must add the parameter.
 - A failover recipe in the Client and sign-in topic: on a `connection` or `timeout` error, `connectToResource()` again and retry the call.
+- `images.transcodeUrl()` and `images.fetch()` take a `PlexImageFormat`: `webp` is about a fifth of the JPEG at the same size. PMS answers JPEG to `Accept: image/webp`.
+- `excludeElements` and `excludeFields` on `library.allByType()`, `albums()`, `children()`, `allLeaves()`, `grandchildren()` and `playlists.items()`. Without `Media` a track row is about 21% lighter on PMS 1.43.2, and has no parts or streams to play from. There is no `includeFields`: PMS ignores it.
+- `downloadToFile(resume:)` keeps `<path>.part` after a dropped connection or a cancellation, and the next call asks for the rest only. PMS sends a range even when `If-Range` names another version, so a range whose `ETag` is not the part's is not appended: the file starts over.
+- `downloadToFile(progressInterval:)` calls `onProgress` after the first chunk, then at most once per interval, and at the end. At 100 MB/s it ran about 960 times a second.
+- `PlexClient(maxConnectionsPerHost:)` caps the sockets the default client opens to one host. 100 concurrent requests over HTTPS on a new client cost 100 TLS handshakes, 140 ms on loopback, and 33 ms with a cap of 16. No cap by default.
+- `PlexPaging.pages(prefetch:)` and `items(prefetch:)` send the next page's request before handing over a page.
 
 **Fixed**
-- `findConnection()` and `connectToResource()` no longer wait the whole timeout, 10 s by default, for a better-ranked address that accepts and stays silent, such as a Docker bridge address the server lists among its local ones, when another has answered. It costs the grace.
+- `findConnection()` and `connectToResource()` no longer wait the whole timeout, 10 s by default, for a better-ranked address that accepts and stays silent, such as a Docker bridge address the server lists among its local ones, when another has answered. Better-ranked addresses get as long as the first answer took, at least 50 ms and at most `grace`: away from home, a silent local address after a fast remote answer costs about 50 ms.
+- After a WebSocket handshake that failed or timed out, nothing waits two seconds for a close, so the isolate can exit at once.
 
 **Changed**
+- `connectEventSource()`'s `idleTimeout` is 30 seconds by default, three missed pings of the server, instead of 60: a dead connection is noticed twice as fast.
+- A request body is encoded to UTF-8 JSON in one pass.
 - The Playback topic says what PMS 1.43.6 changes in play queues: a window can come back short, and the selected item and playlist ids can be absent. The models already read them as optional.
+
+### Docs
+- `library.albums()` is no longer said to be cheaper than `allByType(type: album)`: it answers the same rows at the same cost.
+- What pauses the calling isolate while a worker parses a page is the garbage collection of the isolate group, not the hop back: 15-30 ms for 16 MB, under a millisecond for 100 items. Fetch pages.
 
 ### Tests and CI
 - The weekly upstream check fails when the community spec has operations the pinned one lacks, or the other way round: it printed them in a passing run. It is tagged `network`, so a plain `dart test` never reaches the network.
