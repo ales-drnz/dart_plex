@@ -6,6 +6,8 @@
 /// throws.
 library;
 
+import 'dart:math';
+
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/src/parsing/plex_json.dart';
 import 'package:test/test.dart';
@@ -262,6 +264,60 @@ void main() {
         'key': '/library/sections/3/genre/42',
       });
       expect((byPath.id, byPath.field), (42, 'genre'));
+    });
+  });
+
+  group('isoUtcFast and isoDateFast', () {
+    test('read the shapes servers send as the general parser does', () {
+      for (final s in [
+        '2026-10-11T16:18:26.6391680Z', // Jellyfin: seven digits
+        '2026-10-11T16:18:26Z',
+        '2026-10-11T16:18:26.5Z',
+        '2024-01-02 03:04:05Z', // plex.tv legacy, once ' UTC' is a Z
+        '2024-02-29T23:59:59.999999Z',
+        '0001-01-01T00:00:00Z',
+      ]) {
+        expect(isoUtcFast(s), DateTime.parse(s).toUtc(), reason: s);
+        expect(isoUtcFast(s)!.isUtc, isTrue);
+      }
+      expect(isoDateFast('2020-01-01'), DateTime.utc(2020));
+    });
+
+    test('leave every other shape to the general parser', () {
+      for (final s in [
+        '2026-10-11T16:18:26', // no zone
+        '2026-10-11T16:18:26+02:00',
+        '2023-02-29T00:00:00Z', // rolls over in DateTime.utc
+        '2026-13-01T00:00:00Z',
+        '2026-10-11T24:00:00Z',
+        '2026-10-11T16:18:26.Z',
+        '20261011T161826Z',
+        '',
+      ]) {
+        expect(isoUtcFast(s), isNull, reason: s);
+      }
+      for (final s in ['2023-02-29', '2020-1-01', '2020-01-01T00:00:00Z']) {
+        expect(isoDateFast(s), isNull, reason: s);
+      }
+    });
+
+    test('agree with DateTime.parse wherever they answer', () {
+      final r = Random(7);
+      String p(int v, int w) => '$v'.padLeft(w, '0');
+      var answered = 0;
+      for (var i = 0; i < 20000; i++) {
+        final digits = r.nextInt(10);
+        final s =
+            '${p(1990 + r.nextInt(50), 4)}-${p(r.nextInt(14), 2)}-'
+            '${p(r.nextInt(33), 2)}T${p(r.nextInt(25), 2)}:'
+            '${p(r.nextInt(61), 2)}:${p(r.nextInt(61), 2)}'
+            '${digits == 0 ? '' : '.${p(r.nextInt(1 << 30), 10).substring(0, digits)}'}Z';
+        final fast = isoUtcFast(s);
+        if (fast == null) continue;
+        answered++;
+        expect(fast, DateTime.tryParse(s)?.toUtc(), reason: s);
+      }
+      expect(answered, greaterThan(5000));
     });
   });
 }
