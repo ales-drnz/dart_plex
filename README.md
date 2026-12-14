@@ -69,7 +69,7 @@ dependencies:
   dart_plex: ^0.4.0
 ```
 
-The package needs Dart 3.10 or later, and is tested against Plex Media Server 1.43.2.
+The package needs Dart 3.10 or later, and is tested against Plex Media Server 1.43.2 and 1.43.6.
 
 ### Stream a track
 

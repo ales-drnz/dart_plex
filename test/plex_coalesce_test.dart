@@ -333,4 +333,66 @@ void main() {
     gate.held[2].answer({'ok': true});
     expect((await answer).data, {'ok': true});
   });
+
+  test(
+    'a GET sent alone keeps later GETs from joining one from before it',
+    () async {
+      final c = connect();
+      final before = c.request<Object?>('/a');
+      await settle();
+      final alone = c.request<Object?>('/b', coalesce: false);
+      await settle();
+      final after = c.request<Object?>('/a');
+      await settle();
+      // before, the GET sent alone, the GET after it.
+      expect(gate.held, hasLength(3));
+      gate.held[0].answer('old');
+      gate.held[1].answer(null);
+      gate.held[2].answer('new');
+      expect((await before).data, 'old');
+      await alone;
+      expect((await after).data, 'new');
+    },
+  );
+
+  test('the client\'s request() takes coalesce: false', () async {
+    final client = PlexClient(credentials: _credentials, httpClient: gate)
+      ..connect('http://server.test', accessToken: 't');
+    addTearDown(client.close);
+    unawaited(client.request<Object?>('/a'));
+    unawaited(client.request<Object?>('/a', coalesce: false));
+    await settle();
+    expect(gate.held, hasLength(2));
+    for (final h in gate.held) {
+      h.answer(null);
+    }
+  });
+
+  test(
+    'a timeline report is never joined and cuts off the GETs before it',
+    () async {
+      final plex = PlexClient(credentials: _credentials, httpClient: gate)
+        ..connect('http://server.test', accessToken: 't');
+      addTearDown(plex.close);
+      final before = plex.request<Object?>('/hubs/continueWatching');
+      await settle();
+      final report = plex.playback.timeline(
+        ratingKey: '1',
+        playState: PlexPlayState.stopped,
+        timeMs: 10,
+        durationMs: 100,
+      );
+      await settle();
+      final after = plex.request<Object?>('/hubs/continueWatching');
+      await settle();
+      expect(gate.held, hasLength(3));
+      expect(gate.held[1].request.url.path, '/:/timeline');
+      gate.held[0].answer('old');
+      gate.held[1].answer(null);
+      gate.held[2].answer('new');
+      expect((await before).data, 'old');
+      await report;
+      expect((await after).data, 'new');
+    },
+  );
 }

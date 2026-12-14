@@ -70,6 +70,9 @@ class PlexSessionsApi {
   }) async {
     await _http.request<void>(
       '/status/sessions/terminate',
+      // It changes state on the server: never joined, and later GETs
+      // do not join one sent before it.
+      coalesce: false,
       queryParameters: {'sessionId': sessionId, 'reason': reason},
     );
   }

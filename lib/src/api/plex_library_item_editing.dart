@@ -262,6 +262,9 @@ mixin _PlexItemEditing {
   }) async {
     await _http.request<void>(
       '/library/metadata/${seg(ids)}/subtitles',
+      // It changes state on the server: never joined, and later GETs
+      // do not join one sent before it.
+      coalesce: false,
       queryParameters: {
         'title': title,
         'language': language,

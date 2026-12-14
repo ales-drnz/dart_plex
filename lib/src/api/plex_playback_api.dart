@@ -91,6 +91,9 @@ class PlexPlaybackApi {
     }
     await _http.request<void>(
       '/:/timeline',
+      // It changes state on the server: never joined, and later GETs
+      // do not join one sent before it.
+      coalesce: false,
       queryParameters: {
         'ratingKey': ratingKey,
         'key': '/library/metadata/$ratingKey',

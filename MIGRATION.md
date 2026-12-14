@@ -8,8 +8,8 @@ gone, and concurrent identical GETs share one request.
 
 Every model's `raw` is now `Map<String, Object?>?`, and it is `null`
 unless you turn it on. A page of `PlexMetadata` kept the whole decoded body
-beside its typed fields; 50 held pages of 1000 tracks now take about a
-tenth of the memory.
+beside its typed fields; 50 held pages of 1000 tracks now take about a seventh
+of the memory.
 
 Code that reads `raw` stops compiling. If it reads a field the models
 type, use the typed field. Otherwise turn the map on, once, before the
@@ -49,8 +49,11 @@ a write never gets an answer from before it.
 
 Nothing changes for an app, apart from fewer requests. A test that
 counts requests to a fake server, or a fake that answers the same GET
-differently each time, can see one request where it saw two. Turn it
-off for the whole client, or for one call:
+differently each time, can see one request where it saw two. A GET
+you send with `request()` that changes state on the server should pass
+`coalesce: false`: it then goes alone and, like a write, keeps the GETs
+asked for after it from joining one from before it. Turn joining off
+for the whole client, or for one call:
 
 ```dart
 final plex = PlexClient(credentials: credentials, coalesceGets: false);

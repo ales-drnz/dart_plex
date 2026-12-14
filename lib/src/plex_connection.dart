@@ -306,8 +306,10 @@ final class PlexConnection {
   /// `String`, and as raw bytes when it is a `List<int>`.
   ///
   /// A GET joins an identical one in flight (see the constructor's
-  /// `coalesceGets`) unless [coalesce] is `false`: for an answer that is
-  /// good for one use only, such as a nonce.
+  /// `coalesceGets`) unless [coalesce] is `false`: for a GET that changes
+  /// state on the server, or whose answer is good for one use only, such
+  /// as a nonce. Such a GET is sent alone, and, like a write, keeps a GET
+  /// asked for after it from joining one from before it.
   Future<PlexResponse<T>> request<T>(
     String path, {
     String method = 'GET',
@@ -510,22 +512,21 @@ final class PlexConnection {
     bool coalesce = true,
   }) async {
     final uri = _target(path, queryParameters, absoluteUrl: absoluteUrl);
-    if (method == 'GET') {
-      if (coalesce && data == null && _coalesces) {
-        return _joined(uri, extraHeaders, cancelToken);
-      }
-    } else if (method != 'HEAD') {
-      // A write: a GET asked for from now on must not get an answer from
-      // before it, so the GETs in flight take no one else, now and once
-      // it is done.
-      _shared.inFlight.clear();
-      try {
-        return await _sendAlone(uri, method, data, extraHeaders, cancelToken);
-      } finally {
-        _shared.inFlight.clear();
-      }
+    if (method == 'GET' && coalesce && data == null && _coalesces) {
+      return _joined(uri, extraHeaders, cancelToken);
     }
-    return _sendAlone(uri, method, data, extraHeaders, cancelToken);
+    if (method == 'HEAD') {
+      return _sendAlone(uri, method, data, extraHeaders, cancelToken);
+    }
+    // A write, or a GET sent alone, which may change state on the server
+    // too: a GET asked for from now on must not get an answer from before
+    // it, so the GETs in flight take no one else, now and once it is done.
+    _shared.inFlight.clear();
+    try {
+      return await _sendAlone(uri, method, data, extraHeaders, cancelToken);
+    } finally {
+      _shared.inFlight.clear();
+    }
   }
 
   /// [uri] sent once under the retry policy, for this caller alone.

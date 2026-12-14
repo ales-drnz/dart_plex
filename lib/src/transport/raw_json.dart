@@ -9,8 +9,9 @@ library;
 /// from in their `raw` field. Off by default: a page of models then holds
 /// only its typed fields, not the decoded body behind them too.
 ///
-/// The connection reads it when a request starts and parses the answer
-/// with that value, on the caller's isolate or a background one.
+/// The typed calls read it when their request starts and parse the
+/// answer with that value, on the caller's isolate or a background one;
+/// a few read it as they parse. Change it between requests.
 bool keepRawJson = false;
 
 /// [json] when [keepRawJson] is on; `null` otherwise.

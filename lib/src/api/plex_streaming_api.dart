@@ -353,6 +353,9 @@ class PlexStreamingApi {
     try {
       await _http.request<void>(
         '/video/:/transcode/universal/stop',
+        // It changes state on the server: never joined, and later GETs
+        // do not join one sent before it.
+        coalesce: false,
         queryParameters: {'session': session},
       );
     } on PlexException catch (e) {
@@ -366,6 +369,9 @@ class PlexStreamingApi {
   Future<void> pingUniversal({required String session}) async {
     await _http.request<void>(
       '/video/:/transcode/universal/ping',
+      // It changes state on the server: never joined, and later GETs
+      // do not join one sent before it.
+      coalesce: false,
       queryParameters: {'session': session},
     );
   }

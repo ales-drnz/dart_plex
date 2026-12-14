@@ -100,7 +100,8 @@ final class PlexLibrarySection {
 ///
 /// The pinned spec describes this as "either `string`, `integer`, or
 /// `boolean`". Anything else a server sends resolves to [unknown]; the
-/// wire string stays available in [PlexLibraryFilter.raw].
+/// wire string stays available in [PlexLibraryFilter.raw] when
+/// `PlexClient.keepRaw` is on.
 ///
 /// {@category Library}
 enum PlexFilterValueType {
