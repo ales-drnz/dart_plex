@@ -335,10 +335,13 @@ waiting for worse ones once it has, connects with the resource's
 the first part alone.
 
 Once one connection has answered, better-ranked ones still pending get
-`grace` (400 ms) more; then the best that answered wins. A better address
-that accepts and stays silent, such as a Docker bridge address the server
-lists among its local ones, costs the grace, not the timeout.
-`grace: null` waits for them until the timeout.
+as long again as that first answer took, at least 50 ms and at most
+`grace` (400 ms); then the best that answered wins. A remote address
+that answered in 30 ms waits 50 ms for a local one, one that took 300 ms
+waits 300 ms. A better address that accepts and stays silent, such as a
+Docker bridge address the server lists among its local ones, so costs
+about the first answer's time, not the timeout. `grace: null` waits for
+them until the timeout.
 
 A connection counts only when its server reports the resource's machine
 identifier, so the token never goes to another host that answers. When

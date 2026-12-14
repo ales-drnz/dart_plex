@@ -174,8 +174,9 @@ void main() {
         PlexClient(credentials: testCredentials, httpClient: http);
 
     test('waits for the best one when it answers', () async {
+      // Within the 50 ms the others get after a first answer at once.
       final hosts = _Hosts({
-        'local.example': (const Duration(milliseconds: 60), 'machine-1'),
+        'local.example': (const Duration(milliseconds: 20), 'machine-1'),
         'remote.example': (Duration.zero, 'machine-1'),
         'relay.example': (Duration.zero, 'machine-1'),
       });

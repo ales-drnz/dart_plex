@@ -2,9 +2,10 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-// findConnection's grace against real local servers: a better-ranked
-// address that accepts and stays silent no longer costs the whole timeout
-// once a worse one has answered.
+// findConnection's grace against real local servers: once a worse
+// address has answered, a better-ranked one gets as long again as that
+// answer took, at least 50 ms and at most the grace — a silent one no
+// longer costs the whole timeout.
 @TestOn('vm')
 library;
 
@@ -77,19 +78,21 @@ void main() {
     return (b, w);
   }
 
-  test('a silent better candidate costs the grace, not the timeout', () async {
+  test('a silent better candidate costs about the first answer, not the '
+      'timeout', () async {
     final (better, worse) = await pair(null, Duration.zero);
     final watch = Stopwatch()..start();
-    // The default timeout, 10 s, and the default grace.
+    // The default timeout, 10 s, and the default grace, 400 ms: the
+    // worse candidate answers at once, so the wait is the 50 ms floor.
     final picked = await plex.account.findConnection(_resource(better, worse));
     expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
-    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 350)));
   });
 
-  test('a better candidate that answers within the grace still wins', () async {
+  test('a better candidate gets as long as the first answer took', () async {
     final (better, worse) = await pair(
-      const Duration(milliseconds: 100),
-      Duration.zero,
+      const Duration(milliseconds: 450),
+      const Duration(milliseconds: 300),
     );
     final picked = await plex.account.findConnection(
       _resource(better, worse),
@@ -99,16 +102,45 @@ void main() {
     expect(picked.kind, PlexConnectionKind.local);
   });
 
-  test('a better candidate that answers after the grace loses', () async {
+  test('but no longer, even with a longer grace', () async {
     final (better, worse) = await pair(
-      const Duration(milliseconds: 800),
+      const Duration(milliseconds: 900),
+      const Duration(milliseconds: 100),
+    );
+    final watch = Stopwatch()..start();
+    final picked = await plex.account.findConnection(
+      _resource(better, worse),
+      grace: const Duration(seconds: 2),
+    );
+    expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 700)));
+  });
+
+  test('and at least 50 ms after a fast first answer', () async {
+    final (better, worse) = await pair(
+      const Duration(milliseconds: 15),
       Duration.zero,
     );
     final picked = await plex.account.findConnection(
       _resource(better, worse),
-      grace: const Duration(milliseconds: 50),
+      grace: const Duration(seconds: 2),
+    );
+    expect(picked!.uri, 'http://127.0.0.1:${better.port}');
+  });
+
+  test('a better candidate that answers after the grace loses', () async {
+    final (better, worse) = await pair(
+      const Duration(milliseconds: 800),
+      const Duration(milliseconds: 300),
+    );
+    final watch = Stopwatch()..start();
+    final picked = await plex.account.findConnection(
+      _resource(better, worse),
+      grace: const Duration(milliseconds: 100),
     );
     expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
+    // 300 ms for the first answer, then the 100 ms grace, not 300 more.
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 650)));
   });
 
   test('without a grace, the better candidate is waited for until the '

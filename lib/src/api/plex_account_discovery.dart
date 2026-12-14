@@ -69,10 +69,15 @@ mixin _PlexAccountDiscovery {
   /// token is never sent to another host that happens to answer.
   ///
   /// Once a connection has answered, better-ranked ones still pending get
-  /// [grace] more to answer; then the best that has answered wins. A
-  /// better address that accepts and stays silent — a Docker bridge
-  /// address PMS lists among its local ones, say — so costs [grace], not
-  /// [timeout]. A `null` [grace] waits for better ones until [timeout].
+  /// as long again as that first answer took — at least 50 ms, at most
+  /// [grace] — and then the best that has answered wins. A remote
+  /// address that answered in 30 ms waits 50 ms for a local one; one that
+  /// took 300 ms waits 300 ms (a local address is seldom slower than a
+  /// remote one by more than that). A better address that accepts and
+  /// stays silent — a Docker bridge address PMS lists among its local
+  /// ones, say — so costs about the first answer's time, never more than
+  /// [grace], instead of [timeout]. A [grace] under 50 ms is the wait
+  /// itself. A `null` [grace] waits for better ones until [timeout].
   ///
   /// Returns `null` when none answers within [timeout]; when some
   /// answered but a better one was still pending, the best of those.
@@ -86,6 +91,7 @@ mixin _PlexAccountDiscovery {
     final cancel = PlexCancelToken();
     final answered = List<bool?>.filled(ranked.length, null);
     final done = Completer<PlexServerConnection?>();
+    final watch = Stopwatch()..start();
 
     PlexServerConnection? best({required bool wait}) {
       for (var i = 0; i < ranked.length; i++) {
@@ -100,7 +106,7 @@ mixin _PlexAccountDiscovery {
     void settle() {
       if (done.isCompleted) return;
       if (grace != null && graceTimer == null && answered.contains(true)) {
-        graceTimer = Timer(grace, () {
+        graceTimer = Timer(_graceAfter(watch.elapsed, grace), () {
           if (!done.isCompleted) done.complete(best(wait: false));
         });
       }
@@ -131,6 +137,15 @@ mixin _PlexAccountDiscovery {
       cancel.cancel();
     }
   }
+
+  /// How long better candidates wait once the first answered after
+  /// [first]: as long again, at least [_minGrace], at most [grace].
+  static Duration _graceAfter(Duration first, Duration grace) {
+    final wait = first < _minGrace ? _minGrace : first;
+    return wait > grace ? grace : wait;
+  }
+
+  static const _minGrace = Duration(milliseconds: 50);
 
   Future<bool> _probe(
     PlexServerConnection connection,
