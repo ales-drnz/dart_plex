@@ -91,8 +91,8 @@ renew yourself. Otherwise, on `isAuthError`, sign in again (see
 ### A server in maintenance
 
 While it starts up, a server answers every request with `503` and
-`Retry-After` (documented from PMS 1.43.6). The body says what it is
-doing, and `maintenance` reads it:
+`Retry-After` (from PMS 1.43.6). The body says what it is doing, and
+`maintenance` reads it:
 
 ```dart
 try {
@@ -114,6 +114,13 @@ sets: a value the package does not name is still there, as
 `PlexMaintenanceState('…')`. `status` is a sentence in the server's
 language, not a value to compare. `isTransient` is true for it, as for
 any `503`.
+
+PMS 1.43.6 migrating a database made by 1.43.2 answered, five seconds
+apart in `Retry-After`: `databaseMigration`, `migrating`, step 1 of 3;
+then `optimizing`, step 3 of 3 at progress 100; then, for its last
+answers, the state alone, with no phase or steps. On a small library the
+whole migration takes a fraction of a second; a large one can take
+minutes.
 
 ## Cancellation and retries
 

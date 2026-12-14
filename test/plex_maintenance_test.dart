@@ -29,7 +29,59 @@ const _xml =
     '<Response code="503" title="Maintenance" status="Starting" '
     'state="genericStartup" progress="10" elapsed="3.5"/>';
 
+/// What PMS 1.43.6.11212 answered, in order, while it migrated a database
+/// made by 1.43.2 (captured on 14-12-2026): the migration, the optimizing
+/// pass, and a last answer without a phase or steps.
+const _migrating =
+    '{"Response":{"code":503,"elapsed":2,"phase":"migrating","progress":0,'
+    '"state":"databaseMigration","status":"Plex Media Server is currently '
+    'running database migrations.","step":1,"title":"Maintenance",'
+    '"totalSteps":3}}';
+const _optimizing =
+    '{"Response":{"code":503,"elapsed":57,"phase":"optimizing",'
+    '"progress":100,"state":"databaseMigration","status":"Plex Media Server '
+    'is currently running database migrations.","step":3,'
+    '"title":"Maintenance","totalSteps":3}}';
+const _closing =
+    '{"Response":{"code":503,"state":"databaseMigration","status":"Plex '
+    'Media Server is currently running database migrations.",'
+    '"title":"Maintenance"}}';
+const _migratingXml =
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<Response code="503" elapsed="0" phase="migrating" progress="0" '
+    'state="databaseMigration" status="Plex Media Server is currently '
+    'running database migrations." step="1" title="Maintenance" '
+    'totalSteps="3" />';
+
 void main() {
+  group('a real PMS 1.43.6 migration', () {
+    test('migrating, step 1 of 3', () {
+      for (final body in [_migrating, _migratingXml]) {
+        final m = _e(body).maintenance!;
+        expect(m.state, PlexMaintenanceState.databaseMigration);
+        expect(m.phase, PlexMaintenancePhase.migrating);
+        expect((m.step, m.totalSteps, m.progress), (1, 3, 0));
+        expect(m.title, 'Maintenance');
+      }
+    });
+
+    test('optimizing, step 3 of 3', () {
+      final m = _e(_optimizing).maintenance!;
+      expect(m.phase, PlexMaintenancePhase.optimizing);
+      expect((m.step, m.totalSteps, m.progress), (3, 3, 100));
+      expect(m.elapsed, const Duration(seconds: 57));
+    });
+
+    test('the last answer has no phase or steps', () {
+      final m = _e(_closing).maintenance!;
+      expect(m.state, PlexMaintenanceState.databaseMigration);
+      expect(
+        (m.phase, m.step, m.totalSteps, m.progress),
+        (null, null, null, null),
+      );
+    });
+  });
+
   group('PlexException.maintenance', () {
     test('reads the JSON body', () {
       final m = _e(_json).maintenance!;
