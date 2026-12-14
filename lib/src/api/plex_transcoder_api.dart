@@ -107,26 +107,4 @@ class PlexTranscoderApi {
     '/${seg(transcodeType)}/:/transcode/universal/subtitles',
     params,
   );
-
-  /// `GET /{transcodeType}/:/transcode/universal/start.{extension}` —
-  /// URL to start a transcode session, from your own parameters. PMS
-  /// 1.43.2 refuses a start without a decision and a client profile:
-  /// [PlexStreamingApi.startAudioTranscode] and
-  /// [PlexStreamingApi.startVideoTranscode] ask for the decision and
-  /// build this URL with the same parameters.
-  ///
-  /// The URL carries the token: do not log it. Throws a `state`
-  /// [PlexException] before [PlexClient.connect].
-  @Deprecated(
-    'Use PlexStreamingApi.startVideoTranscode or startAudioTranscode '
-    'instead. Will be removed in 0.4.0.',
-  )
-  String startUrl({
-    required String transcodeType,
-    required String extension,
-    Map<String, String> params = const {},
-  }) => _http.signedUrl(
-    '/${seg(transcodeType)}/:/transcode/universal/start.${seg(extension)}',
-    params,
-  );
 }

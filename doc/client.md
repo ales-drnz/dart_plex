@@ -278,9 +278,8 @@ python-plexapi reads (`plex.tv/api/home/users`, `…/switch`,
 XML into the same models. After a switch, fetch the servers again: they
 come with that user's tokens.
 
-`friends()` is deprecated: plex.tv removed its route (`410 Gone`) and has
-no REST replacement; `connectedUsers()` lists the users the account
-shares with.
+plex.tv no longer lists friends (its route answers `410 Gone`);
+`connectedUsers()` lists the users the account shares with.
 
 The watchlist lives on Plex's discover provider, with plex.tv's own
 metadata:

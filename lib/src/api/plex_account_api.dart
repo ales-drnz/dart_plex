@@ -29,7 +29,7 @@ part 'plex_account_sign_in.dart';
 
 /// Talks to plex.tv for everything that lives outside a specific Plex
 /// Media Server: sign-in (PIN, JWT, password), server discovery, the
-/// user's profile, Plex Home, friends, the watchlist.
+/// user's profile, Plex Home, sharing, the watchlist.
 ///
 /// plex.tv calls carry the account token ([PlexClient.accountToken]),
 /// which after [PlexClient.useJwt] is a JWT this API refreshes when it is

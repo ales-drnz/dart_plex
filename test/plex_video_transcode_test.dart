@@ -71,23 +71,6 @@ void main() {
       });
     }
 
-    test('universalVideoUrl takes the protocol enum', () {
-      final plex = testClient(CapturingAdapter());
-      final url = Uri.parse(
-        // ignore: deprecated_member_use_from_same_package
-        plex.streaming.universalVideoUrl(
-          ratingKey: '1',
-          protocol: PlexStreamingProtocol.dash,
-          maxVideoBitrateKbps: 4000,
-          maxAudioBitrateKbps: 192,
-        ),
-      );
-      expect(url.path, endsWith('start.mpd'));
-      expect(url.queryParameters['container'], 'mp4');
-      expect(url.queryParameters['maxVideoBitrate'], '4000');
-      expect(url.queryParameters['maxAudioBitrate'], '192');
-    });
-
     test('startAudioTranscode refuses HTTP', () {
       final plex = testClient(CapturingAdapter(_ok));
       expect(

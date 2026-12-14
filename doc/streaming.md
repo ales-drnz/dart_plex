@@ -189,9 +189,9 @@ final subtitles = plex.transcoder.subtitlesUrl(
 `imageUrl()` exposes every option of the photo transcoder (`quality`,
 `blur`, `saturation`, `opacity`, `rotate`, `background`, `blendColor`).
 `triggerFallback()` asks the server for a full transcode after direct
-play failed. `startUrl()` and `streaming.universalVideoUrl()` are
-deprecated: PMS refuses a start without a decision, which
-`startVideoTranscode()` and `startAudioTranscode()` make first.
+play failed. A transcode starts through `streaming.startVideoTranscode()`
+or `startAudioTranscode()`: PMS refuses a start without a decision, which
+they make first.
 
 **Do not log these URLs.** Every URL built here (a transcode `url`,
 `directFileUrl()`, the transcoder URLs) carries the `X-Plex-Token` in its

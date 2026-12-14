@@ -80,7 +80,7 @@ class PlexClient {
   final PlexConnection _http;
   final PlexSessionState _state;
 
-  /// `https://plex.tv/api/v2` operations — server identity, user info, friends.
+  /// `https://plex.tv/api/v2` operations — sign-in, servers, user info, Home, the watchlist.
   late final PlexAccountApi account = PlexAccountApi(_http, state: _state);
 
   /// Top-level PMS endpoints — `/`, `/identity`, `/capabilities`.

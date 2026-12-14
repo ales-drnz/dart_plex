@@ -149,21 +149,6 @@ void main() {
       expect(share.lastSeenAt, DateTime.utc(2023, 11, 14, 22, 13, 20));
     });
 
-    test('friends (JSON list or the documented object)', () async {
-      answer([
-        {'id': 1, 'uuid': 'a', 'title': 'Ann', 'username': 'ann'},
-      ]);
-      // ignore: deprecated_member_use_from_same_package
-      expect((await plex.account.friends()).single.username, 'ann');
-      answer({
-        'users': [
-          {'id': 2, 'username': 'bob'},
-        ],
-      });
-      // ignore: deprecated_member_use_from_same_package
-      expect((await plex.account.friends()).single.title, 'bob');
-    });
-
     test('watchlist via the discover provider', () async {
       answer({
         'MediaContainer': {

@@ -212,45 +212,7 @@ void main() {
     });
   });
 
-  group('friends and shares', () {
-    test('PlexFriend: title falls back to the username; email and thumb '
-        'are optional', () {
-      final full = PlexFriend.fromJson(const {
-        'id': '12',
-        'uuid': 'u-12',
-        'title': 'Ann',
-        'username': 'ann',
-        'email': 'ann@example.com',
-        'thumb': 'https://example.com/a.png',
-      });
-      expect(
-        (full.id, full.uuid, full.title, full.username),
-        (12, 'u-12', 'Ann', 'ann'),
-      );
-      expect(
-        (full.email, full.thumb),
-        ('ann@example.com', 'https://example.com/a.png'),
-      );
-      final sparse = PlexFriend.fromJson(const {'username': 'bob'});
-      expect((sparse.id, sparse.uuid, sparse.title), (0, '', 'bob'));
-      expect((sparse.email, sparse.thumb), (null, null));
-      expect(sparse.raw, {'username': 'bob'});
-    });
-
-    test('friends: the gone endpoint is an error, not an empty list '
-        '(plex.tv answers 410 to /api/v2/friends)', () async {
-      adapter.respond = (_) =>
-          CannedResponse(410, const [], contentType: 'text/plain');
-      await expectLater(
-        // ignore: deprecated_member_use_from_same_package
-        plex.account.friends(),
-        throwsA(
-          isA<PlexException>().having((e) => e.statusCode, 'statusCode', 410),
-        ),
-      );
-      expect(adapter.last!.path, 'https://plex.tv/api/v2/friends');
-    });
-
+  group('shares', () {
     test('PlexServerShare reads a share, as attributes or as JSON', () {
       final share = PlexServerShare.fromJson(const {
         'id': '3',

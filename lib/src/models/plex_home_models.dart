@@ -8,7 +8,7 @@ library;
 import '../parsing/plex_json.dart';
 
 // ---------------------------------------------------------------------------
-// Plex Home, friends and sharing
+// Plex Home and sharing
 // ---------------------------------------------------------------------------
 
 /// A member of the account's Plex Home (`plex.tv/api/home/users`): the
@@ -236,54 +236,6 @@ final class PlexServerShare {
         pending: asBool(json['pending']),
         raw: json,
       );
-}
-
-/// A friend of the account (`plex.tv/api/v2/friends`).
-///
-/// {@category Client and sign-in}
-final class PlexFriend {
-  /// Numeric plex.tv id.
-  final int id;
-
-  /// Account UUID.
-  final String uuid;
-
-  /// Display name.
-  final String title;
-
-  /// Username.
-  final String username;
-
-  /// Email, when plex.tv shows it.
-  final String? email;
-
-  /// Avatar URL.
-  final String? thumb;
-
-  /// The entry as received: sharing details plex.tv adds live here.
-  final Map<String, Object?> raw;
-
-  /// Creates a friend entry.
-  const PlexFriend({
-    required this.id,
-    required this.uuid,
-    required this.title,
-    required this.username,
-    this.email,
-    this.thumb,
-    this.raw = const {},
-  });
-
-  /// Parses one friend.
-  factory PlexFriend.fromJson(Map<String, Object?> json) => PlexFriend(
-    id: asInt(json['id']) ?? 0,
-    uuid: asString(json['uuid']) ?? '',
-    title: asString(json['title']) ?? asString(json['username']) ?? '',
-    username: asString(json['username']) ?? '',
-    email: asString(json['email']),
-    thumb: asString(json['thumb']),
-    raw: json,
-  );
 }
 
 /// Where an IP address is, by plex.tv's GeoIP database

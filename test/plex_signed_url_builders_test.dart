@@ -2,9 +2,6 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-// The deprecated builders are tested here until they go.
-// ignore_for_file: deprecated_member_use_from_same_package
-
 /// The URLs the streaming, transcoder, image, UltraBlur and collection
 /// sub-APIs hand to a player or an image widget, and the ids they put in
 /// a path.
@@ -31,14 +28,10 @@ final Matcher _throwsState = throwsA(
 Map<String, String Function()> _builders(PlexClient plex) => {
   'streaming.directFileUrl': () =>
       plex.streaming.directFileUrl(partKey: '/library/parts/1/2/a.flac').$1,
-  'streaming.universalVideoUrl': () =>
-      plex.streaming.universalVideoUrl(ratingKey: '1'),
   'transcoder.imageUrl': () =>
       plex.transcoder.imageUrl(sourceUrl: '/library/metadata/1/thumb/2'),
   'transcoder.subtitlesUrl': () =>
       plex.transcoder.subtitlesUrl(transcodeType: 'video'),
-  'transcoder.startUrl': () =>
-      plex.transcoder.startUrl(transcodeType: 'video', extension: 'm3u8'),
   'images.transcodeUrl': () =>
       plex.images.transcodeUrl(sourcePath: '/library/metadata/1/thumb/2'),
   'ultraBlur.imageUrl': () => plex.ultraBlur.imageUrl(topLeft: '#102030'),
@@ -190,7 +183,7 @@ void main() {
     });
   });
 
-  group('transcoder and deprecated builders', () {
+  group('transcoder builders', () {
     late PlexClient plex;
 
     setUp(() => plex = testClient(CapturingAdapter()));
@@ -207,45 +200,6 @@ void main() {
         '$_base/photo/:/transcode?url=%2Flibrary%2Fmetadata%2F1%2Fthumb%2F2'
         '&width=300&quality=80&chromaSubsampling=1&upscale=1'
         '&X-Plex-Token=tok',
-      );
-    });
-
-    test('transcoder.startUrl (deprecated) still builds the URL', () {
-      expect(
-        plex.transcoder.startUrl(
-          transcodeType: 'music',
-          extension: 'm3u8',
-          params: {'session': 's'},
-        ),
-        '$_base/music/:/transcode/universal/start.m3u8?session=s'
-        '&X-Plex-Token=tok',
-      );
-    });
-
-    test('streaming.universalVideoUrl (deprecated) still builds the '
-        'URL', () {
-      expect(
-        plex.streaming.universalVideoUrl(
-          ratingKey: '1',
-          videoResolution: '1280x720',
-          maxVideoBitrateKbps: 4000,
-          session: 's',
-        ),
-        '$_base/video/:/transcode/universal/start.m3u8'
-        '?path=%2Flibrary%2Fmetadata%2F1&mediaIndex=0&partIndex=0'
-        '&protocol=hls&directPlay=0&directStream=1&fastSeek=1&offset=0'
-        '&audioBoost=100&container=mpegts&videoResolution=1280x720'
-        '&maxVideoBitrate=4000&session=s&X-Plex-Token=tok',
-      );
-      expect(
-        Uri.parse(
-          plex.streaming.universalVideoUrl(
-            ratingKey: '1',
-            protocol: PlexStreamingProtocol.http,
-            container: 'mkv',
-          ),
-        ).path,
-        '/video/:/transcode/universal/start.mkv',
       );
     });
   });
@@ -290,12 +244,6 @@ void main() {
           plex.collections.compositeImageUrl(collectionId: '1/2', updatedAt: 7),
         ).path,
         '/library/collections/1%2F2/composite/7',
-      );
-      expect(
-        Uri.parse(
-          plex.transcoder.startUrl(transcodeType: 'a/b', extension: 'm/8'),
-        ).path,
-        '/a%2Fb/:/transcode/universal/start.m%2F8',
       );
     });
 

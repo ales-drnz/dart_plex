@@ -297,68 +297,6 @@ class PlexStreamingApi {
     return (url, ext);
   }
 
-  /// Build a `/video/:/transcode/universal/start.{ext}` URL.
-  ///
-  /// Pre-flight with [decisionUniversal] for proper direct-play /
-  /// direct-stream / transcode negotiation; the URL itself does not
-  /// drive that decision, it follows whatever the server already
-  /// decided (or its defaults).
-  ///
-  /// - [protocol]: HLS (MPEG-TS segments), DASH (fMP4 segments), or HTTP
-  ///   (one stream).
-  /// - [container]: the *target* container the server should produce;
-  ///   `null` takes the protocol's ([PlexStreamingProtocol.videoContainer]).
-  ///
-  /// Prefer [startVideoTranscode]: PMS 1.43.2 refuses a start without a
-  /// decision and a client profile.
-  /// - [maxVideoBitrateKbps] / [maxAudioBitrateKbps] cap the output, in
-  ///   kbps. Pass `null` to let the server pick.
-  /// - [videoResolution]: e.g. `'1920x1080'`, `'1280x720'`.
-  ///
-  /// The URL carries the token: do not log it. Throws a `state`
-  /// [PlexException] before [PlexClient.connect].
-  @Deprecated('Use startVideoTranscode instead. Will be removed in 0.4.0.')
-  String universalVideoUrl({
-    required String ratingKey,
-    PlexStreamingProtocol protocol = PlexStreamingProtocol.hls,
-    String? container,
-    String? videoResolution,
-    int? maxVideoBitrateKbps,
-    int? maxAudioBitrateKbps,
-    String? videoCodec,
-    String? audioCodec,
-    int? subtitleSize,
-    int offsetSeconds = 0,
-    String? session,
-    bool directPlay = false,
-    bool directStream = true,
-    int audioBoost = 100,
-    bool fastSeek = true,
-  }) {
-    final ext = protocol == PlexStreamingProtocol.http && container != null
-        ? container
-        : protocol.extension;
-    return _http.signedUrl('/video/:/transcode/universal/start.${seg(ext)}', {
-      'path': '/library/metadata/$ratingKey',
-      'mediaIndex': '0',
-      'partIndex': '0',
-      'protocol': protocol.wire,
-      'directPlay': directPlay ? '1' : '0',
-      'directStream': directStream ? '1' : '0',
-      'fastSeek': fastSeek ? '1' : '0',
-      'offset': '$offsetSeconds',
-      'audioBoost': '$audioBoost',
-      'container': container ?? protocol.videoContainer,
-      'videoResolution': ?videoResolution,
-      'maxVideoBitrate': ?maxVideoBitrateKbps,
-      'maxAudioBitrate': ?maxAudioBitrateKbps,
-      'videoCodec': ?videoCodec,
-      'audioCodec': ?audioCodec,
-      'subtitleSize': ?subtitleSize,
-      'session': ?session,
-    });
-  }
-
   /// Call `/{transcodeType}/:/transcode/universal/decision`.
   ///
   /// Plex inspects the supplied media + client capabilities and decides
