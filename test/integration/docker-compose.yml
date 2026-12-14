@@ -15,7 +15,7 @@ name: dart-plex-test
 
 services:
   plex:
-    image: plexinc/pms-docker:${PLEX_IMAGE_TAG:-1.41.9.9961-aceb1e7fd}
+    image: plexinc/pms-docker:${PLEX_IMAGE_TAG:-1.43.6.11212-fa660d0cd}
     container_name: dart-plex-test
     ports:
       # Map host:container. Plex always listens on 32400 inside.
