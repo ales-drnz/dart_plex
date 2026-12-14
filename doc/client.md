@@ -26,6 +26,8 @@ The other constructor arguments are optional:
 | `httpClient` | a `dart:io` client owned by `PlexClient` | Any `http.Client`, see Choosing the HTTP stack below |
 | `connectTimeout` | 15 s | The handshake (default client) and, with `receiveTimeout`, the wait for response headers |
 | `receiveTimeout` | 30 s | Also bounds every pause inside a response body |
+| `maxConnectionsPerHost` | no cap | Caps the sockets the default client opens to the server; about 16 spares a grid of artwork over HTTPS a TLS handshake per image. Not used with your own `httpClient` or in a browser |
+| `coalesceGets` | `true` | A GET asked for while the same one (URL, headers, token) is in flight waits for it instead of going out again; see below |
 | `jsonIsolateThreshold` | 50 KB | Responses this large or larger are decoded and parsed on a background isolate |
 | `retryPolicy` | `PlexRetryPolicy.none` | See [Errors and paging](https://pub.dev/documentation/dart_plex/latest/topics/Errors%20and%20paging-topic.html) |
 | `tokenRenewer` | none | Renews a token refused with `401` or `498`, see When a token is refused below |
@@ -34,6 +36,12 @@ Above `jsonIsolateThreshold` the JSON decode and the walk that builds the
 typed models both run on a background isolate, and so does the gzip
 inflate of the default client. Pass `0` to send every response there, or
 a very large value to keep everything on the calling isolate.
+
+With `coalesceGets`, a grid whose cells ask for the same page or image at
+once sends one request, and each cell gets its own result. Cancelling one
+caller's request (its cancel token) cancels only that caller; the request
+stops when every caller waiting for it has cancelled. Pass `false` to send
+every GET on its own.
 
 ### Credentials
 
@@ -260,7 +268,7 @@ plex.clearSession();
 `protected`, `subscriptionFeatures` and `raw`. `tokenDetails()` is the
 user the server token belongs to.
 
-### Plex Home, friends, watchlist
+### Plex Home, sharing, watchlist
 
 ```dart
 final home = await plex.account.homeUsers();     // PlexHomeUser
