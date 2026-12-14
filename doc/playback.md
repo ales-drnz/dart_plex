@@ -160,7 +160,7 @@ final items = await plex.playQueues.items(
   window: 50,
 );
 // Each entry's own id in the queue.
-final entryId = items.last.playQueueItemId!;
+final entryId = items.last.playQueueItemId!; // when items is not empty
 
 // Append, or play next.
 await plex.playQueues.addItems(
@@ -185,6 +185,14 @@ await plex.playQueues.removeItem(playQueueId: queueId, playQueueItemId: entryId)
 
 `addItems()` takes either `uri` or `playlistId`, not both. Pass the entry
 id as `playQueueItemID` in timeline reports (see Timeline reports above).
+
+From PMS 1.43.6 (API 1.2.5) a queue leaves out the items the account
+cannot access, so a `window` can come back shorter than asked, or empty.
+`playQueueTotalCount` and `playQueueSelectedItemOffset` (in `raw`) do not
+count them, and `selectedItemId` is `null` when the selected item is one
+of them; so can `playQueueSelectedMetadataItemID`, `playQueuePlaylistID`,
+`playQueuePlaylistTitle` and `playQueueLastAddedItemID` be absent from
+`raw`. Another account's queue answers `404` (`isNotFound`).
 
 ### Shuffle, reset and clear
 

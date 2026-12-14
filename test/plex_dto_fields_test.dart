@@ -498,6 +498,24 @@ void main() {
       expect(q.raw['playQueueSelectedMetadataItemID'], '3');
     });
 
+    test('PMS 1.43.6: the selected item and playlist ids may be absent, '
+        'and the window shorter than asked', () {
+      // Items the account cannot access are left out; so are the ids
+      // that would point at them.
+      final q = PlexPlayQueue.fromJson(const {
+        'MediaContainer': {
+          'playQueueID': 15,
+          'playQueueShuffled': false,
+          'playQueueTotalCount': 0,
+          'playQueueVersion': 3,
+        },
+      });
+      expect(q.id, 15);
+      expect(q.selectedItemId, isNull);
+      expect(q.version, 3);
+      expect(q.items, isEmpty);
+    });
+
     test('throws PlexException(parse) when MediaContainer is missing', () {
       expect(
         () => PlexPlayQueue.fromJson(const {}),
