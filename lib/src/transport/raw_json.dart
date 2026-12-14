@@ -9,11 +9,21 @@ library;
 /// from in their `raw` field. Off by default: a page of models then holds
 /// only its typed fields, not the decoded body behind them too.
 ///
-/// The connection reads it when a request starts and sets it on the
-/// isolate that parses the answer, so a background parse follows the
-/// caller's isolate.
+/// The connection reads it when a request starts and parses the answer
+/// with that value, on the caller's isolate or a background one.
 bool keepRawJson = false;
 
 /// [json] when [keepRawJson] is on; `null` otherwise.
 Map<String, Object?>? kept(Map<String, Object?> json) =>
     keepRawJson ? json : null;
+
+/// Runs [parse] with [keepRawJson] set to [keep], then puts it back.
+T parseKeeping<T>(bool keep, T Function() parse) {
+  final before = keepRawJson;
+  keepRawJson = keep;
+  try {
+    return parse();
+  } finally {
+    keepRawJson = before;
+  }
+}

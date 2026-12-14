@@ -371,6 +371,7 @@ final class PlexConnection {
     PlexCancelToken? cancelToken,
     bool coalesce = true,
   }) async {
+    final keepRaw = keepRawJson;
     final exchange = await _exchange(
       path,
       method: method,
@@ -383,15 +384,19 @@ final class PlexConnection {
     );
     final bytes = exchange.bytes;
     final gzipped = exchange.gzipped;
-    final keepRaw = keepRawJson;
     final R result;
     try {
       result = _offIsolate(exchange)
-          ? await platform.runOffIsolate(() {
-              keepRawJson = keepRaw;
-              return parse(_jsonOf(gzipped ? platform.gunzip(bytes) : bytes));
-            })
-          : parse(_jsonOf(gzipped ? platform.gunzip(bytes) : bytes));
+          ? await platform.runOffIsolate(
+              () => parseKeeping(
+                keepRaw,
+                () => parse(_jsonOf(gzipped ? platform.gunzip(bytes) : bytes)),
+              ),
+            )
+          : parseKeeping(
+              keepRaw,
+              () => parse(_jsonOf(gzipped ? platform.gunzip(bytes) : bytes)),
+            );
     } on PlexException {
       rethrow;
       // Whatever else a parser throws — a FormatException, a TypeError from

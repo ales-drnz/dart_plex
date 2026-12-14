@@ -62,4 +62,15 @@ void main() {
     PlexClient.keepRaw = true;
     expect((await background.server.identity()).raw, isNotNull);
   });
+
+  test('keepRaw counts as it was when the request started', () async {
+    final c = _client();
+    PlexClient.keepRaw = true;
+    final kept = c.server.identity();
+    PlexClient.keepRaw = false;
+    final dropped = c.server.identity();
+    expect((await kept).raw, isNotNull);
+    expect((await dropped).raw, isNull);
+    expect(PlexClient.keepRaw, isFalse);
+  });
 }

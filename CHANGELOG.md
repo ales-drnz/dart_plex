@@ -2,7 +2,7 @@
 
 ### All platforms
 **Breaking**
-- A model's `raw` is a `Map<String, Object?>?` and is `null` unless `PlexClient.keepRaw` is on. 50 held pages of 1000 tracks took 224 MB with the map and take 30 MB without it. Code that reads `raw` fails to compile until it handles `null`. `PlexTranscodeDecision` keeps a non-null `raw`, because the library sends it back to the server. Events keep their frame.
+- A model's `raw` is a `Map<String, Object?>?` and is `null` unless `PlexClient.keepRaw` is on. 50 held pages of 1000 tracks took 224 MB with the map and take 30 MB without it. Code that reads `raw` fails to compile until it handles `null`. `PlexTranscodeDecision` keeps a non-null `raw`, because the library sends it back to the server. Events keep their frame. `keepRaw` counts as it was when the request started.
 - `account.friends()` and `PlexFriend`, `streaming.universalVideoUrl()` and `transcoder.startUrl()`, deprecated in 0.3.1, are gone. plex.tv answers the friends route with `410 Gone`; `account.connectedUsers()` lists the users the account shares with. `streaming.startVideoTranscode()` and `startAudioTranscode()` start a transcode.
 - A GET sent while the same GET is in flight waits for that one's answer instead of going out again (see Added). A test that counts requests to a fake server sees one where it saw two.
 
