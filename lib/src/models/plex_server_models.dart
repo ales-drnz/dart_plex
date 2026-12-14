@@ -31,13 +31,15 @@ final class PlexServerIdentity {
   final bool claimed;
 
   /// The decoded `MediaContainer`.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds an identity from already-parsed components.
   const PlexServerIdentity({
     required this.machineIdentifier,
     required this.claimed,
-    required this.raw,
+    this.raw,
     this.version,
     this.apiVersion,
   });
@@ -49,7 +51,7 @@ final class PlexServerIdentity {
         version: asString(json['version']),
         apiVersion: asString(json['apiVersion']),
         claimed: asBool(json['claimed']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -101,7 +103,9 @@ final class PlexServerInfo {
   final DateTime? updatedAt;
 
   /// The decoded `MediaContainer`.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds server info from already-parsed components.
   const PlexServerInfo({
@@ -112,7 +116,7 @@ final class PlexServerInfo {
     required this.transcoderAudio,
     required this.transcoderLyrics,
     required this.allowSync,
-    required this.raw,
+    this.raw,
     this.friendlyName,
     this.version,
     this.platform,
@@ -138,7 +142,7 @@ final class PlexServerInfo {
     allowSync: asBool(json['allowSync']),
     countryCode: asString(json['countryCode']),
     updatedAt: asEpochSeconds(json['updatedAt']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -177,13 +181,15 @@ final class PlexHistoryEntry {
   final String? librarySectionId;
 
   /// The decoded entry.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a history entry from already-parsed components.
   const PlexHistoryEntry({
     required this.historyKey,
     required this.title,
-    required this.raw,
+    this.raw,
     this.ratingKey,
     this.parentTitle,
     this.grandparentTitle,
@@ -207,7 +213,7 @@ final class PlexHistoryEntry {
         accountId: asInt(json['accountID']),
         deviceId: asInt(json['deviceID']),
         librarySectionId: asString(json['librarySectionID']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -238,7 +244,9 @@ final class PlexActivity {
   final String? librarySectionId;
 
   /// The decoded entry.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds an activity from already-parsed components.
   const PlexActivity({
@@ -246,7 +254,7 @@ final class PlexActivity {
     required this.type,
     required this.title,
     required this.cancellable,
-    required this.raw,
+    this.raw,
     this.subtitle,
     this.progress,
     this.librarySectionId,
@@ -265,7 +273,7 @@ final class PlexActivity {
       librarySectionId: context is Map<String, Object?>
           ? asString(context['librarySectionID'])
           : null,
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -293,14 +301,16 @@ final class PlexButlerTask {
   final bool scheduleRandomized;
 
   /// The decoded entry.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a butler task from already-parsed components.
   const PlexButlerTask({
     required this.name,
     required this.enabled,
     required this.scheduleRandomized,
-    required this.raw,
+    this.raw,
     this.title,
     this.description,
     this.intervalDays,
@@ -314,7 +324,7 @@ final class PlexButlerTask {
     intervalDays: asInt(json['interval']),
     enabled: asBool(json['enabled']),
     scheduleRandomized: asBool(json['scheduleRandomized']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -373,7 +383,9 @@ final class PlexSetting {
   final Map<String, String> enumValues;
 
   /// The decoded entry.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a setting from already-parsed components.
   const PlexSetting({
@@ -382,7 +394,7 @@ final class PlexSetting {
     required this.hidden,
     required this.advanced,
     required this.enumValues,
-    required this.raw,
+    this.raw,
     this.label,
     this.summary,
     this.value,
@@ -431,7 +443,7 @@ final class PlexSetting {
           ?asString(d['id']): d['value'],
       },
       enumValues: enums,
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -481,13 +493,15 @@ final class PlexMyPlexStatus {
   final List<String> subscriptionFeatures;
 
   /// The decoded `MyPlex` object.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a status from already-parsed components.
   const PlexMyPlexStatus({
     required this.subscriptionActive,
     required this.subscriptionFeatures,
-    required this.raw,
+    this.raw,
     this.username,
     this.signInState,
     this.mappingState,
@@ -518,7 +532,7 @@ final class PlexMyPlexStatus {
         subscriptionActive: asBool(json['subscriptionActive']),
         subscriptionState: asString(json['subscriptionState']),
         subscriptionFeatures: asCsv(json['subscriptionFeatures']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -589,11 +603,13 @@ final class PlexMaintenance {
   final Duration? elapsed;
 
   /// The decoded `Response` object.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a maintenance state from already-parsed components.
   const PlexMaintenance({
-    required this.raw,
+    this.raw,
     this.code,
     this.title,
     this.status,
@@ -627,7 +643,7 @@ final class PlexMaintenance {
       elapsed: elapsed == null || !elapsed.isFinite || elapsed < 0
           ? null
           : Duration(microseconds: (elapsed * 1000000).round()),
-      raw: json,
+      raw: kept(json),
     );
   }
 }

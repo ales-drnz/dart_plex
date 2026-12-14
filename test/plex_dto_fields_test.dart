@@ -267,6 +267,8 @@ const _ultraBlurJson = r'''
 ''';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('PlexLibrarySection.fromJson', () {
     test('lifts every promoted field + flattens Location.path', () {
       final container = jsonDecode(_libSectionsJson) as Map<String, dynamic>;
@@ -495,7 +497,7 @@ void main() {
       expect(q.version, 1);
       expect(q.items, hasLength(1));
       expect(q.items.single.ratingKey, '3');
-      expect(q.raw['playQueueSelectedMetadataItemID'], '3');
+      expect(q.raw!['playQueueSelectedMetadataItemID'], '3');
     });
 
     test('PMS 1.43.6: the selected item and playlist ids may be absent, '

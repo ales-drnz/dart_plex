@@ -14,6 +14,8 @@ import '_helpers/capturing_client.dart';
 import '_helpers/wire_calls.dart';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('markers, streams and parts', () {
     testWireCalls([
       (
@@ -325,7 +327,7 @@ void main() {
         (person.id, person.name, person.thumb),
         (9, 'Ann Actor', 'https://example.com/a.jpg'),
       );
-      expect(person.raw['tag'], 'Ann Actor');
+      expect(person.raw!['tag'], 'Ann Actor');
       answer({
         'MediaContainer': {'size': 0},
       });
@@ -427,7 +429,7 @@ void main() {
         (named.start, named.end),
         (const Duration(minutes: 1), const Duration(minutes: 2)),
       );
-      expect(named.raw['title'], 'Chapter 2');
+      expect(named.raw!['title'], 'Chapter 2');
       final bare = PlexChapter.fromJson(const {});
       expect(
         (bare.id, bare.index, bare.title, bare.thumb),

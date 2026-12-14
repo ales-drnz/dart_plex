@@ -51,12 +51,14 @@ final class PlexMedia {
   final List<PlexPart> parts;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a media variant; only [parts] and [raw] are required.
   const PlexMedia({
     required this.parts,
-    required this.raw,
+    this.raw,
     this.id,
     this.durationMs,
     this.bitrate,
@@ -84,7 +86,7 @@ final class PlexMedia {
     width: asInt(json['width']),
     height: asInt(json['height']),
     parts: asObjectList(json['Part'], PlexPart.fromJson),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -114,12 +116,14 @@ final class PlexPart {
   final List<PlexStream> streams;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a part record; only [streams] and [raw] are required.
   const PlexPart({
     required this.streams,
-    required this.raw,
+    this.raw,
     this.id,
     this.key,
     this.durationMs,
@@ -137,7 +141,7 @@ final class PlexPart {
     size: asInt(json['size']),
     container: asString(json['container']),
     streams: asObjectList(json['Stream'], PlexStream.fromJson),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -237,11 +241,13 @@ final class PlexStream {
   final String? extendedDisplayTitle;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a stream record; only [raw] is required.
   const PlexStream({
-    required this.raw,
+    this.raw,
     this.id,
     this.streamType,
     this.codec,
@@ -298,7 +304,7 @@ final class PlexStream {
     audioChannelLayout: asString(json['audioChannelLayout']),
     displayTitle: asString(json['displayTitle']),
     extendedDisplayTitle: asString(json['extendedDisplayTitle']),
-    raw: json,
+    raw: kept(json),
   );
 
   /// True when [gain] or [albumGain] is known — the stream has been

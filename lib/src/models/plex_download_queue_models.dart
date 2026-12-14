@@ -30,7 +30,9 @@ final class PlexDownloadQueue {
   final String? clientIdentifier;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a queue.
   const PlexDownloadQueue({
@@ -38,7 +40,7 @@ final class PlexDownloadQueue {
     required this.itemCount,
     this.status,
     this.clientIdentifier,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `DownloadQueue`.
@@ -48,7 +50,7 @@ final class PlexDownloadQueue {
         itemCount: asInt(json['itemCount']) ?? 0,
         status: asString(json['status']),
         clientIdentifier: asString(json['clientIdentifier']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -79,7 +81,9 @@ final class PlexDownloadQueueItem {
   final Map<String, Object?>? transcodeSession;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds an item.
   const PlexDownloadQueueItem({
@@ -90,7 +94,7 @@ final class PlexDownloadQueueItem {
     this.error,
     this.decision,
     this.transcodeSession,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `DownloadQueueItem`.
@@ -107,7 +111,7 @@ final class PlexDownloadQueueItem {
           ? PlexTranscodeDecision.fromJson(d)
           : null,
       transcodeSession: t is Map<String, Object?> ? t : null,
-      raw: json,
+      raw: kept(json),
     );
   }
 }

@@ -18,6 +18,8 @@ const _lineup =
     'lineup://tv.plex.providers.epg.onconnect/USA-HI51418-DEFAULT#Spectrum';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('DVR management', () {
     testWireCalls([
       ('get', (p) => p.dvrs.get(dvrId: '28'), 'GET', '/livetv/dvrs/28', {}),
@@ -169,7 +171,7 @@ void main() {
           ('28', 'dvr-uuid', 'eng', _lineup),
         );
         expect((dvr.devices.single.id, dvr.devices.single.enabled), (4, true));
-        expect(dvr.raw['uuid'], 'dvr-uuid');
+        expect(dvr.raw!['uuid'], 'dvr-uuid');
       }
     });
 

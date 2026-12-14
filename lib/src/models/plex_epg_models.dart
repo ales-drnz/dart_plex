@@ -34,7 +34,9 @@ final class PlexEpgCountry {
   final String? languageTitle;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a country.
   const PlexEpgCountry({
@@ -45,7 +47,7 @@ final class PlexEpgCountry {
     this.example,
     this.language,
     this.languageTitle,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Country`.
@@ -57,7 +59,7 @@ final class PlexEpgCountry {
     example: asString(json['example']),
     language: asString(json['language']),
     languageTitle: asString(json['languageTitle']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -72,21 +74,19 @@ final class PlexEpgLanguage {
   final String title;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a language.
-  const PlexEpgLanguage({
-    required this.code,
-    required this.title,
-    this.raw = const {},
-  });
+  const PlexEpgLanguage({required this.code, required this.title, this.raw});
 
   /// Parses one `Language`.
   factory PlexEpgLanguage.fromJson(Map<String, Object?> json) =>
       PlexEpgLanguage(
         code: asString(json['code']) ?? '',
         title: asString(json['title']) ?? '',
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -119,7 +119,9 @@ final class PlexLineup {
   final List<PlexEpgChannel> channels;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a lineup.
   const PlexLineup({
@@ -131,7 +133,7 @@ final class PlexLineup {
     this.identifier,
     this.lineupType,
     this.location,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Lineup`.
@@ -144,7 +146,7 @@ final class PlexLineup {
     lineupType: asInt(json['lineupType']),
     location: asString(json['location']),
     channels: asObjectList(json['Channel'], PlexEpgChannel.fromJson),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -189,7 +191,9 @@ final class PlexEpgChannel {
   final int? signalStrength;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a channel.
   const PlexEpgChannel({
@@ -205,7 +209,7 @@ final class PlexEpgChannel {
     this.thumb,
     this.signalQuality,
     this.signalStrength,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Channel`.
@@ -222,6 +226,6 @@ final class PlexEpgChannel {
     hd: asBool(json['hd']),
     signalQuality: asInt(json['signalQuality']),
     signalStrength: asInt(json['signalStrength']),
-    raw: json,
+    raw: kept(json),
   );
 }

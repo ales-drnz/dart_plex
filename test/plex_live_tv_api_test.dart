@@ -12,6 +12,8 @@ import '_helpers/capturing_client.dart';
 import '_helpers/fixtures.dart';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('live TV and DVR', () {
     late CapturingAdapter adapter;
     late PlexClient plex;
@@ -79,13 +81,13 @@ void main() {
         ],
       });
       expect(device.lineupType, 'cable');
-      expect(device.channelMappings.single.raw['extra'], 1);
+      expect(device.channelMappings.single.raw!['extra'], 1);
       final channel = PlexEpgChannel.fromJson(const {
         'signalQuality': 80,
         'signalStrength': '90',
       });
       expect((channel.signalQuality, channel.signalStrength), (80, 90));
-      expect(channel.raw['signalQuality'], 80);
+      expect(channel.raw!['signalQuality'], 80);
       for (final raw in [
         PlexMediaGrabber.fromJson(const {'x': 1}).raw,
         PlexDeviceChannel.fromJson(const {'x': 1}).raw,

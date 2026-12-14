@@ -10,6 +10,8 @@
 /// (or `false`, an empty list) for anything it cannot read. None throws.
 library;
 
+export '../transport/raw_json.dart';
+
 /// A string, or the [Object.toString] of anything else.
 String? asString(Object? v) => v == null ? null : '$v';
 

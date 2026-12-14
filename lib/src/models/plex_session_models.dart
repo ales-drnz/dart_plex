@@ -41,12 +41,14 @@ final class PlexSession {
   final Map<String, Object?>? transcodeSession;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a session record.
   const PlexSession({
     required this.metadata,
-    required this.raw,
+    this.raw,
     this.viewOffsetMs,
     this.player,
     this.user,
@@ -73,7 +75,7 @@ final class PlexSession {
       transcodeSession: json['TranscodeSession'] is Map<String, Object?>
           ? json['TranscodeSession'] as Map<String, Object?>
           : null,
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -105,11 +107,13 @@ final class PlexSessionPlayer {
   final String? address;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a player descriptor; only [raw] is required.
   const PlexSessionPlayer({
-    required this.raw,
+    this.raw,
     this.title,
     this.product,
     this.platform,
@@ -129,7 +133,7 @@ final class PlexSessionPlayer {
         state: asString(json['state']),
         local: asBool(json['local']),
         address: asString(json['address']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -148,13 +152,15 @@ final class PlexSessionUser {
   final String? thumb;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a session-user record.
   const PlexSessionUser({
     required this.id,
     required this.title,
-    required this.raw,
+    this.raw,
     this.thumb,
   });
 
@@ -164,6 +170,6 @@ final class PlexSessionUser {
         id: asString(json['id']) ?? '',
         title: asString(json['title']) ?? '',
         thumb: asString(json['thumb']),
-        raw: json,
+        raw: kept(json),
       );
 }

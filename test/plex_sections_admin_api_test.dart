@@ -15,6 +15,8 @@ import '_helpers/fixtures.dart';
 import '_helpers/wire_calls.dart';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('section management', () {
     testWireCalls([
       (
@@ -323,7 +325,7 @@ void main() {
         'sort': 'titleSort:desc',
       });
       expect((letters.single.key, letters.single.title), ('T', 'T'));
-      expect(letters.single.raw['size'], 1);
+      expect(letters.single.raw!['size'], 1);
     });
 
     test('sectionSorts reads the sorts of the section (PMS 1.43.2)', () async {
@@ -334,8 +336,8 @@ void main() {
         ('titleSort', 'Title'),
         ('userRating', 'Rating'),
       ]);
-      expect(sorts.first.raw['defaultDirection'], 'asc');
-      expect(sorts.last.raw['descKey'], 'userRating:desc');
+      expect(sorts.first.raw!['defaultDirection'], 'asc');
+      expect(sorts.last.raw!['descKey'], 'userRating:desc');
     });
 
     test('sectionCollections reads the collections', () async {
@@ -386,7 +388,7 @@ void main() {
       expect(details.allowSync, isFalse);
       expect(details.views, isNotEmpty);
       expect(details.views.first.key, 'all');
-      expect(details.raw.containsKey('Directory'), isFalse);
+      expect(details.raw!.containsKey('Directory'), isFalse);
       final empty = PlexSectionDetails.fromJson(const {});
       expect((empty.title, empty.allowSync), (null, false));
       expect(empty.views, isEmpty);

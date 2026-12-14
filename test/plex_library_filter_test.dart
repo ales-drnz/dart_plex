@@ -31,6 +31,8 @@ Map<String, String> _query(CapturingAdapter adapter) =>
     adapter.lastRequest!.uri.queryParameters;
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('PlexFilter wire form', () {
     test('a tag filter is a query parameter named after the field', () {
       final filter = PlexFilter.genre(6);
@@ -538,7 +540,7 @@ void main() {
       final facets = await ctx.api.filters(sectionId: '3');
 
       expect(facets.single.valueType, PlexFilterValueType.unknown);
-      expect(facets.single.raw['filterType'], 'date');
+      expect(facets.single.raw!['filterType'], 'date');
     });
   });
 

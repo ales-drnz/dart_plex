@@ -56,6 +56,8 @@ const _items = {
 };
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('hub requests', () {
     testWireCalls([
       (
@@ -353,7 +355,7 @@ void main() {
           (hub.items.single.ratingKey, hub.items.single.parentTitle),
           ('2', 'Test Artist'),
         );
-        expect(hub.raw['style'], 'shelf');
+        expect(hub.raw!['style'], 'shelf');
       }
     });
 
@@ -461,9 +463,9 @@ void main() {
         'Mixes For You',
         'Recently Played Music',
       ]);
-      expect(hubs.first.raw['promotedToRecommended'], isTrue);
-      expect(hubs.first.raw['promotedToOwnHome'], isFalse);
-      expect(hubs.first.raw['recommendationsVisibility'], 'all');
+      expect(hubs.first.raw!['promotedToRecommended'], isTrue);
+      expect(hubs.first.raw!['promotedToOwnHome'], isFalse);
+      expect(hubs.first.raw!['recommendationsVisibility'], 'all');
       expect(hubs.first.items, isEmpty);
     });
 

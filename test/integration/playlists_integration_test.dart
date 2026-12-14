@@ -13,6 +13,8 @@ import '_fixture.dart';
 /// Smoke tests for the full playlist lifecycle
 /// ([PlexPlaylistsApi]) against a live PMS seeded by `bootstrap.dart`.
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('Plex playlists CRUD', () {
     late PlexClient plex;
     late PlexBootstrapCache cache;
@@ -67,7 +69,8 @@ void main() {
         entries = await plex.playlists.items(playlistId: created.ratingKey);
         final lastEntry = entries.last;
         final playlistItemId =
-            (lastEntry.raw['playlistItemID'] ?? lastEntry.raw['playlistItemId'])
+            (lastEntry.raw!['playlistItemID'] ??
+                    lastEntry.raw!['playlistItemId'])
                 ?.toString();
         expect(
           playlistItemId,

@@ -54,6 +54,8 @@ const _migratingXml =
     'totalSteps="3" />';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('a real PMS 1.43.6 migration', () {
     test('migrating, step 1 of 3', () {
       for (final body in [_migrating, _migratingXml]) {
@@ -94,7 +96,7 @@ void main() {
       expect(m.totalSteps, 3);
       expect(m.progress, 42.5);
       expect(m.elapsed, const Duration(seconds: 12));
-      expect(m.raw['state'], 'databaseMigration');
+      expect(m.raw!['state'], 'databaseMigration');
     });
 
     test('reads the XML body; absent fields are null', () {

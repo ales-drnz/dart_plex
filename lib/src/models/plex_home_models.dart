@@ -54,7 +54,9 @@ final class PlexHomeUser {
   final bool protected;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a Home member.
   const PlexHomeUser({
@@ -69,7 +71,7 @@ final class PlexHomeUser {
     required this.protected,
     this.thumb,
     this.restrictionProfile,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `User` of `/api/home/users` (XML or JSON).
@@ -87,7 +89,7 @@ final class PlexHomeUser {
     // Not `hasPassword`: that is the account's own password, "true" for
     // an admin plex.tv lists with `protected="0"`.
     protected: asBool(json['protected']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -133,7 +135,9 @@ final class PlexAccountUser {
   final List<PlexServerShare> servers;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a user entry.
   const PlexAccountUser({
@@ -149,7 +153,7 @@ final class PlexAccountUser {
     required this.allowTuners,
     required this.servers,
     this.thumb,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `User` of `/api/users/` (XML or JSON).
@@ -168,7 +172,7 @@ final class PlexAccountUser {
       allowCameraUpload: asBool(json['allowCameraUpload']),
       allowTuners: asBool(json['allowTuners']),
       servers: asObjectList(servers, PlexServerShare.fromJson),
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -206,7 +210,9 @@ final class PlexServerShare {
   final bool pending;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a share.
   const PlexServerShare({
@@ -219,7 +225,7 @@ final class PlexServerShare {
     this.serverId,
     this.lastSeenAt,
     this.numLibraries,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Server` of a `/api/users/` user.
@@ -234,7 +240,7 @@ final class PlexServerShare {
         allLibraries: asBool(json['allLibraries']),
         owned: asBool(json['owned']),
         pending: asBool(json['pending']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -277,7 +283,9 @@ final class PlexGeoLocation {
   final bool inPrivacyRestrictedCountry;
 
   /// The answer as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a location.
   const PlexGeoLocation({
@@ -292,7 +300,7 @@ final class PlexGeoLocation {
     this.timeZone,
     this.latitude,
     this.longitude,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses the answer, in the snake_case plex.tv uses (`continent_code`,
@@ -320,7 +328,7 @@ final class PlexGeoLocation {
       inPrivacyRestrictedCountry:
           asBool(src['in_privacy_restricted_country']) ||
           asBool(src['inPrivacyRestrictedCountry']),
-      raw: src,
+      raw: kept(src),
     );
   }
 }

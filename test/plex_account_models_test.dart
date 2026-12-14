@@ -35,6 +35,8 @@ String _jwt(Map<String, Object?> payload) {
 }
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   late CapturingAdapter adapter;
   late PlexClient plex;
 
@@ -81,7 +83,7 @@ void main() {
       expect(server.token, 'device-token-server');
       // plex.tv v2 sends ISO dates here, not epoch seconds.
       expect(server.lastSeenAt, DateTime.utc(2026, 2, 3, 4, 5, 6));
-      expect(server.raw['publicAddress'], '203.0.113.7');
+      expect(server.raw!['publicAddress'], '203.0.113.7');
     });
 
     test('PlexDevice: the older shapes — accessToken, epoch seconds, a '
@@ -183,7 +185,7 @@ void main() {
       expect((g.latitude, g.longitude), (41.9, 12.5));
       expect(g.europeanUnionMember, isTrue);
       expect(g.inPrivacyRestrictedCountry, isTrue);
-      expect(g.raw['in_privacy_restricted_region'], isTrue);
+      expect(g.raw!['in_privacy_restricted_region'], isTrue);
     });
 
     test('PlexGeoLocation: camelCase, the XML wrapper, and coordinates '

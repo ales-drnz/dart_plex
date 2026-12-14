@@ -45,14 +45,16 @@ final class PlexPlayQueue {
   final List<PlexMetadata> items;
 
   /// Raw MediaContainer envelope, for fields not promoted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a play queue snapshot.
   const PlexPlayQueue({
     required this.id,
     required this.shuffled,
     required this.items,
-    required this.raw,
+    this.raw,
     this.selectedItemId,
     this.version,
   });
@@ -75,7 +77,7 @@ final class PlexPlayQueue {
       shuffled: asBool(container['playQueueShuffled']),
       version: asInt(container['playQueueVersion']),
       items: asObjectList(metadata, PlexMetadata.fromJson),
-      raw: container,
+      raw: kept(container),
     );
   }
 }
@@ -110,7 +112,9 @@ final class PlexPlayQueueGenerator {
   final DateTime? changedAt;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a generator.
   const PlexPlayQueueGenerator({
@@ -121,7 +125,7 @@ final class PlexPlayQueueGenerator {
     this.createdAt,
     this.updatedAt,
     this.changedAt,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `PlayQueueGenerator`.
@@ -134,6 +138,6 @@ final class PlexPlayQueueGenerator {
         createdAt: asEpochSeconds(json['createdAt']),
         updatedAt: asEpochSeconds(json['updatedAt']),
         changedAt: asEpochSeconds(json['changedAt']),
-        raw: json,
+        raw: kept(json),
       );
 }

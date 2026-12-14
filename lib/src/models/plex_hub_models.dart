@@ -46,7 +46,9 @@ final class PlexHub {
   final List<PlexMetadata> items;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a hub record; [type] is optional.
   const PlexHub({
@@ -57,7 +59,7 @@ final class PlexHub {
     required this.size,
     required this.more,
     required this.items,
-    required this.raw,
+    this.raw,
     this.type,
   });
 
@@ -73,6 +75,6 @@ final class PlexHub {
     size: asInt(json['size']) ?? 0,
     more: asBool(json['more']),
     items: asObjectList(json['Metadata'], PlexMetadata.fromJson),
-    raw: json,
+    raw: kept(json),
   );
 }

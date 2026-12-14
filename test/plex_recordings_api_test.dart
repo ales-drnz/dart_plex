@@ -53,6 +53,8 @@ const _subscription = {
 };
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('subscription requests', () {
     testWireCalls([
       (

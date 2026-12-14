@@ -51,6 +51,8 @@ const _lineups = {
 };
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('guide requests', () {
     testWireCalls([
       (
@@ -187,7 +189,7 @@ void main() {
         ('ita', 'Italiano', '00100'),
       );
       expect(countries.first.example, '');
-      expect(italy.raw['type'], 'country');
+      expect(italy.raw!['type'], 'country');
     });
 
     test('countryRegions reads the regions as countries', () async {
@@ -297,7 +299,7 @@ void main() {
         ),
         [('48.9', '48.9', '002', true), ('49.1', null, null, false)],
       );
-      expect(map.last.raw['favorite'], isTrue);
+      expect(map.last.raw!['favorite'], isTrue);
     });
 
     test('an answer without entries is empty', () async {

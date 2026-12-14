@@ -2,7 +2,8 @@ Follow live sessions, configure DVRs and tuners, manage recording rules and read
 
 Live TV streams broadcast channels through a tuner; the DVR records
 programs to disk. The answers are typed (`PlexDvr`, `PlexTunerDevice`,
-`PlexMediaSubscription`, `PlexLineup`, …), each with its entry in `raw`.
+`PlexMediaSubscription`, `PlexLineup`, …), each with its entry in `raw`
+when `PlexClient.keepRaw` is on.
 Their shapes follow the API document: the test server has no tuner, so
 beyond the grabber list and the guide languages they could not be checked
 against a live answer.
@@ -10,9 +11,10 @@ against a live answer.
 ## Live sessions
 
 ```dart
+PlexClient.keepRaw = true; // for channelCallSign, which is not typed
 final liveSessions = await plex.liveTv.sessions(); // PlexMetadata
 for (final item in liveSessions) {
-  print('${item.title} (${item.raw['channelCallSign']})');
+  print('${item.title} (${item.raw?['channelCallSign']})');
 }
 ```
 

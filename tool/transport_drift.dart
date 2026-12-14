@@ -35,6 +35,7 @@ const _pairs = {
       'lib/src/transport/jellyfin_response.dart',
   'lib/src/transport/plex_retry_policy.dart':
       'lib/src/transport/jellyfin_retry_policy.dart',
+  'lib/src/transport/raw_json.dart': 'lib/src/transport/raw_json.dart',
   'lib/src/transport/platform_io.dart': 'lib/src/transport/platform_io.dart',
   'lib/src/transport/platform_web.dart': 'lib/src/transport/platform_web.dart',
   'lib/io.dart': 'lib/io.dart',

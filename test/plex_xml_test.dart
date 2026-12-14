@@ -21,6 +21,8 @@ Map<String, Object?> _root(String xml, [String name = 'a']) =>
     plexXmlToJson(xml)[name]! as Map<String, Object?>;
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('plex.tv XML', () {
     test('elements become the Plex JSON shape', () {
       final json = plexXmlToJson('''
@@ -173,7 +175,7 @@ void main() {
       expect(user.admin, isTrue);
       expect(user.restricted, isFalse);
       // hasPassword="true" is the account's password, not a PIN.
-      expect(user.raw['hasPassword'], 'true');
+      expect(user.raw!['hasPassword'], 'true');
       expect(user.protected, isFalse);
       expect(user.thumb, startsWith('https://plex.tv/users/'));
     });
@@ -201,8 +203,8 @@ void main() {
       expect(user.subscriptionFeatures, hasLength(70));
       expect(user.subscriptionFeatures, contains('two-factor-authentication'));
       // The children without an attribute of their name.
-      expect(user.raw['authentication-token'], 'FAKE-ACCOUNT-TOKEN-0');
-      expect(user.raw['joined-at'], [
+      expect(user.raw!['authentication-token'], 'FAKE-ACCOUNT-TOKEN-0');
+      expect(user.raw!['joined-at'], [
         {'type': 'datetime'},
       ]);
     });

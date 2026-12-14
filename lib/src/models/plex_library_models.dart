@@ -47,7 +47,9 @@ final class PlexLibrarySection {
   final List<String> locations;
 
   /// Full raw JSON of the section for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a section record.
   const PlexLibrarySection({
@@ -58,7 +60,7 @@ final class PlexLibrarySection {
     required this.scanner,
     required this.language,
     required this.locations,
-    required this.raw,
+    this.raw,
     this.uuid,
     this.scannedAt,
     this.createdAt,
@@ -84,7 +86,7 @@ final class PlexLibrarySection {
       scannedAt: asEpochSeconds(json['scannedAt']),
       createdAt: asEpochSeconds(json['createdAt']),
       locations: out,
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -157,14 +159,16 @@ final class PlexLibraryFilter {
 
   /// Full raw JSON of the facet, including the `Pivot` array of
   /// pre-built sub-views (A-Z index, folder view).
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a facet descriptor.
   const PlexLibraryFilter({
     required this.field,
     required this.title,
     required this.valueType,
-    required this.raw,
+    this.raw,
     this.valuesKey,
   });
 
@@ -176,7 +180,7 @@ final class PlexLibraryFilter {
         title: asString(json['title']) ?? '',
         valueType: PlexFilterValueType.fromWire(asString(json['filterType'])),
         valuesKey: asString(json['key']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -216,13 +220,15 @@ final class PlexTag {
   final String? fastKey;
 
   /// Full raw JSON of the tag.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a tag value.
   const PlexTag({
     required this.title,
     required this.field,
-    required this.raw,
+    this.raw,
     this.id,
     this.key,
     this.fastKey,
@@ -243,7 +249,7 @@ final class PlexTag {
       field: resolved.field ?? field ?? asString(json['type']) ?? '',
       key: key,
       fastKey: fastKey,
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -315,21 +321,18 @@ final class PlexPerson {
   final String? thumb;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a person.
-  const PlexPerson({
-    required this.name,
-    this.id,
-    this.thumb,
-    this.raw = const {},
-  });
+  const PlexPerson({required this.name, this.id, this.thumb, this.raw});
 
   /// Parses one person entry.
   factory PlexPerson.fromJson(Map<String, Object?> json) => PlexPerson(
     id: asInt(json['id']),
     name: asString(json['tag']) ?? asString(json['title']) ?? '',
     thumb: asString(json['thumb']),
-    raw: json,
+    raw: kept(json),
   );
 }

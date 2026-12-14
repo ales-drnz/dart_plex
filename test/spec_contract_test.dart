@@ -192,9 +192,7 @@ final _filters = <PlexFilter>[
 const _extraRoutes = <String, Map<String, List<String>>>{
   // The settings screen's list, read-only; 200 on PMS 1.43.6, 404 on
   // 1.43.2.
-  '/:/settings': {
-    'GET': [],
-  },
+  '/:/settings': {'GET': []},
   // 200 with the genre index; verified on PMS 1.43.2.
   '/library/sections/{sectionId}/genre': {
     'GET': ['type'],

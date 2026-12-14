@@ -56,7 +56,9 @@ final class PlexUser {
   final List<String> subscriptionFeatures;
 
   /// The answer as received, for fields not lifted here.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a user with the given fields; [thumb] is optional.
   const PlexUser({
@@ -73,7 +75,7 @@ final class PlexUser {
     this.homeAdmin = false,
     this.protected = false,
     this.subscriptionFeatures = const [],
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses either the flat `/api/v2/user` shape or the legacy
@@ -108,7 +110,7 @@ final class PlexUser {
           for (final f in features)
             if (f is Map) ?asString(f['id']) else ?asString(f),
       ],
-      raw: src,
+      raw: kept(src),
     );
   }
 }

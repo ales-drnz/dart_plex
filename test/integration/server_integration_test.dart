@@ -23,6 +23,8 @@ bool _atLeast(String? version, List<int> floor) {
 }
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('Plex server', () {
     late PlexClient plex;
     late PlexBootstrapCache cache;
@@ -130,8 +132,8 @@ void main() {
       expect(page.items, isNotEmpty);
       expect(page.items.first.title, isNotEmpty);
       if (_atLeast(version, [1, 43, 6])) {
-        expect(page.raw.containsKey('mediaTagPrefix'), isFalse);
-        expect(page.raw.containsKey('mediaTagVersion'), isFalse);
+        expect(page.raw!.containsKey('mediaTagPrefix'), isFalse);
+        expect(page.raw!.containsKey('mediaTagVersion'), isFalse);
       }
     });
   }, skip: bootstrapSkipReason);

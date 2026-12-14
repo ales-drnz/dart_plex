@@ -50,6 +50,8 @@ const _devices = {
 };
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('device management', () {
     testWireCalls([
       (
@@ -227,7 +229,7 @@ void main() {
         [('48.9', '48.9', '002'), ('49.1', '49.1', null)],
       );
       expect(d.channelMappings.map((m) => m.enabled), [true, false]);
-      expect(d.channelMappings.first.raw['lineupIdentifier'], '002');
+      expect(d.channelMappings.first.raw!['lineupIdentifier'], '002');
     }
 
     test('list, add and discover read the devices', () async {

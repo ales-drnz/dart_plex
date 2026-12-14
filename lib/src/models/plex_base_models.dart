@@ -163,7 +163,9 @@ final class PlexMediaContainer<T> {
   /// those not lifted into this class. The entry array is left out: it is
   /// [items], parsed, and keeping the JSON of a large page alongside its
   /// models would double what it holds.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a container with already-parsed [items] and the envelope's
   /// other fields in [raw].
@@ -171,7 +173,7 @@ final class PlexMediaContainer<T> {
     required this.totalSize,
     required this.size,
     required this.items,
-    required this.raw,
+    this.raw,
   });
 
   /// Decode the envelope at the top of [json], extract the array named
@@ -197,10 +199,12 @@ final class PlexMediaContainer<T> {
       totalSize: asInt(container['totalSize']) ?? asInt(container['size']) ?? 0,
       size: asInt(container['size']) ?? list.length,
       items: asObjectList(list, parser),
-      raw: {
-        for (final e in container.entries)
-          if (e.key != arrayKey) e.key: e.value,
-      },
+      raw: keepRawJson
+          ? {
+              for (final e in container.entries)
+                if (e.key != arrayKey) e.key: e.value,
+            }
+          : null,
     );
   }
 }

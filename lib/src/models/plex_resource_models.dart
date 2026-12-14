@@ -67,7 +67,9 @@ final class PlexResource {
   final List<PlexServerConnection> connections;
 
   /// The entry as received, for fields not lifted here.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a resource record; [device] and [publicAddress] are optional.
   const PlexResource({
@@ -87,7 +89,7 @@ final class PlexResource {
     required this.connections,
     this.device,
     this.publicAddress,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one resource entry from `plex.tv/api/v2/resources`, including
@@ -111,7 +113,7 @@ final class PlexResource {
       publicAddress: asString(json['publicAddress']),
       provides: asCsv(json['provides']),
       connections: asObjectList(conns, PlexServerConnection.fromJson),
-      raw: json,
+      raw: kept(json),
     );
   }
 
@@ -199,7 +201,9 @@ final class PlexServerConnection {
   final bool ipv6;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a connection candidate.
   const PlexServerConnection({
@@ -210,7 +214,7 @@ final class PlexServerConnection {
     required this.local,
     required this.relay,
     required this.ipv6,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `<Connection>` entry from a `/api/v2/resources` payload.
@@ -228,7 +232,7 @@ final class PlexServerConnection {
       local: asBool(json['local']),
       relay: asBool(json['relay']),
       ipv6: ipv6,
-      raw: json,
+      raw: kept(json),
     );
   }
 
@@ -309,7 +313,9 @@ final class PlexDevice {
   final DateTime? lastSeenAt;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a device entry.
   const PlexDevice({
@@ -321,7 +327,7 @@ final class PlexDevice {
     this.platform,
     this.token,
     this.lastSeenAt,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one device. Timestamps may be epoch seconds or ISO-8601.
@@ -335,6 +341,6 @@ final class PlexDevice {
     token: asString(json['token']) ?? asString(json['accessToken']),
     lastSeenAt:
         asEpochSeconds(json['lastSeenAt']) ?? asUtcDateTime(json['lastSeenAt']),
-    raw: json,
+    raw: kept(json),
   );
 }

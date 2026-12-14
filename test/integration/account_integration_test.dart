@@ -13,6 +13,8 @@ import '_fixture.dart';
 /// Smoke tests for [PlexAccountApi] — these reach out to plex.tv so
 /// they need network connectivity, not just Docker.
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('Plex account', () {
     late PlexClient plex;
     late PlexBootstrapCache cache;

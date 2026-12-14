@@ -16,6 +16,8 @@ import '_fixture.dart';
 /// filters of PMS 1.43.2, the section's details, folders and tags, and
 /// item details with markers and chapters.
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('video', () {
     late PlexClient plex;
     late String sectionId;

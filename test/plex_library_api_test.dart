@@ -14,6 +14,8 @@ import '_helpers/fixtures.dart';
 import '_helpers/wire_calls.dart';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('library answers', () {
     late CapturingAdapter adapter;
     late PlexClient plex;
@@ -42,7 +44,7 @@ void main() {
         ('genre', true, false),
         ('search?type=8', false, true),
       ]);
-      expect(d.raw.containsKey('Directory'), isFalse);
+      expect(d.raw!.containsKey('Directory'), isFalse);
     });
 
     test('person and folder', () async {

@@ -431,8 +431,9 @@ the seed; smaller is closer.
 ### Nearest tracks in a section
 
 ```dart
-// A track analysed by the server carries its sonic vector in raw.
-final seed = (track.raw['musicAnalysis']! as List).cast<num>();
+// A track analysed by the server carries its sonic vector in raw,
+// kept when PlexClient.keepRaw was on as the track was read.
+final seed = (track.raw!['musicAnalysis']! as List).cast<num>();
 final radio = await plex.library.nearestInSection(
   sectionId: musicLib.id,
   values: seed,

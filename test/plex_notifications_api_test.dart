@@ -78,6 +78,8 @@ Future<List<PlexNotification>> _pump(
 }
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('PlexNotificationsApi.connectEventSource decoding', () {
     test('a frame arriving in one chunk decodes', () async {
       final ctx = _makeApi();

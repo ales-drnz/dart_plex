@@ -33,6 +33,8 @@ const _buckets = {
 };
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('housekeeping', () {
     testWireCalls([
       (
@@ -340,7 +342,7 @@ void main() {
           (buckets.single.key, buckets.single.title),
           ('/library/sections/5/cluster/1', 'Rome'),
         );
-        expect(buckets.single.raw['size'], 12);
+        expect(buckets.single.raw!['size'], 12);
       }
     });
 

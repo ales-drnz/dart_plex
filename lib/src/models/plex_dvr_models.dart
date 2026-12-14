@@ -36,7 +36,9 @@ final class PlexDvr {
   final List<PlexTunerDevice> devices;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a DVR.
   const PlexDvr({
@@ -45,7 +47,7 @@ final class PlexDvr {
     this.uuid,
     this.language,
     this.lineup,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Dvr` entry.
@@ -55,7 +57,7 @@ final class PlexDvr {
     language: asString(json['language']),
     lineup: asString(json['lineup']),
     devices: asObjectList(json['Device'], PlexTunerDevice.fromJson),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -127,7 +129,9 @@ final class PlexTunerDevice {
   final List<PlexChannelMapping> channelMappings;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a device.
   const PlexTunerDevice({
@@ -152,7 +156,7 @@ final class PlexTunerDevice {
     this.uri,
     this.thumb,
     this.lastSeenAt,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Device` entry.
@@ -182,7 +186,7 @@ final class PlexTunerDevice {
           json['ChannelMapping'],
           PlexChannelMapping.fromJson,
         ),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -203,7 +207,9 @@ final class PlexChannelMapping {
   final bool enabled;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a mapping.
   const PlexChannelMapping({
@@ -211,7 +217,7 @@ final class PlexChannelMapping {
     this.deviceIdentifier,
     this.channelKey,
     this.lineupIdentifier,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `ChannelMapping`.
@@ -221,7 +227,7 @@ final class PlexChannelMapping {
         channelKey: asString(json['channelKey']),
         lineupIdentifier: asString(json['lineupIdentifier']),
         enabled: asBool(json['enabled']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -239,14 +245,16 @@ final class PlexMediaGrabber {
   final String protocol;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a grabber.
   const PlexMediaGrabber({
     required this.title,
     required this.identifier,
     required this.protocol,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `MediaGrabber`.
@@ -255,7 +263,7 @@ final class PlexMediaGrabber {
         title: asString(json['title']) ?? '',
         identifier: asString(json['identifier']) ?? '',
         protocol: asString(json['protocol']) ?? '',
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -289,7 +297,9 @@ final class PlexDeviceChannel {
   final int? signalStrength;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a channel.
   const PlexDeviceChannel({
@@ -301,7 +311,7 @@ final class PlexDeviceChannel {
     this.name,
     this.signalQuality,
     this.signalStrength,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `DeviceChannel`.
@@ -315,6 +325,6 @@ final class PlexDeviceChannel {
         hd: asBool(json['hd']),
         signalQuality: asInt(json['signalQuality']),
         signalStrength: asInt(json['signalStrength']),
-        raw: json,
+        raw: kept(json),
       );
 }

@@ -36,7 +36,9 @@ final class PlexUpdaterStatus {
   final List<PlexRelease> releases;
 
   /// The answer as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a status.
   const PlexUpdaterStatus({
@@ -46,7 +48,7 @@ final class PlexUpdaterStatus {
     this.status,
     this.downloadUrl,
     this.autoUpdateVersion,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses the `MediaContainer` of `/updater/status` (or the answer).
@@ -62,7 +64,7 @@ final class PlexUpdaterStatus {
       downloadUrl: asString(src['downloadURL']),
       autoUpdateVersion: asInt(src['autoUpdateVersion']),
       releases: asObjectList(src['Release'], PlexRelease.fromJson),
-      raw: src,
+      raw: kept(src),
     );
   }
 }
@@ -90,7 +92,9 @@ final class PlexRelease {
   final String? state;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a release.
   const PlexRelease({
@@ -100,7 +104,7 @@ final class PlexRelease {
     this.fixed,
     this.downloadUrl,
     this.state,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Release`.
@@ -111,7 +115,7 @@ final class PlexRelease {
     fixed: asString(json['fixed']),
     downloadUrl: asString(json['downloadURL']),
     state: asString(json['state']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -132,7 +136,9 @@ final class PlexSecurityResource {
   final List<PlexServerConnection> connections;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a resource.
   const PlexSecurityResource({
@@ -140,7 +146,7 @@ final class PlexSecurityResource {
     this.name,
     this.clientIdentifier,
     this.accessToken,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses the `Device` of `/security/resources` (an object, or a list
@@ -156,7 +162,7 @@ final class PlexSecurityResource {
         src['Connection'],
         PlexServerConnection.fromJson,
       ),
-      raw: src,
+      raw: kept(src),
     );
   }
 }
@@ -197,7 +203,9 @@ final class PlexTranscodeJob {
   final String? thumb;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a job.
   const PlexTranscodeJob({
@@ -211,7 +219,7 @@ final class PlexTranscodeJob {
     this.speed,
     this.generatorId,
     this.thumb,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `TranscodeJob`.
@@ -227,7 +235,7 @@ final class PlexTranscodeJob {
         speed: asDouble(json['speed']),
         generatorId: asInt(json['generatorID']),
         thumb: asString(json['thumb']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -252,7 +260,9 @@ final class PlexMediaProvider {
   final List<PlexProviderFeature> features;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a provider.
   const PlexMediaProvider({
@@ -261,7 +271,7 @@ final class PlexMediaProvider {
     required this.types,
     required this.protocols,
     required this.features,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `MediaProvider` (the API document calls it `Provider`).
@@ -272,7 +282,7 @@ final class PlexMediaProvider {
         types: asCsv(json['types']),
         protocols: asCsv(json['protocols'] ?? json['Protocol']),
         features: asObjectList(json['Feature'], PlexProviderFeature.fromJson),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -290,14 +300,16 @@ final class PlexProviderFeature {
   final String? flavor;
 
   /// The entry as received (with its `Directory` list, for `content`).
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a feature.
   const PlexProviderFeature({
     required this.type,
     this.key,
     this.flavor,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Feature`.
@@ -306,7 +318,7 @@ final class PlexProviderFeature {
         type: asString(json['type']) ?? '',
         key: asString(json['key']),
         flavor: asString(json['flavor']),
-        raw: json,
+        raw: kept(json),
       );
 }
 
@@ -340,7 +352,9 @@ final class PlexSectionDetails {
   final List<PlexSectionView> views;
 
   /// The `MediaContainer` as received, without the views.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds details.
   const PlexSectionDetails({
@@ -352,7 +366,7 @@ final class PlexSectionDetails {
     this.art,
     this.thumb,
     this.viewGroup,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses the answer.
@@ -367,10 +381,12 @@ final class PlexSectionDetails {
       viewGroup: asString(src['viewGroup']),
       allowSync: asBool(src['allowSync']),
       views: asObjectList(src['Directory'], PlexSectionView.fromJson),
-      raw: {
-        for (final e in src.entries)
-          if (e.key != 'Directory') e.key: e.value,
-      },
+      raw: keepRawJson
+          ? {
+              for (final e in src.entries)
+                if (e.key != 'Directory') e.key: e.value,
+            }
+          : null,
     );
   }
 }
@@ -396,7 +412,9 @@ final class PlexSectionView {
   final String? prompt;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a view.
   const PlexSectionView({
@@ -405,7 +423,7 @@ final class PlexSectionView {
     required this.secondary,
     required this.search,
     this.prompt,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Directory`.
@@ -416,6 +434,6 @@ final class PlexSectionView {
         secondary: asBool(json['secondary']),
         search: asBool(json['search']),
         prompt: asString(json['prompt']),
-        raw: json,
+        raw: kept(json),
       );
 }

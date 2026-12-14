@@ -19,6 +19,8 @@ const _libraryUri =
     'server://$_serverId/com.plexapp.plugins.library/library/metadata';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('requests', () {
     testWireCalls([
       ('butler.startAll', (p) => p.butler.startAll(), 'POST', '/butler', {}),
@@ -287,7 +289,10 @@ void main() {
           ('playlist', '/playlists', 'universal'),
         ]),
       );
-      expect(provider.features.first.raw['type'], provider.features.first.type);
+      expect(
+        provider.features.first.raw!['type'],
+        provider.features.first.type,
+      );
     });
 
     test('providers: the older Provider key, and none', () async {
@@ -386,7 +391,7 @@ void main() {
       expect(first.createdAt, DateTime.utc(2023, 11, 14, 22, 13, 20));
       expect(first.updatedAt, DateTime.utc(2023, 11, 14, 22, 14, 20));
       expect(first.changedAt, DateTime.utc(2023, 11, 14, 22, 15, 20));
-      expect(first.raw['type'], 42);
+      expect(first.raw!['type'], 42);
       final bare = generators.last;
       expect(
         (bare.id, bare.playlistId, bare.type, bare.uri),

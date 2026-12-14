@@ -26,7 +26,7 @@
 <td valign="middle" width="48"><img src="https://raw.githubusercontent.com/ales-drnz/svg-icons/main/png/package.png" width="32"></td>
 <td valign="middle" width="45%"><b>Pure Dart</b><br>no native plugin and no Flutter dependency. The main library also runs on the web; only the file helpers in <code>io.dart</code> need <code>dart:io</code>.</td>
 <td valign="middle" width="48"><img src="https://raw.githubusercontent.com/ales-drnz/svg-icons/main/png/shield-check.png" width="32"></td>
-<td valign="middle" width="45%"><b>Typed models</b><br>libraries, items, media, streams, hubs, server info, history and events are typed Dart objects, each with a <code>raw</code> map for the fields it does not lift.</td>
+<td valign="middle" width="45%"><b>Typed models</b><br>libraries, items, media, streams, hubs, server info, history and events are typed Dart objects, with a <code>raw</code> map on request for the fields they do not lift.</td>
 </tr>
 <tr>
 <td valign="middle"><img src="https://raw.githubusercontent.com/ales-drnz/svg-icons/main/png/key-round.png" width="32"></td>

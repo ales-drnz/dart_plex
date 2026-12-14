@@ -44,6 +44,7 @@ import 'plex_session_state.dart';
 import 'transport/plex_cancel_token.dart';
 import 'transport/plex_response.dart';
 import 'transport/plex_retry_policy.dart';
+import 'transport/raw_json.dart';
 
 /// Stateful façade over the Plex API.
 ///
@@ -77,6 +78,26 @@ import 'transport/plex_retry_policy.dart';
 /// {@category Client and sign-in}
 /// {@category Raw requests}
 class PlexClient {
+  /// Whether the models built from here on keep the JSON they were read
+  /// from in their `raw` field. Off by default, and `raw` is then `null`.
+  ///
+  /// The typed fields cover what an app reads; `raw` is for a field the
+  /// models do not lift yet, or for looking at an answer while debugging.
+  /// Keeping it costs memory: a page of [PlexMetadata] holds the whole decoded
+  /// body beside its typed fields, about ten times what the fields alone
+  /// take. Turn it on before the request whose models you want it on.
+  ///
+  /// It applies to every client on this isolate, and to the background
+  /// isolate a large answer is parsed on. Events keep `raw` whatever it
+  /// says, and so do the models whose map goes back to the server as it
+  /// came: [PlexTranscodeDecision].
+  ///
+  /// ```dart
+  /// PlexClient.keepRaw = true;
+  /// ```
+  static bool get keepRaw => keepRawJson;
+  static set keepRaw(bool value) => keepRawJson = value;
+
   final PlexConnection _http;
   final PlexSessionState _state;
 

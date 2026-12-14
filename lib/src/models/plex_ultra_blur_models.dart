@@ -30,7 +30,9 @@ final class PlexUltraBlurColors {
   final String? bottomRight;
 
   /// Full raw JSON for fields not lifted above.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates an UltraBlur colour quad; all swatches are optional.
   const PlexUltraBlurColors({
@@ -38,7 +40,7 @@ final class PlexUltraBlurColors {
     this.topRight,
     this.bottomLeft,
     this.bottomRight,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses the response of `/services/ultrablur/colors`.
@@ -48,6 +50,6 @@ final class PlexUltraBlurColors {
         topRight: asString(json['topRight']),
         bottomLeft: asString(json['bottomLeft']),
         bottomRight: asString(json['bottomRight']),
-        raw: json,
+        raw: kept(json),
       );
 }

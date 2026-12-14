@@ -57,7 +57,9 @@ final class PlexMediaSubscription {
   final List<Map<String, Object?>> settings;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a subscription.
   const PlexMediaSubscription({
@@ -75,7 +77,7 @@ final class PlexMediaSubscription {
     this.durationTotal,
     this.storageTotal,
     this.item,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `MediaSubscription`.
@@ -101,7 +103,7 @@ final class PlexMediaSubscription {
         PlexMediaGrabOperation.fromJson,
       ),
       settings: asObjectList(json['Setting'], (m) => m),
-      raw: json,
+      raw: kept(json),
     );
   }
 }
@@ -141,7 +143,9 @@ final class PlexMediaGrabOperation {
   final PlexMetadata? metadata;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds an operation.
   const PlexMediaGrabOperation({
@@ -155,7 +159,7 @@ final class PlexMediaGrabOperation {
     this.mediaSubscriptionId,
     this.provider,
     this.metadata,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `MediaGrabOperation`.
@@ -172,7 +176,7 @@ final class PlexMediaGrabOperation {
       mediaSubscriptionId: asInt(json['mediaSubscriptionID']),
       provider: asString(json['provider']),
       metadata: m is Map<String, Object?> ? PlexMetadata.fromJson(m) : null,
-      raw: json,
+      raw: kept(json),
     );
   }
 }

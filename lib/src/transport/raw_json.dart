@@ -1,0 +1,19 @@
+// Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+// All rights reserved.
+// Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
+
+/// The switch behind each model's `raw` map. Not exported.
+library;
+
+/// Whether the models built on this isolate keep the JSON they were read
+/// from in their `raw` field. Off by default: a page of models then holds
+/// only its typed fields, not the decoded body behind them too.
+///
+/// The connection reads it when a request starts and sets it on the
+/// isolate that parses the answer, so a background parse follows the
+/// caller's isolate.
+bool keepRawJson = false;
+
+/// [json] when [keepRawJson] is on; `null` otherwise.
+Map<String, Object?>? kept(Map<String, Object?> json) =>
+    keepRawJson ? json : null;

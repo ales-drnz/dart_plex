@@ -215,7 +215,9 @@ final class PlexMetadata {
 
   /// Full raw map — keep around for fields not lifted onto strongly
   /// typed properties yet.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Creates a metadata item; only [ratingKey], [key], [type], [title],
   /// [media], [genres], [moods], [styles] and [raw] are required.
@@ -228,7 +230,7 @@ final class PlexMetadata {
     required this.genres,
     required this.moods,
     required this.styles,
-    required this.raw,
+    this.raw,
     this.guid,
     this.titleSort,
     this.originalTitle,
@@ -340,7 +342,7 @@ final class PlexMetadata {
       markers: asObjectList(json['Marker'], PlexMarker.fromJson),
       chapters: asObjectList(json['Chapter'], PlexChapter.fromJson),
       images: asObjectList(json['Image'], PlexImage.fromJson),
-      raw: json,
+      raw: kept(json),
     );
   }
 
@@ -424,7 +426,9 @@ final class PlexMarker {
   final bool isFinal;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a marker.
   const PlexMarker({
@@ -433,7 +437,7 @@ final class PlexMarker {
     required this.end,
     this.id,
     this.isFinal = false,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Marker`.
@@ -446,7 +450,7 @@ final class PlexMarker {
     start: Duration(milliseconds: asInt(json['startTimeOffset']) ?? 0),
     end: Duration(milliseconds: asInt(json['endTimeOffset']) ?? 0),
     isFinal: asBool(json['final']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -473,7 +477,9 @@ final class PlexChapter {
   final String? thumb;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds a chapter.
   const PlexChapter({
@@ -483,7 +489,7 @@ final class PlexChapter {
     this.index,
     this.title,
     this.thumb,
-    this.raw = const {},
+    this.raw,
   });
 
   /// Parses one `Chapter`.
@@ -494,7 +500,7 @@ final class PlexChapter {
     start: Duration(milliseconds: asInt(json['startTimeOffset']) ?? 0),
     end: Duration(milliseconds: asInt(json['endTimeOffset']) ?? 0),
     thumb: asString(json['thumb']),
-    raw: json,
+    raw: kept(json),
   );
 }
 
@@ -513,22 +519,19 @@ final class PlexImage {
   final String? alt;
 
   /// The entry as received.
-  final Map<String, Object?> raw;
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
 
   /// Builds an image entry.
-  const PlexImage({
-    required this.type,
-    required this.url,
-    this.alt,
-    this.raw = const {},
-  });
+  const PlexImage({required this.type, required this.url, this.alt, this.raw});
 
   /// Parses one `Image`.
   factory PlexImage.fromJson(Map<String, Object?> json) => PlexImage(
     type: asString(json['type']) ?? '',
     url: asString(json['url']) ?? '',
     alt: asString(json['alt']),
-    raw: json,
+    raw: kept(json),
   );
 }
 

@@ -23,6 +23,8 @@ const _uri =
     'com.plexapp.plugins.library/library/metadata/3,4';
 
 void main() {
+  setUpAll(() => PlexClient.keepRaw = true);
+
   group('requests', () {
     testWireCalls([
       (
@@ -291,7 +293,7 @@ void main() {
       final all = await plex.preferences.all();
       expect((all.single.id, all.single.group), ('FriendlyName', 'general'));
       expect((all.single.hidden, all.single.advanced), (false, false));
-      expect(all.single.raw['value'], 'Test server');
+      expect(all.single.raw!['value'], 'Test server');
       expect((await plex.preferences.byId(id: 'FriendlyName'))!.id, all[0].id);
       answer({
         'MediaContainer': {'size': 0},

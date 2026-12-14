@@ -58,3 +58,21 @@ whose CORS policy accepts the header receives it. Listen to a `PlexStreamedRespo
 `stream` once; cancelling the subscription closes the connection. A
 pause longer than the receive timeout fails the stream unless
 `stallTimeout` is `false`.
+
+## The `raw` map
+
+Every model has a `raw` field for what the server sent beyond its typed
+fields. It is `null` unless you ask for it:
+
+```dart
+PlexClient.keepRaw = true;
+final item = await plex.library.item(ratingKey: '12345');
+print(item?.raw?['musicAnalysis']);
+```
+
+`keepRaw` holds for every client on the isolate, and for the background
+isolate a large answer is parsed on; set it before the request whose
+models you want the map on. It is off by default because the map is the
+whole decoded body: a page of `PlexMetadata` that keeps it holds about ten
+times the memory of the typed fields alone. Events keep their `raw`
+frame either way, and so does `PlexTranscodeDecision`, whose map the library sends back.
