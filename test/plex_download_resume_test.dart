@@ -1,0 +1,269 @@
+// Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+// All rights reserved.
+// Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
+
+/// `downloadToFile(resume:)` and `progressInterval` against a local server
+/// that honours `Range` and `If-Range`, and can drop a connection halfway.
+@TestOn('vm')
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dart_plex/dart_plex.dart';
+import 'package:dart_plex/io.dart';
+import 'package:test/test.dart';
+
+import '_helpers/capturing_client.dart';
+
+void main() {
+  late HttpServer server;
+  late Directory dir;
+  late PlexClient client;
+  final body = List<int>.generate(300 * 1024, (i) => i % 251);
+
+  /// What the server says the file's version is; `null` sends none.
+  String? etag;
+
+  /// Bytes after which the next full answer drops the connection.
+  int? cutAfter;
+  late List<Map<String, String?>> asked;
+
+  setUp(() async {
+    etag = '"v1"';
+    cutAfter = null;
+    asked = [];
+    dir = await Directory.systemTemp.createTemp('dl_resume');
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      final range = req.headers.value('range');
+      final ifRange = req.headers.value('if-range');
+      asked.add({'range': range, 'if-range': ifRange});
+      final res = req.response;
+      if (req.uri.path == '/gone') {
+        res.statusCode = 404;
+        await res.close();
+        return;
+      }
+      if (etag != null) res.headers.set('etag', etag!);
+      // `/sloppy` sends the range whatever If-Range says, as PMS does.
+      final honoursIfRange = req.uri.path != '/sloppy';
+      final start =
+          range == null ||
+              (honoursIfRange && ifRange != null && ifRange != etag)
+          ? null
+          : int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)![1]!);
+      if (start != null && start >= body.length) {
+        res.statusCode = 416;
+        await res.close();
+        return;
+      }
+      if (start != null) {
+        res
+          ..statusCode = 206
+          ..headers.set(
+            'content-range',
+            'bytes $start-${body.length - 1}/${body.length}',
+          )
+          ..contentLength = body.length - start
+          ..add(body.sublist(start));
+        await res.close();
+        return;
+      }
+      res.contentLength = body.length;
+      final cut = cutAfter;
+      if (cut != null) {
+        cutAfter = null;
+        final socket = await res.detachSocket();
+        socket.add(body.sublist(0, cut));
+        await socket.flush();
+        socket.destroy();
+        return;
+      }
+      for (var i = 0; i < body.length; i += 64 * 1024) {
+        final end = i + 64 * 1024 > body.length ? body.length : i + 64 * 1024;
+        res.add(body.sublist(i, end));
+        await res.flush();
+        if (req.uri.path == '/slow') {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+      await res.close();
+    });
+    client = PlexClient(credentials: testCredentials)
+      ..connect('http://127.0.0.1:${server.port}');
+  });
+
+  tearDown(() async {
+    client.close();
+    await server.close(force: true);
+    await dir.delete(recursive: true);
+  });
+
+  String target() => '${dir.path}/track.flac';
+  File part() => File('${target()}.part');
+
+  Future<void> interrupted() async {
+    cutAfter = 100 * 1024;
+    await expectLater(
+      client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      ),
+      throwsA(isA<PlexException>()),
+    );
+  }
+
+  group('resume', () {
+    test('a dropped connection keeps the part, and the next call asks for '
+        'the rest only', () async {
+      await interrupted();
+      expect(part().lengthSync(), 100 * 1024);
+      expect(File('${target()}.part.validator').readAsStringSync(), '"v1"');
+
+      final seen = <int>[];
+      final size = await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+        onProgress: (received, total) {
+          seen.add(received);
+          expect(total, body.length);
+        },
+      );
+      expect(asked.last, {'range': 'bytes=102400-', 'if-range': '"v1"'});
+      expect(size, body.length);
+      expect(File(target()).readAsBytesSync(), body);
+      expect(seen.first, greaterThan(100 * 1024));
+      expect(part().existsSync(), isFalse);
+      expect(File('${target()}.part.validator').existsSync(), isFalse);
+    });
+
+    test('a file changed on the server meanwhile is sent whole', () async {
+      await interrupted();
+      etag = '"v2"';
+      final size = await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(asked.last['if-range'], '"v1"');
+      expect(size, body.length);
+      expect(File(target()).readAsBytesSync(), body);
+    });
+
+    test('a range of another version is not appended, from a server that '
+        'ignores If-Range', () async {
+      await interrupted();
+      etag = '"v2"';
+      final size = await client.downloadToFile(
+        '/sloppy',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(asked.map((a) => a['range']), [null, 'bytes=102400-', null]);
+      expect(size, body.length);
+      expect(File(target()).readAsBytesSync(), body);
+    });
+
+    test('a part kept without a validator starts over', () async {
+      etag = null;
+      await interrupted();
+      expect(part().existsSync(), isTrue);
+      await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(asked.last['range'], isNull);
+      expect(File(target()).readAsBytesSync(), body);
+    });
+
+    test('a part already whole is fetched again from the start', () async {
+      part().writeAsBytesSync(body);
+      File('${target()}.part.validator').writeAsStringSync('"v1"');
+      final size = await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(asked.map((a) => a['range']), ['bytes=${body.length}-', null]);
+      expect(size, body.length);
+      expect(File(target()).readAsBytesSync(), body);
+    });
+
+    test('an error status removes the part', () async {
+      await interrupted();
+      await expectLater(
+        client.downloadToFile(
+          '/gone',
+          target(),
+          absoluteUrl: false,
+          resume: true,
+        ),
+        throwsA(isA<PlexException>()),
+      );
+      expect(part().existsSync(), isFalse);
+    });
+
+    test('a cancellation keeps the part', () async {
+      final token = PlexCancelToken();
+      final download = client.downloadToFile(
+        '/slow',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+        cancelToken: token,
+        onProgress: (received, _) {
+          if (received >= 64 * 1024) token.cancel();
+        },
+      );
+      await expectLater(download, throwsA(isA<PlexException>()));
+      expect(part().existsSync(), isTrue);
+      expect(File(target()).existsSync(), isFalse);
+    });
+
+    test('without resume a dropped connection removes its part', () async {
+      cutAfter = 100 * 1024;
+      await expectLater(
+        client.downloadToFile('/file', target(), absoluteUrl: false),
+        throwsA(isA<PlexException>()),
+      );
+      expect(dir.listSync().where((f) => f.path.endsWith('.part')), isEmpty);
+    });
+  });
+
+  group('progressInterval', () {
+    test('reports once per interval and once at the end', () async {
+      final seen = <int>[];
+      await client.downloadToFile(
+        '/slow',
+        target(),
+        absoluteUrl: false,
+        progressInterval: const Duration(hours: 1),
+        onProgress: (received, _) => seen.add(received),
+      );
+      // The first chunk opens the interval; the end is always reported.
+      expect(seen, [64 * 1024, body.length]);
+    });
+
+    test('without one, every chunk is reported', () async {
+      final seen = <int>[];
+      await client.downloadToFile(
+        '/slow',
+        target(),
+        absoluteUrl: false,
+        onProgress: (received, _) => seen.add(received),
+      );
+      expect(seen.length, greaterThanOrEqualTo(5));
+      expect(seen.last, body.length);
+    });
+  });
+}

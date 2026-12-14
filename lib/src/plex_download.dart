@@ -9,25 +9,42 @@ import 'plex_client.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';
 import 'transport/plex_cancel_token.dart';
+import 'transport/plex_response.dart';
 
 /// Downloads straight to disk.
 ///
 /// {@category Events and downloads}
 extension PlexDownload on PlexClient {
-  /// Streams [url] into the file at [path] and returns the bytes written.
+  /// Streams [url] into the file at [path] and returns its size in bytes.
   ///
   /// The body is written as it arrives, at the pace the disk takes it — a
   /// whole track never sits in memory — to a temporary file next to
   /// [path], renamed to [path] only once complete. A failure, a stall past
-  /// the receive timeout or a cancellation through [cancelToken] removes
-  /// the temporary file and throws a [PlexException] (of type
-  /// [PlexErrorType.cancelled] for a cancellation); whatever was at [path]
-  /// before is left as it was. Two downloads to the same [path] never
-  /// share a temporary file.
+  /// the receive timeout or a cancellation through [cancelToken] throws a
+  /// [PlexException] (of type [PlexErrorType.cancelled] for a
+  /// cancellation); whatever was at [path] before is left as it was.
   ///
-  /// [onProgress] is called after each chunk with the bytes received so
-  /// far and the total when the server sent a `Content-Length` (never for
-  /// a gzip body, whose length on the wire is not the file's).
+  /// Without [resume] the temporary file is removed on failure, and two
+  /// downloads to the same [path] never share one.
+  ///
+  /// With [resume] the temporary file is `<path>.part`, and a failure or a
+  /// cancellation that is not the server's answer keeps it: the next call
+  /// with [resume] asks for the rest only (`Range`, with `If-Range` so a
+  /// file changed on the server meanwhile is sent whole again) and
+  /// appends it. A range whose `ETag` or `Last-Modified` is not the
+  /// part's is not appended: Plex Media Server sends the range even when
+  /// `If-Range` names another version. A server that answers with the
+  /// whole file, a range of another version, or a part kept
+  /// without the server's `ETag` or `Last-Modified`, starts it over. An
+  /// error status from the server removes the part. Only one resumable
+  /// download to a [path] at a time.
+  ///
+  /// [onProgress] is called with the bytes of the file so far — a resumed
+  /// download starts from the part's size — and the file's size when the
+  /// server sent a `Content-Length` (never for a gzip body, whose length
+  /// on the wire is not the file's). It is called after each chunk, or,
+  /// with [progressInterval], after the first one, then at most once per
+  /// interval, and once more at the end.
   Future<int> downloadToFile(
     String url,
     String path, {
@@ -35,12 +52,24 @@ extension PlexDownload on PlexClient {
     bool absoluteUrl = true,
     PlexCancelToken? cancelToken,
     void Function(int received, int? total)? onProgress,
+    Duration? progressInterval,
+    bool resume = false,
   }) async {
     final File part;
-    final IOSink sink;
+    final File? validatorFile = resume ? File('$path.part.validator') : null;
+    var offset = 0;
+    String? validator;
     try {
-      part = await _createPart(path);
-      sink = part.openWrite();
+      if (resume) {
+        part = File('$path.part');
+        await part.parent.create(recursive: true);
+        if (part.existsSync()) {
+          validator = await _readText(validatorFile!);
+          offset = validator == null ? 0 : await part.length();
+        }
+      } else {
+        part = await _createPart(path);
+      }
     } on FileSystemException catch (e, st) {
       throw PlexException(
         'Cannot write $path: ${e.message}',
@@ -50,29 +79,128 @@ extension PlexDownload on PlexClient {
         stackTrace: st,
       );
     }
-    var received = 0;
+    IOSink? sink;
     try {
-      final res = await requestStream(
-        url,
-        queryParameters: queryParameters,
-        absoluteUrl: absoluteUrl,
-        cancelToken: cancelToken,
-      );
+      final PlexStreamedResponse res;
+      try {
+        res = await requestStream(
+          url,
+          queryParameters: queryParameters,
+          absoluteUrl: absoluteUrl,
+          cancelToken: cancelToken,
+          extraHeaders: resume
+              ? {
+                  // A range counts bytes of the file, not of a gzip body.
+                  'Accept-Encoding': 'identity',
+                  if (offset > 0) 'Range': 'bytes=$offset-',
+                  if (offset > 0) 'If-Range': validator!,
+                }
+              : null,
+        );
+      } on PlexException catch (e) {
+        // The part is already whole, or longer than the file now is.
+        if (offset > 0 && e.statusCode == 416) {
+          await part.delete().catchError((Object _) => part);
+          await validatorFile?.delete().catchError((Object _) => validatorFile);
+          return await downloadToFile(
+            url,
+            path,
+            queryParameters: queryParameters,
+            absoluteUrl: absoluteUrl,
+            cancelToken: cancelToken,
+            onProgress: onProgress,
+            progressInterval: progressInterval,
+            resume: true,
+          );
+        }
+        rethrow;
+      }
+      final now = _validatorOf(res.headers);
+      if (offset > 0 &&
+          res.statusCode == 206 &&
+          now != null &&
+          now != validator) {
+        // The server sent a range of another version: it ignored If-Range
+        // (PMS does). The part cannot be continued.
+        await res.stream.listen(null).cancel();
+        await part.delete().catchError((Object _) => part);
+        await validatorFile?.delete().catchError((Object _) => validatorFile);
+        return await downloadToFile(
+          url,
+          path,
+          queryParameters: queryParameters,
+          absoluteUrl: absoluteUrl,
+          cancelToken: cancelToken,
+          onProgress: onProgress,
+          progressInterval: progressInterval,
+          resume: true,
+        );
+      }
+      final appending =
+          offset > 0 &&
+          res.statusCode == 206 &&
+          _rangeStart(res.headers['content-range']) == offset;
+      if (offset > 0 && res.statusCode == 206 && !appending) {
+        throw PlexException(
+          'The server sent a range that does not start at $offset: '
+          '${res.headers['content-range']}',
+          type: PlexErrorType.parse,
+          statusCode: res.statusCode,
+          path: url,
+        );
+      }
+      if (!appending) offset = 0;
+      if (validatorFile != null) {
+        final next = now;
+        if (next == null) {
+          await validatorFile.delete().catchError((Object _) => validatorFile);
+        } else {
+          await validatorFile.writeAsString(next, flush: true);
+        }
+      }
+      final total = res.contentLength == null
+          ? null
+          : offset + res.contentLength!;
+      var received = offset;
+      var reported = -1;
+      final clock = Stopwatch()..start();
+      Duration? lastAt;
+      void report() {
+        reported = received;
+        onProgress!(received, total);
+      }
+
+      sink = part.openWrite(mode: appending ? FileMode.append : FileMode.write);
       // addStream pauses the body while the disk catches up.
       await sink.addStream(
         res.stream.map((chunk) {
           received += chunk.length;
-          onProgress?.call(received, res.contentLength);
+          if (onProgress != null) {
+            if (progressInterval == null) {
+              report();
+            } else if (lastAt == null ||
+                clock.elapsed - lastAt! >= progressInterval) {
+              lastAt = clock.elapsed;
+              report();
+            }
+          }
           return chunk;
         }),
       );
       await sink.flush();
       await sink.close();
+      if (onProgress != null && reported != received) report();
       await part.rename(path);
+      await validatorFile?.delete().catchError((Object _) => validatorFile);
       return received;
     } catch (e, st) {
-      await sink.close().catchError((Object _) {});
-      await part.delete().catchError((Object _) => part);
+      await sink?.close().catchError((Object _) {});
+      // A resumable part outlives a dropped connection or a cancellation,
+      // not an answer of the server's.
+      if (!resume || (e is PlexException && e.statusCode != null)) {
+        await part.delete().catchError((Object _) => part);
+        await validatorFile?.delete().catchError((Object _) => validatorFile);
+      }
       if (e is PlexException) rethrow;
       throw PlexException(
         'Download to $path failed: $e',
@@ -82,6 +210,31 @@ extension PlexDownload on PlexClient {
       );
     }
   }
+}
+
+/// The text of [file], or `null` when it is missing, empty or unreadable.
+Future<String?> _readText(File file) async {
+  try {
+    final text = (await file.readAsString()).trim();
+    return text.isEmpty ? null : text;
+  } on FileSystemException {
+    return null;
+  }
+}
+
+/// What a later `If-Range` can name: a strong `ETag` (a weak one is not
+/// allowed there), else `Last-Modified`.
+String? _validatorOf(Map<String, String> headers) {
+  final etag = headers['etag'];
+  if (etag != null && etag.isNotEmpty && !etag.startsWith('W/')) return etag;
+  final modified = headers['last-modified'];
+  return modified == null || modified.isEmpty ? null : modified;
+}
+
+/// The first byte of a `Content-Range: bytes first-last/size`, or `null`.
+int? _rangeStart(String? contentRange) {
+  final match = RegExp(r'^bytes (\d+)-').firstMatch(contentRange ?? '');
+  return match == null ? null : int.tryParse(match[1]!);
 }
 
 /// Creates a temporary file next to [path], unique to this download.
