@@ -364,3 +364,35 @@ With an `accessToken`, the token it replaces stays the account token for
 plex.tv calls. `connectionKind` is `null` after a plain `connect()`. A
 client talks to one server at a time; connect again to switch, or create
 a second `PlexClient` with the same credentials to keep two servers.
+
+### When the connection stops answering
+
+The client stays on the connection it picked: when that address stops
+answering (the phone left the home network, the server's address
+changed), every call fails with a `connection` or `timeout` error, and a
+`retryPolicy` retries the same address. Switching is the app's choice,
+since only the app knows whether a call is safe to send again. A few
+lines do it:
+
+```dart
+Future<T> withFailover<T>(
+  PlexClient plex,
+  PlexResource server,
+  Future<T> Function() call,
+) async {
+  try {
+    return await call();
+  } on PlexException catch (e) {
+    if (!e.isNetworkFailure) rethrow;
+    await plex.connectToResource(server); // probes every connection again
+    return call();
+  }
+}
+
+final sections = await withFailover(plex, server, plex.library.sections);
+```
+
+`connectToResource` throws a `connection` error when no address answers,
+and on a failure the client keeps the connection it had. After a switch
+the next calls stay on the new connection. Keep the `PlexResource` from
+`fetchResources()`, or fetch it again when its addresses may have changed.
