@@ -3,7 +3,7 @@
 ### All platforms
 **Added**
 - `PlexException.maintenance` reads the body of the `503` a server answers during startup maintenance (documented from PMS 1.43.6), JSON or XML, as a `PlexMaintenance`: `state`, `phase`, `step` of `totalSteps`, `progress`, `elapsed` and the localized `status`. `null` for any other answer. `PlexMaintenanceState` and `PlexMaintenancePhase` keep a value they do not name.
-- `findConnection(grace:)` and `connectToResource(grace:)`: how long better-ranked connections still get once one has answered, 400 ms by default; `null` waits for them until the timeout.
+- `findConnection(grace:)` and `connectToResource(grace:)`: how long better-ranked connections still get once one has answered, 400 ms by default; `null` waits for them until the timeout. A fake that implements `PlexAccountApi` must add the parameter.
 - A failover recipe in the Client and sign-in topic: on a `connection` or `timeout` error, `connectToResource()` again and retry the call.
 
 **Fixed**
