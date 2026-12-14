@@ -16,7 +16,12 @@ import 'dart:io';
 
 import 'package:dart_plex/dart_plex.dart';
 
-const String _cacheFile = 'test/integration/.bootstrap-cache.json';
+/// The bootstrap cache; `PLEX_BOOTSTRAP_CACHE` points the suite at another
+/// one, to run it against a second stack (another PMS version, another
+/// port) without touching the default one.
+final String _cacheFile =
+    Platform.environment['PLEX_BOOTSTRAP_CACHE'] ??
+    'test/integration/.bootstrap-cache.json';
 
 class PlexBootstrapCache {
   final String baseUrl;
