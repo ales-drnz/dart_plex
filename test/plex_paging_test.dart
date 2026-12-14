@@ -53,4 +53,61 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  group('prefetch', () {
+    test('asks for the same pages, and no more', () async {
+      final (fetch, asked) = source(250);
+      final pages = await PlexPaging.pages(fetch, prefetch: true).toList();
+      expect(pages.map((p) => p.length), [100, 100, 50]);
+      expect(asked, [(0, 100), (100, 100), (200, 100)]);
+    });
+
+    test('the next request is out before the listener has the page', () async {
+      final (fetch, asked) = source(1000);
+      final seen = <int>[];
+      await for (final _ in PlexPaging.pages(
+        fetch,
+        pageSize: 10,
+        limit: 30,
+        prefetch: true,
+      )) {
+        seen.add(asked.length);
+      }
+      expect(seen, [2, 3, 3]);
+      expect(asked, [(0, 10), (10, 10), (20, 10)]);
+    });
+
+    test('a failed page fails the stream when it is reached', () async {
+      Future<List<int>> fetch(int start, int size) async {
+        if (start >= 20) throw StateError('page $start');
+        return [for (var i = start; i < start + size; i++) i];
+      }
+
+      final got = <int>[];
+      await expectLater(
+        PlexPaging.items(fetch, pageSize: 10, prefetch: true).forEach(got.add),
+        throwsStateError,
+      );
+      expect(got, hasLength(20));
+    });
+
+    test(
+      'a failed page nobody waits for any more is not an uncaught error',
+      () async {
+        Future<List<int>> fetch(int start, int size) async {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          if (start > 0) throw StateError('page $start');
+          return [for (var i = start; i < start + size; i++) i];
+        }
+
+        final first = await PlexPaging.pages(
+          fetch,
+          pageSize: 10,
+          prefetch: true,
+        ).first;
+        expect(first, hasLength(10));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      },
+    );
+  });
 }

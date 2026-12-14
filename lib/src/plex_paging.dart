@@ -25,30 +25,52 @@ abstract final class PlexPaging {
   /// Cancelling the subscription stops it before the next request; pair
   /// it with a cancel token to drop the request in flight too.
   ///
-  /// Each call costs one request; nothing is fetched ahead. When the
-  /// total is an exact multiple of [pageSize] the last request comes back
-  /// empty: a page cannot tell that it was the last one.
+  /// Each page costs one request. When the total is an exact multiple of
+  /// [pageSize] the last request comes back empty: a page cannot tell
+  /// that it was the last one.
+  ///
+  /// With [prefetch] the request for the next page is sent before a page
+  /// is handed over, so it travels while the listener works on this one:
+  /// a walk that stores each page costs the slower of the two per page,
+  /// not their sum. A subscription cancelled meanwhile leaves that one
+  /// request to finish, unless a cancel token drops it.
   static Stream<List<T>> pages<T>(
     Future<List<T>> Function(int start, int size) fetch, {
     int pageSize = 100,
     int start = 0,
     int? limit,
+    bool prefetch = false,
   }) async* {
     if (pageSize <= 0) {
       throw ArgumentError.value(pageSize, 'pageSize', 'must be positive');
     }
+    if (limit != null && limit <= 0) return;
+    int sizeAfter(int delivered) =>
+        limit == null || limit - delivered >= pageSize
+        ? pageSize
+        : limit - delivered;
     var offset = start;
     var delivered = 0;
-    while (limit == null || delivered < limit) {
-      final want = limit == null
-          ? pageSize
-          : (limit - delivered < pageSize ? limit - delivered : pageSize);
-      final page = await fetch(offset, want);
+    var want = sizeAfter(0);
+    var next = fetch(offset, want);
+    while (true) {
+      final page = await next;
       if (page.isEmpty) return;
-      yield page;
       delivered += page.length;
       offset += page.length;
-      if (page.length < want) return;
+      final last = page.length < want || (limit != null && delivered >= limit);
+      if (!last && prefetch) {
+        want = sizeAfter(delivered);
+        // Its error is read when the page is awaited; until then, or if
+        // nobody listens any more, it is not an uncaught one.
+        next = fetch(offset, want)..ignore();
+      }
+      yield page;
+      if (last) return;
+      if (!prefetch) {
+        want = sizeAfter(delivered);
+        next = fetch(offset, want);
+      }
     }
   }
 
@@ -58,10 +80,12 @@ abstract final class PlexPaging {
     int pageSize = 100,
     int start = 0,
     int? limit,
+    bool prefetch = false,
   }) => pages(
     fetch,
     pageSize: pageSize,
     start: start,
     limit: limit,
+    prefetch: prefetch,
   ).expand((page) => page);
 }
