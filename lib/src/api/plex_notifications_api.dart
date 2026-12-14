@@ -151,7 +151,9 @@ class PlexNotificationsApi {
       await Future.any([opening.ready.timeout(connectTimeout), abort.future]);
     } catch (e, st) {
       if (identical(_wsConnecting, abort)) _wsConnecting = null;
-      if (opening != null) unawaited(_closeChannel(opening));
+      // It never opened: there is no peer to wait for, and a timer
+      // waiting for one would keep the isolate alive.
+      if (opening != null) _dropChannel(opening);
       throw _wsOpenError(e, st, connectTimeout);
     }
     final channel = opening;
@@ -238,16 +240,17 @@ class PlexNotificationsApi {
   /// that ends is not reconnected.
   ///
   /// The server sends a `ping` event every 10 seconds (they are not
-  /// emitted). When nothing at all arrives for [idleTimeout] the
-  /// connection is taken for dead: the stream gets a [PlexException] of
-  /// type [PlexErrorType.timeout] and ends. `null` waits forever.
+  /// emitted). When nothing at all arrives for [idleTimeout] — 30 s by
+  /// default, three pings missed — the connection is taken for dead: the
+  /// stream gets a [PlexException] of type [PlexErrorType.timeout] and
+  /// ends. `null` waits forever.
   ///
   /// The server names the frame type in the `event:` line and sends each
   /// entry bare; frames come out in the WebSocket shape, see
   /// [PlexNotification.raw].
   Stream<PlexNotification> connectEventSource({
     String? filter,
-    Duration? idleTimeout = const Duration(seconds: 60),
+    Duration? idleTimeout = const Duration(seconds: 30),
   }) {
     if (_sseController != null) {
       throw const PlexException(
@@ -386,6 +389,12 @@ class PlexNotificationsApi {
     final cancelled = _sseSub?.cancel();
     _cleanupSse();
     await cancelled;
+  }
+
+  /// Closes [channel] without waiting for anything: for a channel whose
+  /// handshake failed or timed out.
+  static void _dropChannel(WebSocketChannel channel) {
+    channel.sink.close().ignore();
   }
 
   /// Closes [channel], waiting [_closeTimeout] at most for the peer.

@@ -406,6 +406,28 @@ void main() {
       await sub.cancel();
     });
 
+    test('by default it is 30 s, three of the server\'s pings', () async {
+      final ctx = _makeApi();
+      final timers = <Duration>[];
+      late StreamSubscription<PlexNotification> sub;
+      runZoned(
+        () => sub = ctx.api.connectEventSource().listen((_) {}),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            timers.add(duration);
+            return parent.createTimer(zone, duration, f);
+          },
+        ),
+      );
+      await ctx.adapter.fetched.future;
+      ctx.adapter.emit(utf8.encode('event: ping\ndata: {}\n\n'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(timers, contains(const Duration(seconds: 30)));
+      expect(timers, isNot(contains(const Duration(seconds: 60))));
+      await sub.cancel();
+    });
+
     test('null never times out', () async {
       final ctx = _makeApi();
       final errors = <Object>[];

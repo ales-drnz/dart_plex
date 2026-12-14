@@ -60,9 +60,9 @@ Future<void> follow(PlexClient plex) async {
 - There is no automatic reconnection. When the stream ends, open a new
   one; what changed in between is not replayed, so read the state again.
 - The event source notices a dead connection: the server sends a ping
-  every 10 seconds, and when nothing arrives for `idleTimeout` (60
-  seconds, `null` to wait forever) the stream gets a `PlexException` of
-  type `timeout` and ends. The WebSocket has no such check — the server
+  every 10 seconds, and when nothing arrives for `idleTimeout` (30
+  seconds, three pings missed; `null` to wait forever) the stream gets a
+  `PlexException` of type `timeout` and ends. The WebSocket has no such check — the server
   answers only the first ping a client sends — so a connection that dies
   without a word (a suspended laptop, a dropped Wi-Fi) can stay open and
   silent. Prefer the event source where that matters.

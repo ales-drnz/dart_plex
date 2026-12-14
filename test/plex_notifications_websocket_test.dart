@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:test/test.dart';
@@ -51,6 +52,23 @@ String _playing(String ratingKey, {bool wrapped = true}) {
     ],
   };
   return jsonEncode(wrapped ? {'NotificationContainer': container} : container);
+}
+
+/// In an isolate of its own: a handshake to [port] that times out, and
+/// nothing else. The isolate exits once nothing holds it.
+Future<void> _handshakeTimesOut(int port) async {
+  final api = PlexNotificationsApi(
+    testConnection(CapturingAdapter())
+      ..baseUrl = 'http://127.0.0.1:$port'
+      ..token = _token,
+  );
+  try {
+    await api.connectWebSocket(
+      connectTimeout: const Duration(milliseconds: 100),
+    );
+  } on PlexException {
+    // The timeout, as expected.
+  }
 }
 
 void main() {
@@ -183,6 +201,23 @@ void main() {
         api.connectWebSocket(connectTimeout: timeout),
         _throwsPlex(PlexErrorType.timeout),
       );
+    });
+  });
+
+  group('PlexNotificationsApi.connectWebSocket after a failed handshake', () {
+    test('nothing waits for a close: the isolate exits at once', () async {
+      final server = await _serve((request) {}); // never answers
+      final exited = ReceivePort();
+      final watch = Stopwatch()..start();
+      await Isolate.spawn(
+        _handshakeTimesOut,
+        server.port,
+        onExit: exited.sendPort,
+      );
+      await exited.first.timeout(const Duration(seconds: 10));
+      // The 100 ms timeout and the isolate's start; not the 2 s a close
+      // would wait for a peer that never opened.
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 1500)));
     });
   });
 
