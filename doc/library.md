@@ -313,8 +313,9 @@ final folders = await plex.library.folderLocations(sectionId: musicLib.id);
 final categories = await plex.library.categories(sectionId: photoLib.id);
 ```
 
-`albums()` pages a music section's albums without the sort and filter
-parameters of `allByType()`. `folderLocations()` returns the section's
+`albums()` pages a music section's albums: the same rows as
+`allByType(type: PlexMetadataType.album)` at the same cost, without its
+sort and filters, and with each album's track count (`leafCount`). `folderLocations()` returns the section's
 scanned folders and `categories()` the server's categories, mostly for
 photo libraries. `sectionArts()`, `sectionClusters()` and
 `sectionMoments()` return a section's backdrops and its photo clusters

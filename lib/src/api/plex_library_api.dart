@@ -433,8 +433,14 @@ class PlexLibraryApi
   }
 
   /// `/library/sections/{sectionId}/albums` — every album in a music
-  /// section. Cheaper than `allByType(type: album)` when no sort or
-  /// filter is needed.
+  /// section, one page at a time.
+  ///
+  /// The same albums as [allByType] with [PlexMetadataType.album], at
+  /// the same cost (on PMS 1.43.2 the two answers differ by a few bytes
+  /// and take the same time), but without its sort and filters. On PMS
+  /// 1.43.2 each album here also carries its [PlexMetadata.leafCount],
+  /// and its section's id and title, which `allByType` puts on the
+  /// container.
   ///
   /// [excludeElements] and [excludeFields] leave child elements (`Media`,
   /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
