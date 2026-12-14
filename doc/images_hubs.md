@@ -12,6 +12,11 @@ final url = plex.images.transcodeUrl(
 );
 
 final bytes = await plex.images.fetch(sourcePath: item.thumb!); // Uint8List?
+
+final webp = plex.images.transcodeUrl(
+  sourcePath: item.thumb!,
+  format: PlexImageFormat.webp,
+);
 ```
 
 Besides `thumb` and `art`, an item lists its artwork in `images`
@@ -19,10 +24,14 @@ Besides `thumb` and `art`, an item lists its artwork in `images`
 (`backgroundSquare`) and `logo` the title logo (`clearLogo`), when the
 server has them. Any of these paths goes to `transcodeUrl()`.
 
-The server resizes the image (500 × 500 by default) and sends a JPEG.
+The server resizes the image (500 × 500 by default) and sends a JPEG,
+or what `format` asks for. `PlexImageFormat.webp` is about a fifth of
+the JPEG at the same size (a 1000-px cover on PMS 1.43.2: 2 234 against
+12 005 bytes); an `Accept: image/webp` header does not do it, only the
+parameter.
 `fetch()` returns `null` on 404 and throws a `PlexException` on other
 failures, so "no artwork" and "try again later" stay apart. For blur,
-format and the other transcoder options see the transcoder URLs in
+rotation and the other transcoder options see the transcoder URLs in
 [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html).
 
 **Do not log these URLs.** `transcodeUrl()`, `ultraBlur.imageUrl()` and

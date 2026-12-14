@@ -13,6 +13,7 @@
 /// string, so a value this package does not list yet is one constructor
 /// away: `PlexSort('mediaBitrate')`. The closed ones are enums.
 /// @docImport 'api/plex_account_api.dart';
+/// @docImport 'api/plex_images_api.dart';
 /// @docImport 'api/plex_streaming_api.dart';
 /// @docImport 'plex_models.dart';
 library;
@@ -150,6 +151,26 @@ extension type const PlexMarkerType(String wire) implements String {
 
   /// `resume` — a resume point.
   static const resume = PlexMarkerType('resume');
+}
+
+/// An image format, as sent in `format` to the image transcoder
+/// (`/photo/:/transcode`, [PlexImagesApi.transcodeUrl]).
+///
+/// Without it PMS answers a JPEG. `Accept: image/webp` does not change
+/// that; only the parameter does. Any other format the server knows is
+/// `PlexImageFormat('name')`.
+///
+/// {@category Images and hubs}
+extension type const PlexImageFormat(String wire) implements String {
+  /// `webp` — on PMS 1.43.2 a 1000-px cover is about a fifth of the JPEG
+  /// (2 234 against 12 005 bytes, at the same `width` and `height`).
+  static const webp = PlexImageFormat('webp');
+
+  /// `jpeg` — what PMS sends when no format is asked for.
+  static const jpeg = PlexImageFormat('jpeg');
+
+  /// `png` — lossless.
+  static const png = PlexImageFormat('png');
 }
 
 /// How a transcode reaches the player, as in `protocol` on the universal

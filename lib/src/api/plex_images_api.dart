@@ -11,6 +11,7 @@ import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
 import '../plex_urls.dart';
+import '../plex_vocabulary.dart';
 
 /// Build & fetch artwork URLs through the server's image transcoder
 /// (`/photo/:/transcode`).
@@ -31,8 +32,15 @@ class PlexImagesApi {
   /// typically `/library/metadata/{ratingKey}/thumb/{timestamp}` (just
   /// pass `PlexMetadata.thumb` verbatim).
   ///
-  /// `width` / `height` cap the output dimensions. Default 500×500 gives
-  /// ~50-150KB JPEGs, which is what most music apps cache.
+  /// `width` / `height` cap the output dimensions; 500 × 500 by default,
+  /// what most music apps cache. The bytes depend on the artwork as much
+  /// as on the size.
+  ///
+  /// [format] asks for another encoding; without it PMS sends a JPEG.
+  /// [PlexImageFormat.webp] is about a fifth of the JPEG at the same size
+  /// (a 1000-px cover on PMS 1.43.2: 2 234 against 12 005 bytes). An
+  /// `Accept: image/webp` header does not do this; only the parameter
+  /// does.
   ///
   /// The URL carries the token: do not log it. Throws a `state`
   /// [PlexException] before [PlexClient.connect].
@@ -42,24 +50,30 @@ class PlexImagesApi {
     int height = 500,
     int minSize = 1,
     bool upscale = false,
+    PlexImageFormat? format,
   }) => _http.signedUrl('/photo/:/transcode', {
     'width': width,
     'height': height,
     'minSize': minSize,
     'upscale': upscale ? '1' : '0',
     'url': sourcePath,
+    'format': ?format,
   });
 
   /// Fetch artwork bytes directly. Returns null on `404`.
+  ///
+  /// [format] as in [transcodeUrl].
   Future<Uint8List?> fetch({
     required String sourcePath,
     int width = 500,
     int height = 500,
+    PlexImageFormat? format,
   }) async {
     final url = transcodeUrl(
       sourcePath: sourcePath,
       width: width,
       height: height,
+      format: format,
     );
     try {
       final res = await _http.requestBytes(url);

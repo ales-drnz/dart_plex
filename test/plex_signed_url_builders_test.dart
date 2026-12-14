@@ -117,6 +117,22 @@ void main() {
         '&url=%2Flibrary%2Fmetadata%2F1%2Fthumb%2F2&X-Plex-Token=tok',
       );
       expect(
+        plex.images.transcodeUrl(
+          sourcePath: '/library/metadata/1/thumb/2',
+          format: PlexImageFormat.webp,
+        ),
+        '$_base/photo/:/transcode?width=500&height=500&minSize=1&upscale=0'
+        '&url=%2Flibrary%2Fmetadata%2F1%2Fthumb%2F2&format=webp'
+        '&X-Plex-Token=tok',
+      );
+      expect(
+        plex.images.transcodeUrl(
+          sourcePath: '/a',
+          format: const PlexImageFormat('avif'),
+        ),
+        contains('&format=avif&'),
+      );
+      expect(
         plex.ultraBlur.imageUrl(
           topLeft: '#102030',
           bottomRight: 'ffffff',
@@ -382,6 +398,11 @@ void main() {
         Uint8List.fromList([1, 2, 3]),
       );
       expect(adapter.last!.uri.path, '/services/ultrablur/image');
+      await plex.images.fetch(
+        sourcePath: '/library/metadata/1/thumb/2',
+        format: PlexImageFormat.webp,
+      );
+      expect(adapter.last!.uri.queryParameters['format'], 'webp');
       adapter.responseBytes = const [];
       expect(await plex.images.fetch(sourcePath: '/a'), isNull);
       expect(await plex.ultraBlur.fetchImage(), isNull);
