@@ -77,10 +77,13 @@ final class PlexConnection {
   /// is why this is a threshold and not "always". Override per client with
   /// the `jsonIsolateThreshold` argument.
   ///
-  /// Parsing elsewhere is not free for the caller either: on a 5 MB page
-  /// the worker still cost the calling isolate about a third of an inline
-  /// parse in pauses (shared-heap garbage collection, most likely). It cuts
-  /// jank, it does not remove it — fetch pages, not whole libraries.
+  /// Parsing elsewhere is not free for the caller either. The worker
+  /// shares the caller's heap, and each of its garbage collections, which
+  /// copy the decoded tree while it grows, pauses the caller too: about
+  /// 15-30 ms in all for a 16 MB page, against 250 ms to parse it inline.
+  /// A page of 100 items, some 170 KB, pauses it for less than a
+  /// millisecond. It cuts jank, it does not remove it — fetch pages, not
+  /// whole libraries.
   static const int defaultJsonIsolateThreshold = 50 * 1024;
 
   /// Creates a connection bound to [credentials].
@@ -95,15 +98,27 @@ final class PlexConnection {
   /// [connectTimeout] + [receiveTimeout] together: `package:http` does not
   /// say when the connection is up, so the two cannot be told apart there.
   /// An injected [httpClient] brings its own connect timeout, if any.
+  ///
+  /// [maxConnectionsPerHost] caps the sockets the default client opens to
+  /// one host (`null`, the default: no cap). A burst of requests then
+  /// waits for a free socket instead of opening one each: a grid of 100
+  /// covers over HTTPS costs 100 TLS handshakes uncapped, 16 with a cap
+  /// of 16. Ignored with an injected [httpClient] and in a browser.
   PlexConnection({
     required this.credentials,
     http.Client? httpClient,
     Duration connectTimeout = const Duration(seconds: 15),
+    int? maxConnectionsPerHost,
     Duration receiveTimeout = const Duration(seconds: 30),
     int jsonIsolateThreshold = defaultJsonIsolateThreshold,
     PlexRetryPolicy retryPolicy = PlexRetryPolicy.none,
   }) : _shared = _Shared(
-         client: httpClient ?? platform.createDefaultClient(connectTimeout),
+         client:
+             httpClient ??
+             platform.createDefaultClient(
+               connectTimeout,
+               maxConnectionsPerHost: maxConnectionsPerHost,
+             ),
          ownsClient: httpClient == null,
          connectTimeout: connectTimeout,
          receiveTimeout: receiveTimeout,
@@ -868,7 +883,9 @@ final class PlexConnection {
       if (contentType == null) {
         request.headers['Content-Type'] = 'application/json';
       }
-      request.bodyBytes = utf8.encode(data is String ? data : jsonEncode(data));
+      request.bodyBytes = data is String
+          ? utf8.encode(data)
+          : JsonUtf8Encoder().convert(data);
       return;
     }
     throw PlexException(
@@ -905,8 +922,10 @@ final class PlexConnection {
   }
 
   /// Whether [exchange] is big enough to decode on another isolate. A gzip
-  /// body is judged by a conservative guess at its inflated size: JSON
-  /// lists compress about 15:1, so ×8 errs towards the isolate.
+  /// body is judged by a guess at its inflated size, eight times the
+  /// compressed one. Lists compress 8:1 to 16:1, so the guess is low and a
+  /// body of up to about 100 KB stays on the caller, where it decodes in
+  /// well under a millisecond.
   bool _offIsolate(_Exchange exchange) {
     if (!platform.canUseIsolates) return false;
     final size = exchange.bytes.length * (exchange.gzipped ? 8 : 1);

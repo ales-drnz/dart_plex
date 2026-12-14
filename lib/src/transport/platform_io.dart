@@ -18,9 +18,16 @@ import 'package:http/io_client.dart';
 /// work left on the caller (a 90 KB gzip body is 1.5 MB of JSON). The
 /// connection gunzips instead, on the same background isolate that decodes
 /// and parses the body (see [gunzip]).
-http.Client createDefaultClient(Duration connectTimeout) => IOClient(
+///
+/// [maxConnectionsPerHost] caps the sockets open to one host; `null`
+/// leaves them unlimited, `dart:io`'s default.
+http.Client createDefaultClient(
+  Duration connectTimeout, {
+  int? maxConnectionsPerHost,
+}) => IOClient(
   HttpClient()
     ..connectionTimeout = connectTimeout
+    ..maxConnectionsPerHost = maxConnectionsPerHost
     ..autoUncompress = false,
 );
 

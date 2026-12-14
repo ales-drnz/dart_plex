@@ -173,6 +173,10 @@ class PlexClient {
   /// together with [receiveTimeout], the wait for the response headers.
   /// [receiveTimeout] also bounds every pause in a response body.
   ///
+  /// [maxConnectionsPerHost] caps the sockets the default client opens to
+  /// one server; `null`, the default, sets no cap. About 16 spares a grid
+  /// of artwork over HTTPS a TLS handshake per image.
+  ///
   /// Responses of [jsonIsolateThreshold] bytes or more are decoded, and
   /// for the typed calls parsed into models, on a background isolate.
   ///
@@ -185,6 +189,7 @@ class PlexClient {
     required PlexCredentials credentials,
     http.Client? httpClient,
     Duration connectTimeout = const Duration(seconds: 15),
+    int? maxConnectionsPerHost,
     Duration receiveTimeout = const Duration(seconds: 30),
     int jsonIsolateThreshold = PlexConnection.defaultJsonIsolateThreshold,
     PlexRetryPolicy retryPolicy = PlexRetryPolicy.none,
@@ -193,6 +198,7 @@ class PlexClient {
          credentials: credentials,
          httpClient: httpClient,
          connectTimeout: connectTimeout,
+         maxConnectionsPerHost: maxConnectionsPerHost,
          receiveTimeout: receiveTimeout,
          jsonIsolateThreshold: jsonIsolateThreshold,
          retryPolicy: retryPolicy,

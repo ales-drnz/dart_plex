@@ -9,7 +9,13 @@ import 'package:http/http.dart' as http;
 
 /// The client used when none is injected. The browser owns the handshake,
 /// so the connect timeout cannot be applied here.
-http.Client createDefaultClient(Duration connectTimeout) => BrowserClient();
+///
+/// The browser decides how many connections it opens:
+/// [maxConnectionsPerHost] is not used.
+http.Client createDefaultClient(
+  Duration connectTimeout, {
+  int? maxConnectionsPerHost,
+}) => BrowserClient();
 
 /// The browser always decompresses bodies itself.
 const bool defaultClientLeavesGzip = false;
