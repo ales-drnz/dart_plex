@@ -190,6 +190,11 @@ final _filters = <PlexFilter>[
 /// Routes PMS serves that the community document does not list, with the
 /// methods and query parameters verified on a real server.
 const _extraRoutes = <String, Map<String, List<String>>>{
+  // The settings screen's list, read-only; 200 on PMS 1.43.6, 404 on
+  // 1.43.2.
+  '/:/settings': {
+    'GET': [],
+  },
   // 200 with the genre index; verified on PMS 1.43.2.
   '/library/sections/{sectionId}/genre': {
     'GET': ['type'],
