@@ -73,7 +73,8 @@ print(item?.raw?['musicAnalysis']);
 `keepRaw` holds for every client on the isolate, and for the background
 isolate a large answer is parsed on; set it before the request whose
 models you want the map on, and change it between requests, not while
-one is in flight. It is off by default because the map is the
-whole decoded body: a page of `PlexMetadata` that keeps it holds about
-seven times the memory of the typed fields alone. Events keep their `raw`
-frame either way, and so does `PlexTranscodeDecision`, whose map the library sends back.
+one is in flight. It is off by default because the map is the whole
+decoded body: a page of `PlexMetadata` that keeps it holds about seven
+times the memory of the typed fields alone. Events keep their `raw`
+frame either way, and so does `PlexTranscodeDecision`, whose map the
+library sends back.

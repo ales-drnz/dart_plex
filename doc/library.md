@@ -279,8 +279,8 @@ The hubs do not take them. On PMS 1.43.2 and 1.43.6 alike,
 `excludeElements: ['Media']` made `/hubs`, a section's hubs and the
 promoted hubs larger (they hold albums and artists, and the server adds
 `mediaCount` and `mediaCountOptimized` to each album), and every
-exclusion together took 3 to 4% off them. Only the search hubs, which hold tracks, came out 14%
-lighter, on answers of about 5 KB.
+exclusion together took 3 to 4% off them. Only the search hubs, which
+hold tracks, came out 14% lighter, on answers of about 5 KB.
 
 ## Recently added, A-Z index and autocomplete
 

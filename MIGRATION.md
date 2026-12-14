@@ -1,19 +1,16 @@
 # Migrating to 0.4.0
 
-0.4.0 has three changes that can break code written for 0.3.3: the
-`raw` map is off by default, the members deprecated in 0.3 are
-gone, and concurrent identical GETs share one request.
+0.4.0 turns `raw` off by default, removes what 0.3 deprecated, and
+sends identical GETs in flight once. Most apps change only their reads
+of `raw`.
 
-## The `raw` map
+## `raw` is off by default
 
-Every model's `raw` is now `Map<String, Object?>?`, and it is `null`
-unless you turn it on. A page of `PlexMetadata` kept the whole decoded body
-beside its typed fields; 50 held pages of 1000 tracks now take about a seventh
-of the memory.
-
-Code that reads `raw` stops compiling. If it reads a field the models
-type, use the typed field. Otherwise turn the map on, once, before the
-requests whose models need it:
+`raw` is `Map<String, Object?>?` on every model, and `null` unless
+`PlexClient.keepRaw` is on. The analyzer flags every read left. Read the
+typed field where there is one; otherwise turn the map on before the
+requests whose models need it, and leave the switch alone while one is
+in flight:
 
 ```dart
 PlexClient.keepRaw = true;
@@ -21,39 +18,34 @@ PlexClient.keepRaw = true;
 
 | 0.3.3 | 0.4.0 |
 | --- | --- |
-| `item.raw['Field']` | `item.raw?['Field']`, with `PlexClient.keepRaw = true` |
-| `expect(model.raw, …)` in a test | set `PlexClient.keepRaw = true` in `setUpAll` |
-| `PlexMetadata(…, raw: {})` built in code | `raw` is optional: leave it out |
+| `item.raw['Field']` | `item.raw?['Field']`, with `keepRaw` on |
+| `expect(model.raw, …)` in a test | `PlexClient.keepRaw = true` in `setUpAll` |
+| `PlexMetadata(…, raw: {})` | leave `raw` out |
 
-`keepRaw` holds for every client on the isolate, and the connection
-carries it to the background isolate a large answer is parsed on. A
-model you build with `fromJson()` follows it too. Events keep their
-`raw` frame either way, and so does `PlexTranscodeDecision`, whose map the library sends
-back.
+The switch covers every client on the isolate and the background
+isolate a large page is parsed on, and `fromJson()` follows it too.
+The events and `PlexTranscodeDecision`, whose map the library sends
+back, keep `raw` either way.
 
-## Removed
+## The deprecated members are gone
 
 | 0.3.x | 0.4.0 |
 | --- | --- |
-| `plex.account.friends()` and `PlexFriend` | Nothing: plex.tv answers the route with `410 Gone`. `plex.account.connectedUsers()` lists the users the account shares with. |
-| `plex.streaming.universalVideoUrl(…)` | `await plex.streaming.startVideoTranscode(…)`, which makes the decision PMS needs before the start |
+| `plex.account.friends()`, `PlexFriend` | `plex.account.connectedUsers()`: plex.tv answers the old route `410 Gone` |
+| `plex.streaming.universalVideoUrl(…)` | `await plex.streaming.startVideoTranscode(…)` |
 | `plex.transcoder.startUrl(…)` | `plex.streaming.startVideoTranscode(…)` or `startAudioTranscode(…)` |
 
-## Concurrent GETs
+## Identical GETs share one request
 
-A GET sent while the same GET is in flight, with the same URL, headers
-and token, no longer goes out again: it waits for the first one's
-answer, and each caller gets its own copy. Cancelling one caller leaves
-the others waiting. A write sends what follows it alone, so a read after
-a write never gets an answer from before it.
+A GET asked for while the same GET is in flight, with the same URL,
+headers and token, waits for that answer; each caller gets its own
+copy, and cancelling one leaves the others waiting. A GET after a write
+never joins one from before it. An app sees fewer requests; a test that
+counts them on a fake server sees one where it saw two.
 
-Nothing changes for an app, apart from fewer requests. A test that
-counts requests to a fake server, or a fake that answers the same GET
-differently each time, can see one request where it saw two. A GET
-you send with `request()` that changes state on the server should pass
-`coalesce: false`: it then goes alone and, like a write, keeps the GETs
-asked for after it from joining one from before it. Turn joining off
-for the whole client, or for one call:
+Pass `coalesce: false` for a GET that changes state on the server: it
+goes alone, and like a write, the GETs after it do not join one from
+before it. Or turn joining off for the whole client:
 
 ```dart
 final plex = PlexClient(credentials: credentials, coalesceGets: false);
