@@ -488,7 +488,9 @@ void main() {
                 })
               : CannedResponse(401, const []);
         };
-        await Future.wait([plex.library.sections(), plex.library.sections()]);
+        // Two different GETs: two identical ones would be joined into one
+        // request (coalesceGets) and refused only once.
+        await Future.wait([plex.library.sections(), plex.preferences.all()]);
         expect(calls, 4);
         expect(
           adapter.requests.where((r) => r.uri.path == '/api/v2/auth/token'),

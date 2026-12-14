@@ -36,6 +36,13 @@ final class _Shared {
   /// (true only for the default `dart:io` client, see
   /// `platform.createDefaultClient`).
   final bool inflates;
+
+  /// Whether a GET joins an identical one already in flight
+  /// ([PlexConnection._joined]).
+  final bool coalescesGets;
+
+  /// The GETs in flight that a caller may join, by [PlexConnection._flightKey].
+  final Map<String, _InFlight> inFlight = {};
   String? baseUrl;
   String? token;
   final PlexTokenRenewal renewal = PlexTokenRenewal();
@@ -49,6 +56,7 @@ final class _Shared {
     required this.jsonIsolateThreshold,
     required this.inflates,
     required this.retryPolicy,
+    required this.coalescesGets,
   });
 }
 
@@ -104,11 +112,20 @@ final class PlexConnection {
   /// waits for a free socket instead of opening one each: a grid of 100
   /// covers over HTTPS costs 100 TLS handshakes uncapped, 16 with a cap
   /// of 16. Ignored with an injected [httpClient] and in a browser.
+  ///
+  /// With [coalesceGets] (the default), a GET asked for while an identical
+  /// one is in flight — same URL, headers and token — waits for that one
+  /// instead of going out again: a grid that asks for the same page or
+  /// image from many widgets at once sends one request. Each caller still
+  /// gets its own result, and cancelling one caller's request leaves the
+  /// others waiting; the request itself stops when every caller has
+  /// cancelled. Pass `false` to send every GET on its own.
   PlexConnection({
     required this.credentials,
     http.Client? httpClient,
     Duration connectTimeout = const Duration(seconds: 15),
     int? maxConnectionsPerHost,
+    bool coalesceGets = true,
     Duration receiveTimeout = const Duration(seconds: 30),
     int jsonIsolateThreshold = defaultJsonIsolateThreshold,
     PlexRetryPolicy retryPolicy = PlexRetryPolicy.none,
@@ -125,6 +142,7 @@ final class PlexConnection {
          jsonIsolateThreshold: jsonIsolateThreshold,
          inflates: httpClient == null && platform.defaultClientLeavesGzip,
          retryPolicy: retryPolicy,
+         coalescesGets: coalesceGets,
        ),
        scopeToken = null;
 
@@ -322,7 +340,7 @@ final class PlexConnection {
     return PlexResponse<T>(
       data: decoded as T?,
       statusCode: exchange.statusCode,
-      headers: exchange.headers,
+      headers: exchange.shared ? Map.of(exchange.headers) : exchange.headers,
       uri: exchange.uri,
     );
   }
@@ -475,6 +493,9 @@ final class PlexConnection {
     required PlexCancelToken? cancelToken,
   }) async {
     final uri = _target(path, queryParameters, absoluteUrl: absoluteUrl);
+    if (method == 'GET' && data == null && _shared.coalescesGets) {
+      return _joined(uri, extraHeaders, cancelToken);
+    }
     return _retrying(
       method,
       uri,
@@ -488,6 +509,75 @@ final class PlexConnection {
         cancelToken: cancelToken,
       ),
     );
+  }
+
+  /// Sends the GET for [uri] once for every caller that asks for it while
+  /// it is in flight, with the same headers and token.
+  ///
+  /// The request runs under a token of its own, cancelled only when every
+  /// caller waiting for it has cancelled: a caller that cancels gets its
+  /// cancellation at once and leaves the others waiting. The retry policy
+  /// runs once, for all of them. Each caller gets the same [_Exchange];
+  /// when more than one shared it, [_Exchange.shared] tells [request] to
+  /// hand out copies of what a caller could change.
+  Future<_Exchange> _joined(
+    Uri uri,
+    Map<String, String>? extraHeaders,
+    PlexCancelToken? cancelToken,
+  ) {
+    final token = cancelToken ?? scopeToken;
+    if (token != null && token.isCancelled) {
+      return Future.error(_cancelled(uri));
+    }
+    final key = _flightKey(uri, extraHeaders);
+    var flight = _shared.inFlight[key];
+    if (flight == null || flight.token.isCancelled) {
+      final own = PlexCancelToken();
+      late final _InFlight started;
+      started = flight = _InFlight(own, () {
+        if (identical(_shared.inFlight[key], started)) {
+          _shared.inFlight.remove(key);
+        }
+      });
+      _shared.inFlight[key] = started;
+      started.result = _retrying(
+        'GET',
+        uri,
+        own,
+        extraHeaders,
+        () => _exchangeOnce(
+          uri,
+          method: 'GET',
+          data: null,
+          extraHeaders: extraHeaders,
+          cancelToken: own,
+        ),
+      ).whenComplete(started.leave);
+      // Every caller listens through its own completer; this keeps an
+      // error that no caller waits for any more from going unhandled.
+      started.result.ignore();
+    }
+    return flight.join(token, () => _cancelled(uri));
+  }
+
+  /// What makes two GETs the same request: the URL, the headers a caller
+  /// added and the token the request will carry.
+  String _flightKey(Uri uri, Map<String, String>? extraHeaders) {
+    final buffer = StringBuffer()
+      ..write(uri)
+      ..write('\n')
+      ..write(_shared.token ?? '');
+    if (extraHeaders != null && extraHeaders.isNotEmpty) {
+      final names = extraHeaders.keys.toList()..sort();
+      for (final name in names) {
+        buffer
+          ..write('\n')
+          ..write(name.toLowerCase())
+          ..write(': ')
+          ..write(extraHeaders[name]);
+      }
+    }
+    return buffer.toString();
   }
 
   /// The URI of a request, or a [PlexErrorType.state] [PlexException]
@@ -909,7 +999,9 @@ final class PlexConnection {
     final bytes = gzipped ? platform.gunzip(raw) : raw;
     switch (type) {
       case PlexResponseType.bytes:
-        return bytes;
+        // A body shared by joined GETs is copied: each caller may change
+        // its own. An inflated one is already the caller's.
+        return exchange.shared && !gzipped ? Uint8List.fromList(bytes) : bytes;
       case PlexResponseType.plain:
         return utf8.decode(bytes, allowMalformed: true);
       case PlexResponseType.json:
@@ -1166,5 +1258,70 @@ final class _Exchange {
   final Uint8List bytes;
   final bool gzipped;
 
-  _Exchange(this.uri, this.statusCode, this.headers, this.bytes, this.gzipped);
+  /// Whether more than one caller got this exchange ([PlexConnection._joined]).
+  final bool shared;
+
+  _Exchange(
+    this.uri,
+    this.statusCode,
+    this.headers,
+    this.bytes,
+    this.gzipped, {
+    this.shared = false,
+  });
+
+  /// This exchange, marked as handed to more than one caller.
+  _Exchange asShared() =>
+      _Exchange(uri, statusCode, headers, bytes, gzipped, shared: true);
+}
+
+/// A GET in flight and the callers waiting for it
+/// ([PlexConnection._joined]).
+final class _InFlight {
+  /// Cancels the request itself, once no caller waits for it.
+  final PlexCancelToken token;
+
+  /// Takes this request out of the table, so that a later GET goes out on
+  /// its own.
+  final void Function() leave;
+
+  late final Future<_Exchange> result;
+
+  /// Callers still waiting, and callers that joined in all.
+  int _waiting = 0;
+  int _joined = 0;
+
+  _InFlight(this.token, this.leave);
+
+  /// The result for one more caller, who cancels through [callerToken].
+  Future<_Exchange> join(
+    PlexCancelToken? callerToken,
+    PlexException Function() cancelled,
+  ) {
+    _waiting++;
+    _joined++;
+    final done = Completer<_Exchange>();
+    final unregister = callerToken?.register(() {
+      if (done.isCompleted) return;
+      done.completeError(cancelled());
+      if (--_waiting == 0) {
+        leave();
+        token.cancel();
+      }
+    });
+    unawaited(
+      result.then(
+        (exchange) {
+          unregister?.call();
+          if (done.isCompleted) return;
+          done.complete(_joined > 1 ? exchange.asShared() : exchange);
+        },
+        onError: (Object e, StackTrace st) {
+          unregister?.call();
+          if (!done.isCompleted) done.completeError(e, st);
+        },
+      ),
+    );
+    return done.future;
+  }
 }

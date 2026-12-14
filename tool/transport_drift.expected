@@ -178,6 +178,7 @@
 +       return opened;
 +     });
 -       extraHeaders,
+-         extraHeaders,
 -     Map<String, String>? extraHeaders,
 -     // A host that was not sent the token cannot have refused it.
 -     final guarded = sendsTokenTo(uri)
