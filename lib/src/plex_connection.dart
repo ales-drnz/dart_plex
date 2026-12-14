@@ -303,6 +303,10 @@ final class PlexConnection {
   ///
   /// [data] is sent as JSON when it is a `Map`, a `List` of maps or a
   /// `String`, and as raw bytes when it is a `List<int>`.
+  ///
+  /// A GET joins an identical one in flight (see the constructor's
+  /// `coalesceGets`) unless [coalesce] is `false`: for an answer that is
+  /// good for one use only, such as a nonce.
   Future<PlexResponse<T>> request<T>(
     String path, {
     String method = 'GET',
@@ -312,6 +316,7 @@ final class PlexConnection {
     bool absoluteUrl = false,
     PlexResponseType? responseType,
     PlexCancelToken? cancelToken,
+    bool coalesce = true,
   }) async {
     final exchange = await _exchange(
       path,
@@ -321,6 +326,7 @@ final class PlexConnection {
       extraHeaders: extraHeaders,
       absoluteUrl: absoluteUrl,
       cancelToken: cancelToken,
+      coalesce: coalesce,
     );
     final Object? decoded;
     try {
@@ -362,6 +368,7 @@ final class PlexConnection {
     Map<String, String>? extraHeaders,
     bool absoluteUrl = false,
     PlexCancelToken? cancelToken,
+    bool coalesce = true,
   }) async {
     final exchange = await _exchange(
       path,
@@ -371,6 +378,7 @@ final class PlexConnection {
       extraHeaders: extraHeaders,
       absoluteUrl: absoluteUrl,
       cancelToken: cancelToken,
+      coalesce: coalesce,
     );
     final bytes = exchange.bytes;
     final gzipped = exchange.gzipped;
@@ -491,11 +499,35 @@ final class PlexConnection {
     required Map<String, String>? extraHeaders,
     required bool absoluteUrl,
     required PlexCancelToken? cancelToken,
+    bool coalesce = true,
   }) async {
     final uri = _target(path, queryParameters, absoluteUrl: absoluteUrl);
-    if (method == 'GET' && data == null && _shared.coalescesGets) {
-      return _joined(uri, extraHeaders, cancelToken);
+    if (method == 'GET') {
+      if (coalesce && data == null && _coalesces) {
+        return _joined(uri, extraHeaders, cancelToken);
+      }
+    } else if (method != 'HEAD') {
+      // A write: a GET asked for from now on must not get an answer from
+      // before it, so the GETs in flight take no one else, now and once
+      // it is done.
+      _shared.inFlight.clear();
+      try {
+        return await _sendAlone(uri, method, data, extraHeaders, cancelToken);
+      } finally {
+        _shared.inFlight.clear();
+      }
     }
+    return _sendAlone(uri, method, data, extraHeaders, cancelToken);
+  }
+
+  /// [uri] sent once under the retry policy, for this caller alone.
+  Future<_Exchange> _sendAlone(
+    Uri uri,
+    String method,
+    Object? data,
+    Map<String, String>? extraHeaders,
+    PlexCancelToken? cancelToken,
+  ) {
     return _retrying(
       method,
       uri,
@@ -510,6 +542,11 @@ final class PlexConnection {
       ),
     );
   }
+
+  /// Whether a GET may join one in flight: `coalesceGets`, and not from
+  /// inside the token renewer, which may ask for the very GET that waits
+  /// for it.
+  bool get _coalesces => _shared.coalescesGets && !PlexTokenRenewal.isRenewing;
 
   /// Sends the GET for [uri] once for every caller that asks for it while
   /// it is in flight, with the same headers and token.
@@ -566,7 +603,7 @@ final class PlexConnection {
     final buffer = StringBuffer()
       ..write(uri)
       ..write('\n')
-      ..write(_shared.token ?? '');
+      ..write(sendsTokenTo(uri) ? _shared.token ?? '' : '');
     if (extraHeaders != null && extraHeaders.isNotEmpty) {
       final names = extraHeaders.keys.toList()..sort();
       for (final name in names) {

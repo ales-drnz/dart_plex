@@ -178,6 +178,12 @@
 +       return opened;
 +     });
 -       extraHeaders,
+-   /// Whether a GET may join one in flight: `coalesceGets`, and not from
+-   /// inside the token renewer, which may ask for the very GET that waits
+-   /// for it.
+-   bool get _coalesces => _shared.coalescesGets && !XTokenRenewal.isRenewing;
++   /// Whether a GET may join one in flight: `coalesceGets`.
++   bool get _coalesces => _shared.coalescesGets;
 -         extraHeaders,
 -     Map<String, String>? extraHeaders,
 -     // A host that was not sent the token cannot have refused it.

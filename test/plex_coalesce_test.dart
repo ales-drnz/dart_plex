@@ -173,6 +173,42 @@ void main() {
     }
   });
 
+  test('a GET after a write does not join one from before it', () async {
+    final c = connect();
+    final before = c.request<Object?>('/library/sections');
+    await settle();
+    final write = c.request<Object?>('/library/sections', method: 'POST');
+    await settle();
+    final during = c.request<Object?>('/library/sections');
+    await settle();
+    gate.held[1].answer(null);
+    await write;
+    final after = c.request<Object?>('/library/sections');
+    await settle();
+    // before, the write, the GET asked during it, the GET after it.
+    expect(gate.held, hasLength(4));
+    gate.held[0].answer('old');
+    gate.held[2].answer('during');
+    gate.held[3].answer('new');
+    expect((await before).data, 'old');
+    expect((await during).data, 'during');
+    expect((await after).data, 'new');
+  });
+
+  test('coalesce: false sends that GET on its own', () async {
+    final c = connect();
+    unawaited(c.request<Object?>('/library/sections'));
+    unawaited(c.request<Object?>('/library/sections', coalesce: false));
+    unawaited(
+      c.requestJson<Object?>('/library/sections', (j) => j, coalesce: false),
+    );
+    await settle();
+    expect(gate.held, hasLength(3));
+    for (final h in gate.held) {
+      h.answer(null);
+    }
+  });
+
   test('coalesceGets: false sends every GET', () async {
     final c = connect(coalesceGets: false);
     final a = c.request<Object?>('/library/sections');
@@ -269,5 +305,32 @@ void main() {
     });
     expect((await a).machineIdentifier, 's');
     expect((await b).machineIdentifier, 's');
+  });
+
+  test('a renewer that asks for the refused GET again does not wait for '
+      'itself', () async {
+    final c = connect()..token = 'old';
+    c.renewal.renewer = (rejected) async {
+      // Checks the server with the refused token before answering.
+      try {
+        await c.request<Object?>('/identity');
+      } on PlexException {
+        // Refused, as expected.
+      }
+      return 'new';
+    };
+    final answer = c.request<Object?>('/identity');
+    await settle();
+    gate.held.single.answer(null, status: 401);
+    await settle();
+    // The renewer's own GET went out instead of joining the refused one.
+    expect(gate.held, hasLength(2));
+    gate.held[1].answer(null, status: 401);
+    await settle();
+    await settle();
+    expect(gate.held, hasLength(3));
+    expect(gate.held[2].request.headers['X-Plex-Token'], 'new');
+    gate.held[2].answer({'ok': true});
+    expect((await answer).data, {'ok': true});
   });
 }

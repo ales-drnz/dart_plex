@@ -73,6 +73,10 @@ final class PlexTokenRenewal {
     };
   }
 
+  /// Whether this code runs inside a renewer called by [guard]: its
+  /// requests are not renewed, and not joined to others in flight.
+  static bool get isRenewing => Zone.current[_inside] == true;
+
   /// Asks [renewer] for a token to replace [rejected]; true when there is
   /// a different one to retry with. Throws what [renewer] throws.
   Future<bool> _renew(PlexConnection connection, String? rejected) async {

@@ -240,6 +240,8 @@ mixin _PlexAccountSignIn {
       '$_clients/auth/nonce',
       absoluteUrl: true,
       extraHeaders: const {'X-Plex-Token': ''},
+      // A nonce is good for one exchange: two callers need two.
+      coalesce: false,
     );
     final nonce = res.data?['nonce'];
     if (nonce is! String) {
