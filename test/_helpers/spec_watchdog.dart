@@ -11,11 +11,12 @@ import 'package:yaml/yaml.dart';
 /// OpenAPI spec in `docs/plex-api-spec.yaml` and the upstream copy
 /// in <https://github.com/LukeHagar/plex-api-spec>.
 ///
-/// Used by `test/spec_drift_watchdog_test.dart`. Always informational
-/// — never fails, only prints a human-readable summary. Uses a 24h
-/// on-disk cache (`test/.spec_cache/`) so repeated runs don't hammer
-/// the network. With no network and no cache the upstream copy is
-/// unknown: [PlexSpecDriftReport.offline] is set and the drift test skips.
+/// Used by the `network`-tagged test of
+/// `test/spec_drift_watchdog_test.dart`, which fails on any difference.
+/// Uses a 24h on-disk cache (`test/.spec_cache/`) so repeated runs don't
+/// hammer the network (`force` fetches anyway, and falls back to the
+/// cache only when the fetch fails). With no network and no cache the
+/// upstream copy is unknown: [PlexSpecDriftReport.offline] is set.
 /// `PLEX_SPEC_OFFLINE=1` skips the fetch.
 
 const String _upstreamUrl =

@@ -4,10 +4,12 @@ This directory holds the integration test suite for `dart_plex`.
 The tests exercise a real Plex Media Server running locally in
 Docker, seeded with a small royalty-free media library.
 
-The lightweight drift watchdog at
+The spec checks at
 [`../spec_drift_watchdog_test.dart`](../spec_drift_watchdog_test.dart)
-runs on every `dart test` and does not require Docker — it only
-checks the upstream OpenAPI spec for changes. The Docker-backed
+do not require Docker: the local coverage check runs on every
+`dart test`, and the upstream comparison, tagged `network`, runs with
+`dart test -P network test/spec_drift_watchdog_test.dart` (and weekly in
+CI). The Docker-backed
 integration suite below is tagged `integration` and skipped by a plain
 `dart test`; the `integration` preset runs it, one file at a time.
 

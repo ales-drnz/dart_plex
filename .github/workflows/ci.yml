@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, 'release/**', 'quality/**']
   pull_request:
+  # Weekly: the upstream spec drift check, which no push runs. The
+  # integration suite needs the plex.tv test account (secrets): it runs on
+  # request only.
+  schedule:
+    - cron: '43 4 * * 1'
   workflow_dispatch:
     inputs:
       integration:
@@ -57,23 +62,24 @@ jobs:
         with:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get
-      # The integration suites are tagged and skipped here (dart_test.yaml).
-      # No network: the upstream spec is watched by its own job below.
+      # The integration suites are tagged and skipped here (dart_test.yaml),
+      # and so is the upstream spec check (the network tag): it has its own
+      # job below.
       - run: dart test
-        env:
-          PLEX_SPEC_OFFLINE: '1'
 
   spec-drift:
-    name: Upstream spec drift (informational)
+    name: Upstream spec drift
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # Fetches the community API document: a network failure or a drift
-    # must not fail the build.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
       - run: dart pub get
-      - run: dart test test/spec_drift_watchdog_test.dart
+      # Fails, naming them, when the community spec has operations the
+      # pinned docs/plex-api-spec.yaml lacks or the other way round
+      # (dart_test.yaml, the network tag): a red weekly run means the
+      # pinned spec is due for a refresh.
+      - run: dart test -P network test/spec_drift_watchdog_test.dart
 
   docs-and-web:
     name: API docs, web build and pana

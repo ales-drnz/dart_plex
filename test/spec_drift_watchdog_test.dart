@@ -7,34 +7,46 @@ import 'package:test/test.dart';
 import '_helpers/spec_coverage.dart';
 import '_helpers/spec_watchdog.dart';
 
-/// Two informational checks that run on every `dart test`:
+/// Two checks on the pinned Plex OpenAPI spec (`docs/plex-api-spec.yaml`):
 ///
-/// 1. **Upstream drift**: compare the pinned Plex OpenAPI spec
-///    against the community spec at
-///    <https://github.com/LukeHagar/plex-api-spec>. Reports
-///    added/removed endpoints.
-/// 2. **Local coverage**: approximate static count of how many spec
-///    paths the library references in `lib/src/api/`. Lossy by
-///    design — a sudden drop is the signal worth investigating.
+/// 1. **Local coverage**, on every `dart test`, offline: an approximate
+///    static count of the spec paths `lib/src/api/` references, with a
+///    floor, and a sanity floor on the pinned spec's operation count
+///    (guards against a corrupted or truncated copy parsing to nothing).
+///    Lossy by design: a sudden drop is the signal worth investigating.
+/// 2. **Upstream drift**, tagged `network` and skipped by default: fetches
+///    the community spec at <https://github.com/LukeHagar/plex-api-spec>
+///    and fails, naming them, when it has operations the pinned one lacks
+///    or the other way round. Run it with
+///    `dart test -P network test/spec_drift_watchdog_test.dart`; CI does
+///    on a schedule, so a red weekly run means the pinned spec is due for
+///    a refresh.
 ///
-/// Upstream drift stays informational. Two floors are enforced: a
-/// sanity floor on the pinned-spec op count (guards against a corrupted
-/// or truncated `docs/plex-api-spec.yaml` silently parsing to zero ops)
-/// and a local-coverage floor (fails the suite if a refactor removes a
-/// meaningful chunk of the typed wrappers). Real correctness is still
-/// enforced by the integration tests in
+/// Real correctness is enforced by the integration tests in
 /// `test/integration/`, which exercise the library against a real Plex
 /// Media Server in Docker.
 void main() {
-  test('upstream Plex spec drift (informational)', () async {
-    final report = await runPlexSpecWatchdog();
-    if (report.offline) {
-      markTestSkipped('upstream spec unreachable (offline, no cache)');
-      return;
-    }
-    // ignore: avoid_print
-    print(report.render());
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  test(
+    'the pinned spec has the operations of the upstream one',
+    () async {
+      final report = await runPlexSpecWatchdog(force: true);
+      expect(
+        report.offline,
+        isFalse,
+        reason: 'the upstream spec could not be fetched',
+      );
+      // ignore: avoid_print
+      print(report.render());
+      expect(report.pinnedCount, greaterThan(200));
+      const reason =
+          'the upstream plex-api-spec differs from docs/plex-api-spec.yaml: '
+          'refresh the pinned spec, then wrap the new routes';
+      expect(report.added, isEmpty, reason: reason);
+      expect(report.removed, isEmpty, reason: reason);
+    },
+    tags: 'network',
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   test('pinned spec and local coverage floors', () async {
     final pinnedCount = pinnedSpecOperationCount();
