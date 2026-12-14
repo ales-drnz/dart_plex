@@ -356,8 +356,9 @@ class PlexClient {
 
   /// Connect to [resource] (from [PlexAccountApi.fetchResources]) through
   /// the best of its connections that answers within [timeout]
-  /// ([PlexAccountApi.findConnection]), with its access token, and return
-  /// the connection picked.
+  /// ([PlexAccountApi.findConnection], which waits [grace] for a better
+  /// one after the first answer), with its access token, and return the
+  /// connection picked.
   ///
   /// With [verifyToken] (the default) the token is then tried on the
   /// server (`GET /`, which needs one). When the server refuses it with
@@ -374,9 +375,14 @@ class PlexClient {
   Future<PlexServerConnection> connectToResource(
     PlexResource resource, {
     Duration timeout = const Duration(seconds: 10),
+    Duration? grace = const Duration(milliseconds: 400),
     bool verifyToken = true,
   }) async {
-    final picked = await account.findConnection(resource, timeout: timeout);
+    final picked = await account.findConnection(
+      resource,
+      timeout: timeout,
+      grace: grace,
+    );
     if (picked == null) {
       throw PlexException(
         'No connection of "${resource.name}" answered within $timeout',

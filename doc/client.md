@@ -334,6 +334,12 @@ waiting for worse ones once it has, connects with the resource's
 `accessToken`, and checks the token on the server. `findConnection` does
 the first part alone.
 
+Once one connection has answered, better-ranked ones still pending get
+`grace` (400 ms) more; then the best that answered wins. A better address
+that accepts and stays silent, such as a Docker bridge address the server
+lists among its local ones, costs the grace, not the timeout.
+`grace: null` waits for them until the timeout.
+
 A connection counts only when its server reports the resource's machine
 identifier, so the token never goes to another host that answers. When
 the server refuses the resource's token with `401`, the token

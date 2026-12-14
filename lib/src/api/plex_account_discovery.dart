@@ -68,11 +68,18 @@ mixin _PlexAccountDiscovery {
   /// when its server reports the resource's machine identifier, so the
   /// token is never sent to another host that happens to answer.
   ///
+  /// Once a connection has answered, better-ranked ones still pending get
+  /// [grace] more to answer; then the best that has answered wins. A
+  /// better address that accepts and stays silent — a Docker bridge
+  /// address PMS lists among its local ones, say — so costs [grace], not
+  /// [timeout]. A `null` [grace] waits for better ones until [timeout].
+  ///
   /// Returns `null` when none answers within [timeout]; when some
   /// answered but a better one was still pending, the best of those.
   Future<PlexServerConnection?> findConnection(
     PlexResource resource, {
     Duration timeout = const Duration(seconds: 10),
+    Duration? grace = const Duration(milliseconds: 400),
   }) async {
     final ranked = resource.rankedConnections();
     if (ranked.isEmpty) return null;
@@ -89,8 +96,14 @@ mixin _PlexAccountDiscovery {
       return null;
     }
 
+    Timer? graceTimer;
     void settle() {
       if (done.isCompleted) return;
+      if (grace != null && graceTimer == null && answered.contains(true)) {
+        graceTimer = Timer(grace, () {
+          if (!done.isCompleted) done.complete(best(wait: false));
+        });
+      }
       final pick = best(wait: true);
       if (pick != null) {
         done.complete(pick);
@@ -114,6 +127,7 @@ mixin _PlexAccountDiscovery {
       return await done.future;
     } finally {
       timer.cancel();
+      graceTimer?.cancel();
       cancel.cancel();
     }
   }
