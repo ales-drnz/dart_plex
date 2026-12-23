@@ -10,20 +10,19 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 void main() {
-  final version = RegExp(
-    r'^version: (\S+)$',
-    multiLine: true,
-  ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
+  final version = RegExp(r'^version: (\S+)$', multiLine: true)
+      .firstMatch(
+        File('pubspec.yaml').readAsStringSync().replaceAll('\r\n', '\n'),
+      )!
+      .group(1)!;
+
+  // A checkout on Windows can have CRLF.
+  String read(String path) =>
+      File(path).readAsStringSync().replaceAll('\r\n', '\n');
 
   test('the install snippet and the CHANGELOG name the version', () {
-    expect(
-      File('README.md').readAsStringSync(),
-      contains('\n  dart_plex: ^$version\n'),
-    );
-    expect(
-      File('CHANGELOG.md').readAsStringSync(),
-      startsWith('## [$version] - '),
-    );
+    expect(read('README.md'), contains('\n  dart_plex: ^$version\n'));
+    expect(read('CHANGELOG.md'), startsWith('## [$version] - '));
   });
 
   // The badge is a picture: it is redrawn at every release.
