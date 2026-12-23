@@ -46,7 +46,7 @@ final playlist = await plex.playlists.create(
 
 A playlist refers to its tracks through an address that contains the identifier of the server. The package builds it for you, but you have to pass the identifier. It does not change, so read it once and keep it. Leave out `itemRatingKeys` to start with an empty playlist.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/seed_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/seed_light.svg" width="100%" alt="The server:// uri built from machineIdentifier and the rating keys 541 and 547. Below, three calls: create() posts a new regular playlist, addItems() puts items at the end, upload() makes playlists from m3u files on the server."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/seed.svg" width="100%" alt="The server:// uri built from machineIdentifier and the rating keys 541 and 547. Below, three calls: create() posts a new regular playlist, addItems() puts items at the end, upload() makes playlists from m3u files on the server."></picture>
 
 ## Adding, removing and moving tracks
 
@@ -71,7 +71,7 @@ await plex.playlists.removeItem(
 );
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/entries_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/entries_light.svg" width="100%" alt="playlists.items() with four entries, ids 11 to 14. Entries 11 and 13 are the same track, Probe Song, ratingKey 541. removeItem() with playlistItemId 13 takes away only that entry, and the other one stays."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/entries.svg" width="100%" alt="playlists.items() with four entries, ids 11 to 14. Entries 11 and 13 are the same track, Probe Song, ratingKey 541. removeItem() with playlistItemId 13 takes away only that entry, and the other one stays."></picture>
 
 Only entries that you read with `playlists.items` have this id. A track that comes from the library or from a search does not, and neither do the entries of a smart playlist.
 
@@ -87,7 +87,7 @@ await plex.playlists.moveItem(
 
 Here `moved` is the entry that the user dragged, and `previous` is the one now above it, or `null` at the top of the list.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/move_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/move_light.svg" width="100%" alt="Two moves of entry 14, D, in the list A, B, C, D. With afterPlaylistItemId 11 the order becomes A, D, B, C. Without afterPlaylistItemId the entry goes to the start: D, A, B, C. Before and after are side by side."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/move.svg" width="100%" alt="Two moves of entry 14, D, in the list A, B, C, D. With afterPlaylistItemId 11 the order becomes A, D, B, C. Without afterPlaylistItemId the entry goes to the start: D, A, B, C. Before and after are side by side."></picture>
 
 ## Renaming and deleting
 

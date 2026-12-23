@@ -52,7 +52,7 @@ Future<void> onQueryChanged(String text) async {
 
 A cancelled search throws, and `isCancelled` tells it apart from a real failure. A token works only once, which is why each search creates a new one.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/typing_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/typing_light.svg" width="100%" alt="A time axis from 0 to 800 ms. The keys d, a, f, t come at 0, 140, 300 and 420 ms. Each key cancels the search of the one before, and only the search for daft, from 420 to 700 ms, returns its List of PlexHub."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/typing.svg" width="100%" alt="A time axis from 0 to 800 ms. The keys d, a, f, t come at 0, 140, 300 and 420 ms. Each key cancels the search of the one before, and only the search for daft, from 420 to 700 ms, returns its List of PlexHub."></picture>
 
 ## Choosing another kind of search
 
@@ -78,6 +78,6 @@ final spoken = await plex.search.voice(
 
 The fourth call, `search.flat`, is an older one that mixes every kind of item in a single list. Use it if you want to group the results yourself.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/search_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/search_light.svg" width="100%" alt="Four search calls with endpoint and limit. hubs() and voice() answer with one group for each kind, 10 items a group by default. section() gives one list of a required type, flat() one list of every kind, 30 items by default."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/search.svg" width="100%" alt="Four search calls with endpoint and limit. hubs() and voice() answer with one group for each kind, 10 items a group by default. section() gives one list of a required type, flat() one list of every kind, 30 items by default."></picture>
 
 If you already have a list on screen and only want to narrow it by title, you do not need a search. Add `PlexFilter.titleContains` to the list, as shown in [Library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html).

@@ -25,7 +25,7 @@ The credentials describe your app, not the user. Plex shows the names in the use
 
 The user signs in on a page of Plex, in the browser, so your app never sees the password. Your app opens that page and then asks plex.tv every second whether the user has finished.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/pin_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/pin_light.svg" width="100%" alt="Messages between your app, clients.plex.tv and the browser. createJwtPin asks for a PIN, the browser opens app.plex.tv, and pollJwtPin asks about once a second: authToken is null twice, then the JWT. useJwt takes it, valid for 7 days."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/pin.svg" width="100%" alt="Messages between your app, clients.plex.tv and the browser. createJwtPin asks for a PIN, the browser opens app.plex.tv, and pollJwtPin asks about once a second: authToken is null twice, then the JWT. useJwt takes it, valid for 7 days."></picture>
 
 ```dart
 Future<bool> signIn() async {
@@ -71,7 +71,7 @@ Future<void> saveSession(PlexJwtSession session) => secureStorage.write(
 
 A token lasts one week. `useJwt` keeps it fresh while the app runs, and calls `onChanged` with every new one, which is why the code above passes `saveSession` there too.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jwt_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jwt_light.svg" width="100%" alt="Days left of a plex.tv token over 14 days. It falls from 7, is renewed at day 6.3 because less than one day is left, and again at day 10 after a 401 or a 498. Below, refreshJwt: GET /auth/nonce, a device JWT signed for 5 minutes, POST /auth/token."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jwt.svg" width="100%" alt="Days left of a plex.tv token over 14 days. It falls from 7, is renewed at day 6.3 because less than one day is left, and again at day 10 after a 401 or a 498. Below, refreshJwt: GET /auth/nonce, a device JWT signed for 5 minutes, POST /auth/token."></picture>
 
 At the next start, read the session back:
 
@@ -123,13 +123,13 @@ Future<void> openServer() async {
 
 A server usually has several addresses: one in the user's home, one on the internet, and sometimes a relay, a slower path through Plex. `connectToResource` tries them all at once and takes the best one that answers.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/race_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/race_light.svg" width="100%" alt="Four addresses probed together. Relay answers at 120 ms, remote https at 180 ms, remote http at 210 ms, local never. After a grace as long as the first answer, at 240 ms, rank 4 is taken. Below, the grace: at least 50 ms, at most 400 ms."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/race.svg" width="100%" alt="Four addresses probed together. Relay answers at 120 ms, remote https at 180 ms, remote http at 210 ms, local never. After a grace as long as the first answer, at 240 ms, rank 4 is taken. Below, the grace: at least 50 ms, at most 400 ms."></picture>
 
 Afterwards `plex.connectionKind` tells you whether the address is local, remote or a relay. This matters for video, because playing it away from home can require a Plex Pass.
 
 Each server also has a token of its own. `connectToResource` finds it and checks that the server accepts it, so there is nothing for you to pass.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/connect_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/connect_light.svg" width="100%" alt="connectToResource as messages between the app, the server and plex.tv. findConnection asks /identity, GET / checks the token of the resource and gets a 401. Only then account.devices() brings any other token, and GET / is sent again with it."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/connect.svg" width="100%" alt="connectToResource as messages between the app, the server and plex.tv. findConnection asks /identity, GET / checks the token of the resource and gets a 401. Only then account.devices() brings any other token, and GET / is sent again with it."></picture>
 
 If the connection fails, the client stays on the server it had before. To change server, call `connectToResource` with another one. The user stays signed in. A client talks to one server at a time, so create a second client with the same credentials if you need two at once.
 
@@ -164,7 +164,7 @@ if (!await plex.server.ping()) showError('Nothing answers at this address');
 
 `server` is the entry of `fetchResources()` for that machine, whose token you still need. `connect` only stores the address, so `ping` is there to try it. You can also show the known addresses of a server. `server.rankedConnections()` returns them with the best first, and `plex.connectTo(connection, accessToken: server.accessToken)` uses the one you pick.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank_light.svg" width="100%" alt="A table of twelve ranks. Local addresses have 0 to 3, remote ones 4 to 7, relay ones 8 to 11. In each row https comes before http and IPv4 before IPv6, so local https over IPv4 is 0, the best. The formula of the rank is below."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank.svg" width="100%" alt="A table of twelve ranks. Local addresses have 0 to 3, remote ones 4 to 7, relay ones 8 to 11. In each row https comes before http and IPv4 before IPv6, so local https over IPv4 is 0, the best. The formula of the rank is below."></picture>
 
 ## Signing out
 

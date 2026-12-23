@@ -10,7 +10,7 @@ if (!await plex.server.ping()) {
 
 `ping` does not need a token, so it tells you about the server and not about the user. If it returns `true` and your other calls still fail, the token is the thing to look at.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ping_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ping_light.svg" width="100%" alt="server.ping() sends GET /identity and has three outcomes: true when the server answered, false when it is unreachable, timed out or gave another answer, and an exception when the call was cancelled or the client is not connected yet."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ping.svg" width="100%" alt="server.ping() sends GET /identity and has three outcomes: true when the server answered, false when it is unreachable, timed out or gave another answer, and an exception when the call was cancelled or the client is not connected yet."></picture>
 
 To find out why a server does not answer, call `identity()` instead. It sends the same request and throws the error. When it works, it gives you the version of the server and its `machineIdentifier`, an id that stays the same when the server is renamed.
 
@@ -55,7 +55,7 @@ await plex.butler.start(butlerTask: 'BackupDatabase');
 
 `stop` interrupts one, and `startAll` and `stopAll` act on the whole list.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jobs_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jobs_light.svg" width="100%" alt="Two answers. activities.list() has one activity, Scanning Music, at 40 on a scale from 0 to 100, of type library.update.section and not cancellable. butler.tasks() has BackupDatabase every 3 days, enabled, and AutomaticUpdates every day, not enabled."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jobs.svg" width="100%" alt="Two answers. activities.list() has one activity, Scanning Music, at 40 on a scale from 0 to 100, of type library.update.section and not cancellable. butler.tasks() has BackupDatabase every 3 days, enabled, and AutomaticUpdates every day, not enabled."></picture>
 
 ## Reading and changing settings
 
@@ -87,7 +87,7 @@ Future<List<PlexSetting>> loadSettings() async {
 
 In this list a setting that nobody has touched has no `value`, so show its `defaultValue`. Three settings also have a name that you can read here but not write. Use the older names when you change them:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs_light.svg" width="100%" alt="preferences.settings() reads three merged names, preferences.set() writes the older ones: ButlerSchedule is ButlerStartHour and ButlerEndHour, loggingLevel is logDebug and LogVerbose, ScheduledLibraryUpdateInterval has a second name to turn it off."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs.svg" width="100%" alt="preferences.settings() reads three merged names, preferences.set() writes the older ones: ButlerSchedule is ButlerStartHour and ButlerEndHour, loggingLevel is logDebug and LogVerbose, ScheduledLibraryUpdateInterval has a second name to turn it off."></picture>
 
 ## Checking access from outside
 

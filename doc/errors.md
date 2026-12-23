@@ -24,7 +24,7 @@ try {
 
 `isTransient` is a wider question than `isNetworkFailure`. It is also true when the server answers that it is overloaded or has failed, so it tells you whether trying later makes sense.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/types_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/types_light.svg" width="100%" alt="A table of the eleven types of PlexException. isNetworkFailure is true for connection and timeout, isTransient for those, for serverError and for a 429, isAuthError for auth: 401, 403 or 498. The other types answer no to all three."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/types.svg" width="100%" alt="A table of the eleven types of PlexException. isNetworkFailure is true for connection and timeout, isTransient for those, for serverError and for a 429, isAuthError for auth: 401, 403 or 498. The other types answer no to all three."></picture>
 
 `message` is written for developers, so put your own words on the screen. You can log the exception safely with `toString()`, which hides the tokens in the URL. Do not log `cause` and `body`, because they are kept as they arrived.
 
@@ -40,7 +40,7 @@ An argument that makes no sense, such as an empty id, throws an `ArgumentError` 
 
 If you signed the user in with `useJwt`, the client renews its token when it is refused and repeats the request. Your app only hears about it when that did not help. The status code then tells two situations apart:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth_light.svg" width="100%" alt="isAuthError leads to two cases by statusCode. 401 or 498: the token is refused, useJwt retries once for its own JWT, and if it is still refused the person signs in again. 403: the token may be good, but this person may not do that."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth.svg" width="100%" alt="isAuthError leads to two cases by statusCode. 401 or 498: the token is refused, useJwt retries once for its own JWT, and if it is still refused the person signs in again. 403: the token may be good, but this person may not do that."></picture>
 
 A server can also have a token of its own, different from the one that `useJwt` renews. For that reason, connect again before you send the user to the sign-in page:
 
@@ -90,7 +90,7 @@ Future<List<PlexLibrarySection>> sectionsWhenReady() async {
 
 `status` is a sentence in the language of the server, ready to show. The other fields may be missing, so allow for `null`.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/maint_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/maint_light.svg" width="100%" alt="PlexException.maintenance, read from a 503 of a server that is starting: step 2 of 3, progress 42 on a scale from 0 to 100. state is genericStartup or databaseMigration, phase is migrating or optimizing, retryAfter says how long to wait."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/maint.svg" width="100%" alt="PlexException.maintenance, read from a 503 of a server that is starting: step 2 of 3, progress 42 on a scale from 0 to 100. state is genericStartup or databaseMigration, phase is migrating or optimizing, retryAfter says how long to wait."></picture>
 
 ## Trying again automatically
 
@@ -105,7 +105,7 @@ final plex = PlexClient(
 
 A request that fails is then sent up to three times, with a short wait in between. Your code sees an error only if the last attempt fails too.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/retry_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/retry_light.svg" width="100%" alt="Three attempts of 100 ms on an axis in milliseconds: two fail, the third works, with waits of up to 300 and 600 ms between them. Below, the longest wait for each retry, doubled from 0.3 s up to 5 s, and which failures are sent again or not."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/retry.svg" width="100%" alt="Three attempts of 100 ms on an axis in milliseconds: two fail, the third works, with waits of up to 300 and 600 ms between them. Below, the longest wait for each retry, doubled from 0.3 s up to 5 s, and which failures are sent again or not."></picture>
 
 Only requests that read are repeated. If a call that changes something gets no answer, the server may have done it all the same, and sending it again could add a track twice.
 
@@ -176,6 +176,6 @@ await for (final tracks in pages) {
 
 Each page is requested as you get to it, so leaving the loop stops the requests. With `prefetch`, the next page is already on its way while you work on the current one. The default page size is 100, and `limit` stops after a number of entries.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging_light.svg" width="100%" alt="Three requests for 230 rows: start 0 and start 100 bring 100 rows each, start 200 brings 30, the last page. Below, on an axis in ms, three fetches of 100 and three works of 150 end at 750 ms, or at 550 ms with prefetch: true."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging.svg" width="100%" alt="Three requests for 230 rows: start 0 and start 100 bring 100 rows each, start 200 brings 30, the last page. Below, on an axis in ms, three fetches of 100 and three works of 150 end at 750 ms, or at 550 ms with prefetch: true."></picture>
 
 If you prefer single entries to pages, use `PlexPaging.items` with the same arguments.

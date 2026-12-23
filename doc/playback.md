@@ -4,7 +4,7 @@ Plex does not know what your app is playing until you tell it. Once you do, the 
 
 Send a report whenever something changes (play, pause, stop) and every 10 seconds while the track plays. On mobile data every 20 seconds is enough.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline_light.svg" width="100%" alt="Position against time for a 60 s track with a pause from 25 to 33 s. Reports go at once at the start, the pause, the resume and the end at 68 s, and every 10 s while it plays. A lane below names the states playing, paused, playing."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline.svg" width="100%" alt="Position against time for a 60 s track with a pause from 25 to 33 s. Reports go at once at the start, the pause, the resume and the end at 68 s, and every 10 s while it plays. A lane below names the states playing, paused, playing."></picture>
 
 ```dart
 Future<void> report(PlexPlayState state) async {
@@ -37,7 +37,7 @@ Here `player` stands for your own audio player. `durationMs` must be the real le
 
 The server counts a play when the user has heard about half of the track. It compares your reports with the clock, so jumping to the end and reporting `stopped` does not count.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/count_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/count_light.svg" width="100%" alt="The part played against time in four measured cases. A 60 s track stopped at 30 s, at 50%, is a play. Stopped at 24 s it is not, nor is a 120 s track stopped at 35 s, nor a 3 s track played in full. A play changes three fields."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/count.svg" width="100%" alt="The part played against time in four measured cases. A 60 s track stopped at 30 s, at 50%, is a play. Stopped at 24 s it is not, nor is a 120 s track stopped at 35 s, nor a 3 s track played in full. A play changes three fields."></picture>
 
 When a play counts, the track's `viewCount` goes up, `lastViewedAt` changes and the play appears in the history.
 
@@ -52,7 +52,7 @@ await plex.playback.unscrobble(ratingKey: track.ratingKey);
 
 Do not use `scrobble` in place of the reports. It raises the count, but the play does not appear in the history.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/marks_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/marks_light.svg" width="100%" alt="A table of five calls against viewCount, history and userRating. timeline() adds 1 and a history entry after half of the track, scrobble() only adds 1, unscrobble() clears the count and keeps the history, rate() sets 0 to 10, setFavorite() 10 or 0."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/marks.svg" width="100%" alt="A table of five calls against viewCount, history and userRating. timeline() adds 1 and a history entry after half of the track, scrobble() only adds 1, unscrobble() clears the count and keeps the history, rate() sets 0 to 10, setFavorite() 10 or 0."></picture>
 
 ## Ratings and favourites
 
@@ -140,7 +140,7 @@ await plex.playQueues.removeItem(
 );
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/next_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/next_light.svg" width="100%" alt="A play queue A to E where B is playing. addItems(uri: …) puts X at the end: A, B, C, D, E, X. With playNext: true X goes after the current one: A, B, X, C, D, E. Below, uri and playlistId, the two sources of the new items."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/next.svg" width="100%" alt="A play queue A to E where B is playing. addItems(uri: …) puts X at the end: A, B, C, D, E, X. With playNext: true X goes after the current one: A, B, X, C, D, E. Below, uri and playlistId, the two sources of the new items."></picture>
 
 The same track can be in a queue twice. That is why you remove or move an entry by its `playQueueItemId`, and not by the `ratingKey` of the track.
 
@@ -150,6 +150,6 @@ When you play from a queue, add that id to your reports as `playQueueItemID`, so
 
 `shuffle` mixes the queue and `unshuffle` brings back the original order. `reset` makes the first entry the current one again, and `clear` empties the queue without deleting it.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/queue_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/queue_light.svg" width="100%" alt="A queue A to E with C current, and what six calls leave. moveItem() gives A, E, B, C, D, removeItem() A, C, D, E, shuffle() an example random order, unshuffle() the original one, reset() makes A current, clear() empties it and keeps the id."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/queue.svg" width="100%" alt="A queue A to E with C current, and what six calls leave. moveItem() gives A, E, B, C, D, removeItem() A, C, D, E, shuffle() an example random order, unshuffle() the original one, reset() makes A current, clear() empties it and keeps the id."></picture>
 
 The [PlexPlayQueuesApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexPlayQueuesApi-class.html) reference has the remaining options, such as adding a whole playlist or moving an entry.

@@ -19,7 +19,7 @@ final url = path == null
 
 You can give the URL to any image widget. The size is in real pixels, so multiply the size of the widget by the pixel ratio of the screen. Without `format` the server sends a JPEG. WebP is much smaller, so use it if your platform can show it.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/webp_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/webp_light.svg" width="100%" alt="Two bars in bytes for the same cover: 12 005 as JPEG, when no format is given, and 2 234 with PlexImageFormat.webp. Below, the defaults of transcodeUrl(), 500 by 500, upscale false and minSize 1, and the version inside the thumb path."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/webp.svg" width="100%" alt="Two bars in bytes for the same cover: 12 005 as JPEG, when no format is given, and 2 234 with PlexImageFormat.webp. Below, the defaults of transcodeUrl(), 500 by 500, upscale false and minSize 1, and the version inside the thumb path."></picture>
 
 The URL contains the user's token. Do not write it to logs.
 
@@ -70,7 +70,7 @@ if (colors != null) {
 
 `noise: 1` avoids visible bands in the gradient. If you prefer to draw it yourself, you only need the colours. They are hexadecimal, without a `#` in front.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/blur_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/blur_light.svg" width="100%" alt="From the thumb of a cover, ultraBlur.colors() gives four hex colours: topLeft 003900, topRight 067203, bottomLeft 067203, bottomRight 037203. From those, ultraBlur.imageUrl() gives the address of a PNG made by the server."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/blur.svg" width="100%" alt="From the thumb of a cover, ultraBlur.colors() gives four hex colours: topLeft 003900, topRight 067203, bottomLeft 067203, bottomRight 037203. From those, ultraBlur.imageUrl() gives the address of a PNG made by the server."></picture>
 
 When you read an album with `library.item`, the colours may already be in `ultraBlurColors`, which saves a request.
 
@@ -101,7 +101,7 @@ final items = await plex.hubs.drill(
 
 Use `hub.key` here. The similar field `hub.hubKey` points only to the items that you already have.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs_light.svg" width="100%" alt="A PlexHub, Recently Added Music, with 5 albums, size 5 and more true. hubs.drill() opens every item a page at a time: a value that starts with a slash is taken as the path, anything else is a hubIdentifier asked at /hubs/{identifier}/items."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs.svg" width="100%" alt="A PlexHub, Recently Added Music, with 5 albums, size 5 and more true. hubs.drill() opens every item a page at a time: a value that starts with a slash is taken as the path, anything else is a hubIdentifier asked at /hubs/{identifier}/items."></picture>
 
 ### Continue listening or watching
 
@@ -138,6 +138,6 @@ await plex.hubs.updateVisibility(
 );
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/visibility_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/visibility_light.svg" width="100%" alt="updateVisibility() takes a sectionId, a hub identifier and three flags. promotedToRecommended shows the row on the Recommended page of the library, promotedToOwnHome on your home page, promotedToSharedHome on that of the people you share with."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/visibility.svg" width="100%" alt="updateVisibility() takes a sectionId, a hub identifier and three flags. promotedToRecommended shows the row on the Recommended page of the library, promotedToOwnHome on your home page, promotedToSharedHome on that of the people you share with."></picture>
 
 A flag that you leave out stays as it was. You can also change the order with `move`, or add a row of your own with `createCustom`. `resetSection` goes back to the original rows and deletes the ones you added. The [PlexHubsApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexHubsApi-class.html) reference describes them all.

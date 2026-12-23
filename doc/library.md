@@ -109,7 +109,7 @@ final tracks = await plex.library.children(ratingKey: album.ratingKey);
 
 For a "play all" button on an artist, `grandchildren` returns all their tracks with a single request. `allLeaves` goes to the bottom of the tree from any level, so it also gives you every episode of a show.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/tree_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/tree_light.svg" width="100%" alt="An example tree: one artist, 3 albums, 12 tracks in groups of 4, 3 and 5. children() returns the 3 albums, grandchildren() the 12 tracks in album order, allLeaves() the 12 tracks in library order. Only children() takes sort."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/tree.svg" width="100%" alt="An example tree: one artist, 3 albums, 12 tracks in groups of 4, 3 and 5. children() returns the 3 albums, grandchildren() the 12 tracks in album order, allLeaves() the 12 tracks in library order. Only children() takes sort."></picture>
 
 These calls return the whole list. An artist can have thousands of tracks, so pass `size` and `start` to read a page. To go through all the pages in a loop, use `PlexPaging`, described in [Errors and paging](https://pub.dev/documentation/dart_plex/latest/topics/Errors%20and%20paging-topic.html).
 
@@ -162,7 +162,7 @@ final page = await plex.library.allByType(
 );
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/query_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/query_light.svg" width="100%" alt="Three PlexFilter objects become genre=6,8 and year&gt;&gt;=2009 and unwatched=1. Below, the request of library.allByType() line by line: type 9 for albums, start 0 and size 50, the sort by year descending then titleSort, and the three filters."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/query.svg" width="100%" alt="Three PlexFilter objects become genre=6,8 and year&gt;&gt;=2009 and unwatched=1. Below, the request of library.allByType() line by line: type 9 for albums, start 0 and size 50, the sort by year descending then titleSort, and the three filters."></picture>
 
 There are ready-made filters for the title, the year, the user's rating and what has been played, and more for movies, such as resolution, HDR and languages. The [PlexFilter](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexFilter-class.html) reference has them all.
 
@@ -200,7 +200,7 @@ if (mood != null) {
 }
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/facets_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/facets_light.svg" width="100%" alt="Four steps from top to bottom. filters() gives the facet genre, filterValues() gives its tags, such as id 6, Jazz, PlexFilter.of() turns the tag into a filter with field genre and value 6, and allByType() returns the albums with it."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/facets.svg" width="100%" alt="Four steps from top to bottom. filters() gives the facet genre, filterValues() gives its tags, such as id 6, Jazz, PlexFilter.of() turns the tag into a filter with field genre and value 6, and allByType() returns the albums with it."></picture>
 
 Some filters, such as `unwatched`, are only on or off. They have no values to list, and `filterValues` throws for them.
 
@@ -216,7 +216,7 @@ final popular = PlexFilter.number(
 );
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ops_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ops_light.svg" width="100%" alt="A table of PlexFilterOperator with the Dart call and the query it makes: matches genre=6, doesNotMatch genre!=6, greaterThan year&gt;&gt;=2009, lessThan year&lt;&lt;=2000, isExactly title==Abbey Road, isNotExactly title!==Live."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ops.svg" width="100%" alt="A table of PlexFilterOperator with the Dart call and the query it makes: matches genre=6, doesNotMatch genre!=6, greaterThan year&gt;&gt;=2009, lessThan year&lt;&lt;=2000, isExactly title==Abbey Road, isNotExactly title!==Live."></picture>
 
 Check the name of the field against the list from `filters`. The server ignores a name it does not know, and then you get the whole library back with no error.
 
@@ -241,7 +241,7 @@ final radio = await plex.library.nearestToTrack(
 
 The last argument leaves out the album of the track, and there is a similar one for the artist. A lower `maxDistance` gives fewer tracks, closer to the first. `sonicPath` does something different: it finds the tracks that lead gradually from one song to another.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sonic_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sonic_light.svg" width="100%" alt="A scale of sonic distance from 0 to 0.3 with the track at 0. Five example tracks from 0.03 to 0.21 are inside maxDistance 0.25, one at 0.27 is left out. Below, sonicPath() returns the tracks between startId and endId."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sonic.svg" width="100%" alt="A scale of sonic distance from 0 to 0.3 with the track at 0. Five example tracks from 0.03 to 0.21 are inside maxDistance 0.25, one at 0.27 is left out. Below, sonicPath() returns the tracks between startId and endId."></picture>
 
 The sonic analysis needs a Plex Pass, the paid Plex subscription, on the account that owns the server. Tracks that the server has not analysed yet cannot be used for this, so be ready for an empty list.
 

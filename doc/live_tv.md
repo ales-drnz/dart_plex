@@ -74,7 +74,7 @@ for (final recording in await plex.subscriptions.scheduledRecordings()) {
 }
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/record_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/record_light.svg" width="100%" alt="template() proposes the ways to record a program, create() makes the rule, or null when the answer holds none, scheduledRecordings() lists every recording planned. Below, the fields of PlexMediaGrabOperation and processAll(), reorder(), cancelGrab()."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/record.svg" width="100%" alt="template() proposes the ways to record a program, create() makes the rule, or null when the answer holds none, scheduledRecordings() lists every recording planned. Below, the fields of PlexMediaGrabOperation and processAll(), reorder(), cancelGrab()."></picture>
 
 ### Changing and deleting rules
 
@@ -109,6 +109,6 @@ if (id != null) {
 
 `discover` looks for tuners on the server's network, and the scan finds the channels that one can receive. A device that does not show up can be added by its address with `add`.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/tuner_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/tuner_light.svg" width="100%" alt="Two columns. Once, by the owner of the server: devices.discover(), devices.add() with an hdhomerun address or an M3U url, devices.startScan(). Each time: dvrs.tuneChannel(), liveTv.sessions(), and sessionPlaylistUrl(), the index.m3u8 for your player."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/tuner.svg" width="100%" alt="Two columns. Once, by the owner of the server: devices.discover(), devices.add() with an hdhomerun address or an M3U url, devices.startScan(). Each time: dvrs.tuneChannel(), liveTv.sessions(), and sessionPlaylistUrl(), the index.m3u8 for your player."></picture>
 
 The programme guide is set up with `plex.epg`. It finds the lineups, which are the lists of channels offered in a country or a region, and `plex.dvrs.addLineup` connects one to the DVR. See the [PlexDevicesApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexDevicesApi-class.html), [PlexEpgApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexEpgApi-class.html) and [PlexDvrsApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexDvrsApi-class.html) references for the details.

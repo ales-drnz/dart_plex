@@ -1,3 +1,7 @@
+## [0.4.2] - 23-12-2026
+
+- The images of the README and of the guides follow the theme of the page.
+
 ## [0.4.1] - 23-12-2026
 
 - New README, guides, images and logo.

@@ -77,7 +77,7 @@ final timer = Timer.periodic(const Duration(seconds: 30), (_) async {
 });
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/transcode_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/transcode_light.svg" width="100%" alt="Messages between the app, the server and any player. startAudioTranscode() asks for the decision and gives a url, the player fetches start.m3u8 and the segments, the app sends pingUniversal() while it buffers and stopUniversal() at the end."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/transcode.svg" width="100%" alt="Messages between the app, the server and any player. startAudioTranscode() asks for the decision and gives a url, the player fetches start.m3u8 and the segments, the app sends pingUniversal() while it buffers and stopUniversal() at the end."></picture>
 
 ## Playing a video
 
@@ -98,7 +98,7 @@ If part of the file already suits the player, the server copies it as it is and 
 
 The stream normally arrives as HLS, which splits it into short segments that the player downloads one after the other. Players on phones and desktops support it, so you rarely have to change it. Use `PlexStreamingProtocol.dash` if your player works better with DASH, a similar format. For video there is also `http`, a single continuous stream, where the user cannot jump past the part already converted.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/protocols_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/protocols_light.svg" width="100%" alt="What each protocol gives. hls: start.m3u8 with mpegts. dash: start.mpd with mp4. http: start.mkv for video, an ArgumentError for music. The default codecs are aac and h264. directFileUrl() gives the file as it is, with no transcode."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/protocols.svg" width="100%" alt="What each protocol gives. hls: start.m3u8 with mpegts. dash: start.mpd with mp4. http: start.mkv for video, an ArgumentError for music. The default codecs are aac and h264. directFileUrl() gives the file as it is, with no transcode."></picture>
 
 ### When a Plex Pass is needed
 
@@ -122,7 +122,7 @@ Plex has no error code for this case, so the package recognises it from the text
 
 If you want the server to choose between the original and a transcode, or you need options that the two methods above do not have, call [decisionUniversal](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexStreamingApi/decisionUniversal.html) with your own parameters. The answer tells you which of the two it chose, and `text` has the reason in words when it refuses.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/decision_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/decision_light.svg" width="100%" alt="The decision codes in four ranges: 1xxx playable, 2xxx a general error, 3xxx an error of direct play, 4xxx of the transcode, such as 4005, no conversion profile. Below, the getters isPlayable, isDirect, isTranscode and isPassRequired."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/decision.svg" width="100%" alt="The decision codes in four ranges: 1xxx playable, 2xxx a general error, 3xxx an error of direct play, 4xxx of the transcode, such as 4005, no conversion profile. Below, the getters isPlayable, isDirect, isTranscode and isPassRequired."></picture>
 
 ## Showing lyrics
 
@@ -148,7 +148,7 @@ if (lyrics == null) {
 
 In synced lyrics each line has a `start`, which you compare with the position of the player. Some files also have a time for every word, and then the line has `cues`. The package reads the file whatever its text encoding.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/lyrics_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/lyrics_light.svg" width="100%" alt="Lyrics bytes are decoded by the first rule that fits: byte order mark, charset, strict UTF-8, Latin-1. With an offset of 500 ms the line stamped 12.00 shows at 11.5 s. On a 60 s axis the lines start at 11.5, 20 and 47.5 s."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/lyrics.svg" width="100%" alt="Lyrics bytes are decoded by the first rule that fits: byte order mark, charset, strict UTF-8, Latin-1. With an offset of 500 ms the line stamped 12.00 shows at 11.5 s. On a 60 s axis the lines start at 11.5, 20 and 47.5 s."></picture>
 
 ## Playing every track at the same volume
 
@@ -168,7 +168,7 @@ Use `albumGain` when the user plays a whole album, so that its quiet tracks stay
 
 The values describe the original file, but they are right for a transcode of it too.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/loudness_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/loudness_light.svg" width="100%" alt="The waveform of a track on a dB scale, before and after a gain of minus 6.5 dB: the peak goes from 0.98 to 0.46, that is a factor of 0.47. Below, the fields of PlexStream with their units: gain in dB, linear peak, loudness in LUFS, lra in LU."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/loudness.svg" width="100%" alt="The waveform of a track on a dB scale, before and after a gain of minus 6.5 dB: the peak goes from 0.98 to 0.46, that is a factor of 0.47. Below, the fields of PlexStream with their units: gain in dB, linear peak, loudness in LUFS, lra in LU."></picture>
 
 ## Keeping URLs private
 

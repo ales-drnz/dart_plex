@@ -27,13 +27,10 @@ void main() {
 
   // The badge is a picture: it is redrawn at every release.
   test('the version badge shows the version', () {
-    for (final theme in ['light', 'dark']) {
-      expect(
-        File('imgs/figures/badge_pub_$theme.svg').readAsStringSync(),
-        contains('aria-label="pub $version"'),
-        reason: theme,
-      );
-    }
+    expect(
+      File('imgs/figures/badge_pub.svg').readAsStringSync(),
+      contains('aria-label="pub $version"'),
+    );
   });
 
   test('every figure the pages load is in the repository', () {

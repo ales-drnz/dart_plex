@@ -27,13 +27,13 @@ The connection opens when you start listening. If it cannot open, the error arri
 
 `events()` turns the messages of the server into classes, so you can choose the ones you care about with a `switch`:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/classes_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/classes_light.svg" width="100%" alt="The type of a notification frame on the left, its class on the right: playing is PlexPlaySessionEvent, timeline PlexLibraryItemEvent, activity PlexActivityEvent, status PlexStatusEvent, anything else PlexUnknownEvent. Each has its main fields."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/classes.svg" width="100%" alt="The type of a notification frame on the left, its class on the right: playing is PlexPlaySessionEvent, timeline PlexLibraryItemEvent, activity PlexActivityEvent, status PlexStatusEvent, anything else PlexUnknownEvent. Each has its main fields."></picture>
 
 ### Knowing when an item is ready
 
 A new track does not arrive in one event. The server creates it first and fills in the details afterwards, and it sends an event at each step. Wait for `isReady` before you read the item, or you will show a track without a title.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/item_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/item_light.svg" width="100%" alt="The numbers of PlexLibraryItemEvent.state. A new track goes from 0, isCreated, through 1 and 4, loading, to 5, isReady, when it is time to read it again. 9 is isDeleted and comes once. New artwork comes as state 5 again with a newer updatedAt."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/item.svg" width="100%" alt="The numbers of PlexLibraryItemEvent.state. A new track goes from 0, isCreated, through 1 and 4, loading, to 5, isReady, when it is time to read it again. 9 is isDeleted and comes once. New artwork comes as state 5 again with a newer updatedAt."></picture>
 
 ### Staying connected
 
@@ -69,7 +69,7 @@ Whatever happened while you were disconnected is not sent again. That is why the
 
 The server sends the same events over a WebSocket too. The difference is what happens when the connection dies without notice, as it does when a laptop sleeps or a phone changes network. The event source hears from the server every few seconds and notices the silence. A WebSocket can stay open and mute for a long time.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sockets_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sockets_light.svg" width="100%" alt="connectWebSocket() and connectEventSource() compared by opening, token and dead link. Below, the seconds of silence of an EventSource: a ping at 10 s brings them to 0, then the link dies, and at 40 s, after 30 s of silence, it ends with a timeout."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sockets.svg" width="100%" alt="connectWebSocket() and connectEventSource() compared by opening, token and dead link. Below, the seconds of silence of an EventSource: a ping at 10 s brings them to 0, then the link dies, and at 40 s, after 30 s of silence, it ends with a timeout."></picture>
 
 If a WebSocket suits you better, only the first line changes. The connection is open when `connectWebSocket` returns, and a failure to open is thrown there:
 
@@ -129,7 +129,7 @@ await plex.downloadToFile(
 
 This also gives you a pause button. `pauseToken.cancel()` stops the download, which throws an error with `isCancelled`, and calling `downloadToFile` again continues it.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/resume_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/resume_light.svg" width="100%" alt="A 100 MB download that drops at 62 MB. The first call leaves song.flac.part, the next one keeps it and asks for bytes=62000000-. A 206 adds the rest, a 200 or another version starts again, a 416 deletes the part and starts again, others throw."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/resume.svg" width="100%" alt="A 100 MB download that drops at 62 MB. The first call leaves song.flac.part, the next one keeps it and asks for bytes=62000000-. A 206 adds the rest, a 200 or another version starts again, a 416 deletes the part and starts again, others throw."></picture>
 
 Run one download at a time for each path. If the user gives up on a paused download, delete the two files next to it, whose names end in `.part` and `.part.validator`.
 
@@ -152,4 +152,4 @@ for (final item in await plex.downloadQueue.items(queueId: queue.id)) {
 }
 ```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/dqueue_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/dqueue_light.svg" width="100%" alt="The states of an entry in the download queue: deciding, waiting, processing, available. Below, the calls with their endpoints: create(), add(), items(), restart() and remove(), and itemMediaUrl(), which gives the file once it is available."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/dqueue.svg" width="100%" alt="The states of an entry in the download queue: deciding, waiting, processing, available. Below, the calls with their endpoints: create(), add(), items(), restart() and remove(), and itemMediaUrl(), which gives the file once it is available."></picture>

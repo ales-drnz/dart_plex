@@ -20,7 +20,7 @@ The type in angle brackets is what you expect in `data`. A JSON object becomes a
 
 You do not have to add headers or the token. A raw request goes through the same path as every other call, and fails with the same exceptions:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/adds_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/adds_light.svg" width="100%" alt="Six things a raw request still gets: the X-Plex headers, the token, one renewal after a 401 or 498, retries, joined GETs and PlexException. The token goes to your server and to plex.tv with its subdomains, never to any other host."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/adds.svg" width="100%" alt="Six things a raw request still gets: the X-Plex headers, the token, one renewal after a 401 or 498, retries, joined GETs and PlexException. The token goes to your server and to plex.tv with its subdomains, never to any other host."></picture>
 
 To change something on the server, use `post`, `put` or `delete`:
 
@@ -55,7 +55,7 @@ Always listen to the stream, even if you find that you do not want it. The conne
 
 Mind the first argument. `request` expects a path on your server, while these two expect a full URL, unless you pass `absoluteUrl: false` as in the first example.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/forms_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/forms_light.svg" width="100%" alt="request&lt;T&gt;() takes a path of the server and returns a PlexResponse, requestBytes() a full url and the whole body, requestStream() a full url and the body as it comes. get, post, put and delete are request&lt;T&gt;() with the method already set."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/forms.svg" width="100%" alt="request&lt;T&gt;() takes a path of the server and returns a PlexResponse, requestBytes() a full url and the whole body, requestStream() a full url and the body as it comes. get, post, put and delete are request&lt;T&gt;() with the method already set."></picture>
 
 ### Requests to other servers
 
@@ -75,7 +75,7 @@ final response = await plex.request<Map<String, Object?>>(
 
 A raw request has the time limits of the client, which you set when you create it:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/waits_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/waits_light.svg" width="100%" alt="Three requests on an axis of 60 s. A server that is not reached times out at 15 s, one that never answers at 45 s, 15 plus 30, and a body that stops at 18 s times out at 48 s. Below, connectTimeout, receiveTimeout and stallTimeout with their defaults."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/waits.svg" width="100%" alt="Three requests on an axis of 60 s. A server that is not reached times out at 15 s, one that never answers at 45 s, 15 plus 30, and a body that stops at 18 s times out at 48 s. Below, connectTimeout, receiveTimeout and stallTimeout with their defaults."></picture>
 
 An answer that stays quiet on purpose, such as a stream of events, would be cut off by the last limit. Pass `stallTimeout: false` to `requestStream` for those.
 
