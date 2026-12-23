@@ -1,227 +1,181 @@
-Handle failures, cancel and retry requests, and walk paged lists.
+When a call fails, it throws a `PlexException` that says what went wrong. This page shows how to turn that into something useful for the user, and how to have the client try again by itself. It then covers two related subjects: cancelling a request that is no longer needed, and reading long lists page by page.
 
-## Error handling
+## Handling an error
 
-### PlexException
-
-Every call throws a `PlexException` on failure:
+Most apps need to tell only a few cases apart, and the exception has a question for each of them:
 
 ```dart
 try {
-  await plex.library.sections();
+  showLibrary(await plex.library.sections());
 } on PlexException catch (e) {
-  print('${e.type} ${e.statusCode} ${e.message}');
-}
-```
-
-`PlexErrorType` is one of `connection`, `timeout`, `auth`,
-`passRequired`, `notFound`, `badRequest`, `serverError`, `parse`, `state`,
-`cancelled` and `unknown`. The exception also carries the request `path`,
-the underlying `cause`, the original `stackTrace`, the whole error `body`
-the server sent (`message` holds at most its first 512 bytes) and, when
-the server sent `Retry-After` (on a `429` or `503`), `retryAfter`. The
-value of an `X-Plex-Token`, `deviceJWT` or `pin` in the `path` or the
-`message` reads `REDACTED`, so `toString()` can be logged as it is.
-`body` and `cause` are kept as they came.
-
-### An empty answer
-
-A call that looks one thing up (`get`, `item`, `details`, `byId`,
-`person`, `liveSession`) returns `null` when the answer holds nothing. A
-call that creates something (`playlists.create`, `collections.create`,
-`playQueues.create`, `downloadQueue.create`) throws a `parse` error when
-the answer does not hold it. `subscriptions.create` returns `null`
-instead: what PMS answers to it is not verified.
-
-A call that lists (`sections`, `children`, `playlists.items`, …) throws a
-`parse` error for an answer without a `MediaContainer`, and returns an
-empty list for a container that holds no entries. A call that answers a
-raw map (`library.itemTree`, `topUsers`, `sectionCommon`,
-`streamLevels`, …) returns an empty map for an empty answer, and
-`server.transientToken` returns `null` when the answer names no token.
-
-Wrong arguments are not a `PlexException`: an id that is empty, `.` or
-`..`, a missing or contradictory combination of parameters, a negative
-time, throw an `ArgumentError` before anything is sent. A call that
-returns a `Future` reports it through that `Future`, never while it is
-being called; a URL builder, which answers at once, throws at once. So do
-`PlexDeviceKey.fromSeed` for a seed of the wrong length, while
-`PlexDeviceKey.fromJson` and `PlexJwtSession.fromJson` throw a
-`FormatException` for stored JSON they cannot read.
-
-### Classifying a failure
-
-```dart
-try {
-  await plex.library.sections();
-} on PlexException catch (e) {
-  if (e.isCancelled) {
-    // the caller gave up: not a failure, ignore it
-  } else if (e.isPassRequired) {
-    showPassNeeded(); // remote video needs a Plex Pass or Remote Watch Pass
+  if (e.isCancelled) return; // your app stopped it, nothing went wrong
+  if (e.isNetworkFailure) {
+    showError('The server does not answer', onRetry: loadLibrary);
   } else if (e.isAuthError) {
-    // 401 or 498: the token is refused. A 403 can also be a valid token
-    // that may not do this (a shared user on an owner's route): check
-    // e.statusCode before signing the user out.
-    await signInAgain();
-  } else if (e.isTransient) {
-    scheduleRetry(e.retryAfter); // network, 5xx or 429
+    await handleRefusal(e);
   } else if (e.isNotFound) {
-    showGone(); // 404: confirmed absence
+    showError('This is no longer on the server');
   } else {
-    showError(e.message);
+    showError('Something went wrong');
+    log(e.toString());
   }
 }
 ```
 
-| Getter | True for |
-| :--- | :--- |
-| `isNetworkFailure` | No answer at all: the connection failed or timed out |
-| `isTransient` | A failure that may pass if sent again: a network failure, a 5xx or a `429` |
-| `isNotFound` | The server answered `404` |
-| `isCancelled` | The request was cancelled through a `PlexCancelToken` |
-| `isAuthError` | `401`, `403` or `498` (plex.tv's "token expired"), or a sign-in answered without a token |
-| `isPassRequired` | Playback refused for want of a Plex Pass or Remote Watch Pass (see [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html)); not an auth error |
+`isTransient` is a wider question than `isNetworkFailure`. It is also true when the server answers that it is overloaded or has failed, so it tells you whether trying later makes sense.
 
-After `useJwt()` the client renews an expired JWT on its own, and retries
-the refused request once; `tokenRenewer` does the same for tokens you
-renew yourself. Otherwise, on `isAuthError`, sign in again (see
-[Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html)).
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/types_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/types_light.svg" width="100%" alt="A table of the eleven types of PlexException. isNetworkFailure is true for connection and timeout, isTransient for those, for serverError and for a 429, isAuthError for auth: 401, 403 or 498. The other types answer no to all three."></picture>
 
-### A server in maintenance
+`message` is written for developers, so put your own words on the screen. You can log the exception safely with `toString()`, which hides the tokens in the URL. Do not log `cause` and `body`, because they are kept as they arrived.
 
-While it starts up, a server answers every request with `503` and
-`Retry-After` (from PMS 1.43.6). The body says what it is doing, and
-`maintenance` reads it:
+Calls that play or convert a video can fail in one more way. When `isPassRequired` is true, the server wants a Plex Pass to play away from home. The user is signed in correctly, so explain this instead of asking for the password.
 
-```dart
-try {
-  await plex.library.sections();
-} on PlexException catch (e) {
-  final m = e.maintenance;
-  if (m == null) rethrow;
-  // m.state: genericStartup or databaseMigration; m.phase: migrating or
-  // optimizing; m.step of m.totalSteps; m.progress, 0 to 100.
-  showStarting(m.status, m.progress); // m.status is localized: show it
-  await Future<void>.delayed(e.retryAfter ?? const Duration(seconds: 5));
-}
-```
+### When nothing is found
 
-`maintenance` is `null` for any other status, and for a `503` whose body
-is not a `Response` object (JSON) or `<Response>` element (XML). The
-fields the server leaves out are `null`. `state` and `phase` are open
-sets: a value the package does not name is still there, as
-`PlexMaintenanceState('…')`. `status` is a sentence in the server's
-language, not a value to compare. `isTransient` is true for it, as for
-any `503`.
+Methods that look up one thing by its id, such as `library.item()`, throw an error with `isNotFound` when the server does not know it. They can also return `null`, if the server answers with nothing inside. Lists that have no entries come back empty.
 
-PMS 1.43.6 migrating a database made by 1.43.2 answered, five seconds
-apart in `Retry-After`: `databaseMigration`, `migrating`, step 1 of 3;
-then `optimizing`, step 3 of 3 at progress 100; then, for its last
-answers, the state alone, with no phase or steps. On a small library the
-whole migration takes a fraction of a second; a large one can take
-minutes.
+An argument that makes no sense, such as an empty id, throws an `ArgumentError` before anything is sent. That is a mistake in the code, so do not catch it.
 
-## Cancellation and retries
+## When the token is refused
 
-### Cancelling requests
+If you signed the user in with `useJwt`, the client renews its token when it is refused and repeats the request. Your app only hears about it when that did not help. The status code then tells two situations apart:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth_light.svg" width="100%" alt="isAuthError leads to two cases by statusCode. 401 or 498: the token is refused, useJwt retries once for its own JWT, and if it is still refused the person signs in again. 403: the token may be good, but this person may not do that."></picture>
+
+A server can also have a token of its own, different from the one that `useJwt` renews. For that reason, connect again before you send the user to the sign-in page:
 
 ```dart
-PlexCancelToken? searchToken;
-
-Future<List<PlexHub>> searchAsYouType(PlexClient plex, String text) async {
-  searchToken?.cancel(); // drop the previous keystroke's request
-  final token = searchToken = PlexCancelToken();
+Future<void> handleRefusal(PlexException refusal) async {
+  if (refusal.statusCode == 403) {
+    return showError('Your account cannot do this');
+  }
   try {
-    return await plex.withCancelToken(token).search.hubs(query: text);
+    final servers = await plex.account.fetchResources();
+    final server =
+        servers.where((s) => s.clientIdentifier == serverId).firstOrNull;
+    if (server == null) return showError('You no longer have access');
+    await plex.connectToResource(server);
   } on PlexException catch (e) {
-    if (e.isCancelled) return const [];
-    rethrow;
+    if (e.isTransient) {
+      showError('The server does not answer');
+    } else if (e.statusCode == 403) {
+      showError('Your account cannot do this');
+    } else {
+      showSignIn();
+    }
   }
 }
 ```
 
-`withCancelToken(token)` returns a view of the client whose every call is
-cancelled by `token.cancel()`. The view shares the client's connections,
-server and token (`connect`, `setToken` and `close` on either affect
-both) and costs nothing to create, so make one per page, filter or
-search term. A token cancels once: make a new one for the next request.
-`request()`, `requestBytes()`, `requestStream()` and `downloadToFile()`
-also take a `cancelToken` directly.
+[Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) explains the two tokens and how to sign in.
 
-A cancelled call throws a `PlexException` of type `cancelled`.
-`notifications` is the same object on the view as on the client: a
-WebSocket is not a request and is not cancelled.
+## When the server is starting
 
-### Retry policy
+After an update, a server may spend some minutes preparing its database. From version 1.43.6 it says so, and you can show the progress instead of an error:
+
+```dart
+Future<List<PlexLibrarySection>> sectionsWhenReady() async {
+  while (true) {
+    try {
+      return await plex.library.sections();
+    } on PlexException catch (e) {
+      final maintenance = e.maintenance;
+      if (maintenance == null) rethrow;
+      showStarting(maintenance.status, maintenance.progress);
+      await Future<void>.delayed(e.retryAfter ?? const Duration(seconds: 5));
+    }
+  }
+}
+```
+
+`status` is a sentence in the language of the server, ready to show. The other fields may be missing, so allow for `null`.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/maint_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/maint_light.svg" width="100%" alt="PlexException.maintenance, read from a 503 of a server that is starting: step 2 of 3, progress 42 on a scale from 0 to 100. state is genericStartup or databaseMigration, phase is migrating or optimizing, retryAfter says how long to wait."></picture>
+
+## Trying again automatically
+
+By default the client sends each request once. If your users are often on a poor connection, give it a retry policy:
 
 ```dart
 final plex = PlexClient(
   credentials: credentials,
-  retryPolicy: const PlexRetryPolicy(
-    maxAttempts: 4, // the first attempt included
-    maxDelay: Duration(seconds: 10),
-  ),
+  retryPolicy: const PlexRetryPolicy(),
 );
 ```
 
-Retries are off by default. With a policy, only `GET` and `HEAD`
-requests are sent again, and only after a failure another attempt can
-fix: no answer (connection lost, timeout), `502`, `503`, `504` or `429`.
-A `500` is not retried. The wait grows exponentially from `initialDelay`
-(300 ms) with random jitter, never above `maxDelay` (5 s); a
-`Retry-After` header is honoured up to `maxDelay`, and a cancel token
-cancels the wait too. `const PlexRetryPolicy()` sends a request up to
-three times. Opening a stream is retried as well; a body already flowing
-is not replayed.
+A request that fails is then sent up to three times, with a short wait in between. Your code sees an error only if the last attempt fails too.
 
-## Paging
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/retry_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/retry_light.svg" width="100%" alt="Three attempts of 100 ms on an axis in milliseconds: two fail, the third works, with waits of up to 300 and 600 ms between them. Below, the longest wait for each retry, doubled from 0.3 s up to 5 s, and which failures are sent again or not."></picture>
 
-### Page parameters
+Only requests that read are repeated. If a call that changes something gets no answer, the server may have done it all the same, and sending it again could add a track twice.
 
-Plex pages with `X-Plex-Container-Start` and `X-Plex-Container-Size`, and
-pages only when it gets both, so every paged call sends both.
+`maxAttempts` changes the number of attempts, the first one included, and `maxDelay` the longest wait. When the server says how long to wait, the client follows it, up to `maxDelay`.
 
-`allByType()`, `albums()`, `playlists.list()`, `sessions.history()` and
-`hubs.drill()` always read one page: 50 rows from `start` unless you pass
-`size`. `children()`, `grandchildren()`, `allLeaves()`, `recentlyAdded()`
-and `playlists.items()` return every row when you pass neither, and one
-page when you pass `size` (`start` is 0 by default). Pass `start`
-together with `size`: a `start` alone throws an `ArgumentError`, since
-the server would ignore it.
+## Cancelling a request
 
-### Walking every page
+A search that runs while the user types starts a request for every letter, and only the last one matters. Make the calls through `withCancelToken`, and cancel the token when the answer is no longer needed:
 
 ```dart
-final tracks = PlexPaging.items(
-  (start, size) => plex.library.grandchildren(
-    ratingKey: artist.ratingKey,
-    start: start,
-    size: size,
-  ),
-  pageSize: 200,
-);
-await for (final track in tracks) {
-  print(track.title);
-}
+PlexCancelToken? searchToken;
 
-// allByType returns a container: hand PlexPaging its items.
-final albumPages = PlexPaging.pages(
-  (start, size) async => (await plex.library.allByType(
-    sectionId: musicLib.id,
-    type: PlexMetadataType.album,
-    start: start,
-    size: size,
-  ))
-      .items,
-  limit: 500,
-);
+Future<void> search(String text) async {
+  searchToken?.cancel();
+  final token = searchToken = PlexCancelToken();
+  try {
+    showResults(await plex.withCancelToken(token).search.hubs(query: text));
+  } on PlexException catch (e) {
+    if (!e.isCancelled) showError('The search failed');
+  }
+}
 ```
 
-`PlexPaging.pages()` streams one page at a time and `items()` the rows
-one by one. Paging stops at the first page shorter than `pageSize` (100
-by default) or once `limit` rows have arrived, asking the last page for
-exactly what is left. Each page is one request, made as the stream is
-listened to; cancelling the subscription stops the requests. Pair it
-with a cancel token (see Cancelling requests above) to drop the request
-in flight too.
+`withCancelToken` gives you the same client, with the same server and user, whose calls all stop when you cancel the token. It costs nothing to create, so you can have one for each page of your app and cancel it when the page closes. A cancelled token stays cancelled. Create a new one for the next request.
+
+## Reading long lists
+
+Some lists are too long to ask for at once. Methods such as `library.allByType()`, `library.albums()`, `playlists.list()` and `sessions.history()` therefore return one page, of 50 entries unless you pass another `size`. Those that read the contents of one thing, such as `library.children()` and `playlists.items()`, return everything unless you ask for a page.
+
+For a list that loads while the user scrolls, ask for the next page yourself, one at a time:
+
+```dart
+final page = await plex.library.allByType(
+  sectionId: music.id,
+  type: PlexMetadataType.album,
+  start: albums.length,
+  size: 100,
+);
+albums.addAll(page.items);
+final hasMore = albums.length < page.totalSize;
+```
+
+Always pass `size` together with `start`, because Plex ignores one without the other. Where `size` has no default, a `start` alone throws an `ArgumentError`.
+
+### Going through the whole list
+
+To read everything, for example to copy a library into a local database, let `PlexPaging` ask for the pages:
+
+```dart
+final pages = PlexPaging.pages(
+  (start, size) async {
+    final page = await plex.library.allByType(
+      sectionId: music.id,
+      type: PlexMetadataType.track,
+      start: start,
+      size: size,
+    );
+    return page.items;
+  },
+  pageSize: 200,
+  prefetch: true,
+);
+
+await for (final tracks in pages) {
+  await database.save(tracks);
+}
+```
+
+Each page is requested as you get to it, so leaving the loop stops the requests. With `prefetch`, the next page is already on its way while you work on the current one. The default page size is 100, and `limit` stops after a number of entries.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging_light.svg" width="100%" alt="Three requests for 230 rows: start 0 and start 100 bring 100 rows each, start 200 brings 30, the last page. Below, on an axis in ms, three fetches of 100 and three works of 150 end at 750 ms, or at 550 ms with prefetch: true."></picture>
+
+If you prefer single entries to pages, use `PlexPaging.items` with the same arguments.

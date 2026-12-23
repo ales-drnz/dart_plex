@@ -1,15 +1,13 @@
-Create and close a client, choose its HTTP stack, sign in at plex.tv and connect to a server.
+`PlexClient` is your app's connection to Plex. This page takes you from creating it to a signed-in user and a connected server, and shows how to get back there without asking again the next time the app starts.
 
-## Initialization and lifecycle
+There are two steps, because Plex has two sides. The user signs in at plex.tv, which knows their account and the list of their servers. Your app then connects to one of those servers, and everything else in this package talks to that server.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/diagrams/client_lifecycle.png" width="100%" alt="Client lifecycle: PlexClient, sign in and connect, sub-APIs, withCancelToken, close">
-
-### Creating a client
+## Creating the client
 
 ```dart
 final plex = PlexClient(
-  credentials: const PlexCredentials(
-    clientIdentifier: '2f5b-…-uuid',
+  credentials: PlexCredentials(
+    clientIdentifier: installationId,
     product: 'MyApp',
     version: '1.0.0',
     device: 'iPhone',
@@ -19,390 +17,287 @@ final plex = PlexClient(
 );
 ```
 
-The other constructor arguments are optional:
+The credentials describe your app, not the user. Plex shows the names in the user's list of devices, so choose something they will recognise.
 
-| Argument | Default | Description |
-| :--- | :--- | :--- |
-| `httpClient` | a `dart:io` client owned by `PlexClient` | Any `http.Client`, see Choosing the HTTP stack below |
-| `connectTimeout` | 15 s | The handshake (default client) and, with `receiveTimeout`, the wait for response headers |
-| `receiveTimeout` | 30 s | Also bounds every pause inside a response body |
-| `maxConnectionsPerHost` | no cap | Caps the sockets the default client opens to the server; about 16 spares a grid of artwork over HTTPS a TLS handshake per image. Not used with your own `httpClient` or in a browser |
-| `coalesceGets` | `true` | A GET asked for while the same one (URL, headers, token) is in flight waits for it instead of going out again; see below |
-| `jsonIsolateThreshold` | 50 KB | Responses this large or larger are decoded and parsed on a background isolate |
-| `retryPolicy` | `PlexRetryPolicy.none` | See [Errors and paging](https://pub.dev/documentation/dart_plex/latest/topics/Errors%20and%20paging-topic.html) |
-| `tokenRenewer` | none | Renews a token refused with `401` or `498`, see When a token is refused below |
+`clientIdentifier` is how Plex tells one installation from another. Create a UUID the first time the app runs, save it, and use the same one from then on. If it changes, the tokens that the user already has stop working.
 
-Above `jsonIsolateThreshold` the JSON decode and the walk that builds the
-typed models both run on a background isolate, and so does the gzip
-inflate of the default client. Pass `0` to send every response there, or
-a very large value to keep everything on the calling isolate.
+## Signing in
 
-With `coalesceGets`, a grid whose cells ask for the same page or image at
-once sends one request, and each cell gets its own result. Cancelling one
-caller's request (its cancel token) cancels only that caller; the request
-stops when every caller waiting for it has cancelled. Pass `false` to send
-every GET on its own.
+The user signs in on a page of Plex, in the browser, so your app never sees the password. Your app opens that page and then asks plex.tv every second whether the user has finished.
 
-### Credentials
-
-`PlexCredentials` describes the client. Every request carries the
-matching `X-Plex-*` headers. `clientIdentifier` must be a stable UUID per
-installation: generate it once, store it (SharedPreferences, Keychain,
-Android Keystore) and reuse it. A new identifier invalidates the tokens
-issued to the old one.
-
-The optional fields:
-
-| Field | Header |
-| :--- | :--- |
-| `platformVersion` | `X-Plex-Platform-Version` |
-| `model` | `X-Plex-Model`, such as `'iPhone14,2'` |
-| `deviceVendor` | `X-Plex-Device-Vendor`, such as `'Apple'` |
-| `marketplace` | `X-Plex-Marketplace`, such as `'googlePlay'` |
-| `clientProfileExtra` | `X-Plex-Client-Profile-Extra`: extra transcode targets for this client. `startAudioTranscode()` sends its own (see [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html)) |
-
-`copyWith` returns a copy with some fields replaced.
-
-### Choosing the HTTP stack
-
-`PlexClient` speaks through `package:http`. Without an `httpClient` it
-creates a `dart:io` client of its own. Inject another one to change the
-stack, for example a `CupertinoClient` (`package:cupertino_http`) on
-Apple platforms or a `CronetClient` (`package:cronet_http`) on Android,
-for HTTP/2 and the system proxy:
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/pin_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/pin_light.svg" width="100%" alt="Messages between your app, clients.plex.tv and the browser. createJwtPin asks for a PIN, the browser opens app.plex.tv, and pollJwtPin asks about once a second: authToken is null twice, then the JWT. useJwt takes it, valid for 7 days."></picture>
 
 ```dart
-final plex = PlexClient(
-  credentials: credentials,
-  httpClient: myHttpClient, // e.g. CupertinoClient.defaultSessionConfiguration()
-);
-```
+Future<bool> signIn() async {
+  final key = await PlexDeviceKey.generate();
+  var pin = await plex.account.createJwtPin(key: key);
+  await launchUrl(Uri.parse(plex.account.authAppUrl(pin)));
 
-Native clients inflate gzip on their own threads; the background isolate
-still decodes and parses the JSON.
-
-### Closing
-
-```dart
-plex.clearSession(); // drops the tokens and the JWT session, keeps the server
-plex.disconnect();   // drops them and the server; the client stays usable
-plex.close();        // releases the HTTP client
-```
-
-`close()` closes the HTTP client that `PlexClient` created. Requests made
-afterwards fail with `PlexErrorType.state`. An injected `httpClient` stays
-open: close it yourself.
-
-### Faking the client in tests
-
-The models are `final` classes, built only by the library. `PlexClient`
-and the sub-API classes are open, so an app's tests can implement them
-(`implements PlexClient`, `implements PlexLibraryApi`) or use a mocking
-library. To test against canned HTTP answers, inject a `MockClient`:
-
-```dart
-import 'package:dart_plex/dart_plex.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
-final plex = PlexClient(
-  credentials: credentials,
-  httpClient: MockClient(
-    (request) async => http.Response(
-      '{"MediaContainer":{"size":0,"Directory":[]}}',
-      200,
-      headers: {'content-type': 'application/json'},
-    ),
-  ),
-  jsonIsolateThreshold: 0, // parse every response off the calling isolate too
-);
-```
-
-## Sign-in and server discovery
-
-<img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/diagrams/sign_in_flow.png" width="100%" alt="Sign-in: createJwtPin with the device key, the user signs in at the Auth App, pollJwtPin until a JWT, useJwt; then fetchResources and connectToResource">
-
-Sign-in talks to plex.tv and returns a token. Two tokens matter
-afterwards: the account token (`plex.accountToken`), sent to plex.tv, and
-the server's (`plex.token`), sent to the server you connect to. Neither
-is assumed to last.
-
-### JWT sign-in (new apps)
-
-plex.tv signs a device in with an Ed25519 key pair instead of a password
-or a long-lived token: the device registers the public key once, then
-asks for a JWT that lasts 7 days and can be refreshed at any time, also
-after it has expired, by signing a short-lived request with the private
-key. Generate the key once per install:
-
-```dart
-final key = await PlexDeviceKey.generate();
-var pin = await plex.account.createJwtPin(key: key);
-launchUrl(Uri.parse(plex.account.authAppUrl(pin))); // the user signs in there
-
-while (!pin.isAuthenticated) {
-  await Future<void>.delayed(const Duration(seconds: 1));
-  pin = await plex.account.pollJwtPin(id: pin.id, key: key);
-  if (pin.isExpired) throw StateError('PIN expired');
-}
-
-final session = PlexJwtSession(
-  key: key,
-  token: PlexJwt.parse(pin.authToken!),
-  onChanged: (s) => secureStorage.write('plex', jsonEncode(s.toJson())),
-);
-session.onChanged!(session);
-await plex.useJwt(session);
-```
-
-`createJwtPin` sends the public key with a strong PIN, whose code is for
-the Auth App URL (`authAppUrl`); pass `strong: false` for a 4-character
-code to type at `plex.tv/link`. `pollJwtPin` signs a device JWT (with a
-nonce, reused across polls while it is valid) and answers the plex.tv JWT
-once the user has signed in.
-
-`useJwt` makes the session's token the account token (and the server
-token, while there is none) and keeps it fresh: before a plex.tv call when
-it expires within a day (`PlexJwtSession.refreshBefore`), and after
-plex.tv or a server refuses it with `401` or `498` ("token expired"). A
-token received in this run is timed from its arrival, by its
-`exp - iat`, so a device clock that disagrees with plex.tv's does not
-refresh it on every call; a token issued for less than two days is
-refreshed at half its lifetime. Each new token goes to `onChanged`:
-persist the session there. If `onChanged` throws, the refresh fails with
-a `PlexException` and the new token is kept. A refreshed token bound to
-another key (its `thumbprint` is not the key's `keyId`) is refused.
-When the first refresh in `useJwt` fails, the client is left as it was.
-On the next start, read the session back and hand it to the client:
-
-```dart
-final session = await PlexJwtSession.fromJson(
-  jsonDecode(await secureStorage.read('plex')) as Map<String, Object?>,
-  onChanged: (s) => secureStorage.write('plex', jsonEncode(s.toJson())),
-);
-await plex.useJwt(session); // refreshes now if the token is old
-```
-
-`toJson()` holds the private key: store it where the platform keeps
-secrets. The signing is pure Dart (`package:cryptography`), the same on
-every platform including the web. `PlexJwt` reads a token's claims
-(`expiresAt`, `issuedAt`, `thumbprint`) without verifying them: the token
-came from plex.tv over HTTPS, and plex.tv and the servers check it.
-
-The steps are also available one by one: `authNonce()`,
-`PlexDeviceKey.deviceJwt()`, `exchangeDeviceJwt()`, and `refreshJwt()`
-for all three.
-
-### Moving a legacy token to JWT
-
-An app that already holds a legacy token registers the key with it, then
-refreshes for the first JWT. Plex's documentation says the legacy token
-stops working once the device has a JWT.
-
-```dart
-final key = await PlexDeviceKey.generate();
-await plex.account.registerJwtKey(key: key, token: legacyToken);
-final session = PlexJwtSession(key: key, onChanged: save);
-await plex.useJwt(session); // no token yet: refreshJwt runs now
-```
-
-### When a token is refused
-
-`plex.tokenRenewer` is called with the refused token when a request gets
-`401` or `498`; the request is retried once with the token it returns, or
-fails with it when it returns `null`. Concurrent refusals share one call.
-`useJwt` installs one that refreshes the JWT; set your own to renew
-tokens another way, for example by asking the user to sign in again.
-
-Only the client's own token is renewed. A request that sets
-`X-Plex-Token` in `extraHeaders` (another token, or `''` for none, as the
-sign-in calls and the connection probes do) is not, and neither is a
-request the renewer makes. A plex.tv call that sends the account token
-apart from the server's retries once itself after a fresh JWT.
-
-### Legacy PIN flow
-
-`createPin()` and `pollPin()` end with a legacy token, which does not
-expire:
-
-```dart
-final pin = await plex.account.createPin(strong: false);
-print('Open https://plex.tv/link and enter ${pin.code}');
-
-while (true) {
-  await Future<void>.delayed(const Duration(seconds: 2));
-  final fresh = await plex.account.pollPin(id: pin.id);
-  if (fresh.isAuthenticated) {
-    plex.setToken(fresh.authToken);
-    break;
+  while (!pin.isAuthenticated) {
+    if (pin.isExpired) return false; // too late, offer to start again
+    await Future<void>.delayed(const Duration(seconds: 1));
+    try {
+      pin = await plex.account.pollJwtPin(id: pin.id, key: key);
+    } on PlexException catch (e) {
+      if (!e.isTransient) rethrow; // a lost request is no reason to stop
+    }
   }
-  if (fresh.isExpired) throw StateError('PIN expired');
+
+  final session = PlexJwtSession(
+    key: key,
+    token: PlexJwt.parse(pin.authToken!),
+    onChanged: saveSession,
+  );
+  await saveSession(session);
+  await plex.useJwt(session);
+  return true;
 }
 ```
 
-### Username and password
+`launchUrl` comes from the `url_launcher` package. In a real app, stop the loop when the user leaves the screen.
+
+The key belongs to this installation. plex.tv learns its public half when the PIN is created, and from then on your app can use the key to ask for a new token without the user. A session is the key together with the current token.
+
+### Staying signed in
+
+The client does not save anything, so save the session yourself. It contains the private key, so it belongs somewhere safe such as the Keychain or the Android Keystore. Here `secureStorage` is the one of `flutter_secure_storage`:
 
 ```dart
-final user = await plex.account.signInWithPassword(
-  username: 'me@example.com',
-  password: 'hunter2',
+Future<void> saveSession(PlexJwtSession session) => secureStorage.write(
+  key: 'plex',
+  value: jsonEncode(session.toJson()),
 );
-plex.setToken(user.authToken);
 ```
 
-Accounts with two-factor authentication cannot use this flow; prefer a
-PIN. Bad credentials throw a `PlexException` of type `auth`.
+A token lasts one week. `useJwt` keeps it fresh while the app runs, and calls `onChanged` with every new one, which is why the code above passes `saveSession` there too.
 
-### Account and sign-out
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jwt_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jwt_light.svg" width="100%" alt="Days left of a plex.tv token over 14 days. It falls from 7, is renewed at day 6.3 because less than one day is left, and again at day 10 after a 401 or a 498. Below, refreshJwt: GET /auth/nonce, a device JWT signed for 5 minutes, POST /auth/token."></picture>
+
+At the next start, read the session back:
 
 ```dart
-final me = await plex.account.currentUser();
-print('${me.username} (${me.email}), Plex Pass: ${me.hasPlexPass}');
+Future<void> restoreSession() async {
+  final saved = await secureStorage.read(key: 'plex');
+  if (saved == null) return showSignIn();
 
-await plex.account.signOut(); // invalidates the token at plex.tv
-plex.clearSession();
+  try {
+    final session = await PlexJwtSession.fromJson(
+      jsonDecode(saved) as Map<String, Object?>,
+      onChanged: saveSession,
+    );
+    await plex.useJwt(session);
+    await openServer();
+  } on PlexException catch (e) {
+    if (e.isTransient) {
+      showOffline(); // no answer, the session may still be good
+    } else {
+      showSignIn();
+    }
+  }
+}
 ```
 
-`PlexUser` carries `id`, `uuid`, `username`, `email`, `thumb`,
-`authToken`, `hasPlexPass`, `restricted`, `home`, `homeAdmin`,
-`protected`, `subscriptionFeatures` and `raw`. `tokenDetails()` is the
-user the server token belongs to.
+It does not matter if the app has been closed for months. An expired token can still be renewed, as long as plex.tv still knows the key.
 
-### Plex Home, sharing, watchlist
+The stream URLs that this package builds contain the token, so build one when the user presses play, not days before.
+
+## Connecting to a server
+
+`fetchResources()` lists the servers that the user can reach, both their own and those that others share with them. Many people have one, but let the user choose if there are more, and remember the choice by its `clientIdentifier`:
 
 ```dart
-final home = await plex.account.homeUsers();     // PlexHomeUser
-final kids = await plex.account.managedUsers();  // the restricted ones
-final kid = await plex.account.switchHomeUser(userId: kids.first.id, pin: '1234');
-plex.setAccountToken(kid.authToken);              // plex.tv calls as that user
+Future<void> openServer() async {
+  try {
+    final servers = await plex.account.fetchResources();
+    final server =
+        servers.where((s) => s.clientIdentifier == savedServerId).firstOrNull ??
+        await letUserChoose(servers);
 
-final users = await plex.account.connectedUsers(); // shares, per server
-final where = await plex.account.geoip();
+    await plex.connectToResource(server);
+    showHome(await plex.library.sections());
+  } on PlexException catch (e) {
+    showError(e.isNetworkFailure ? 'The server does not answer' : e.message);
+  }
+}
 ```
 
-`homeUsers`, `switchHomeUser` and `connectedUsers` read the routes
-python-plexapi reads (`plex.tv/api/home/users`, `…/switch`,
-`plex.tv/api/users/`), which plex.tv answers in XML; the package reads the
-XML into the same models. After a switch, fetch the servers again: they
-come with that user's tokens.
+A server usually has several addresses: one in the user's home, one on the internet, and sometimes a relay, a slower path through Plex. `connectToResource` tries them all at once and takes the best one that answers.
 
-plex.tv no longer lists friends (its route answers `410 Gone`);
-`connectedUsers()` lists the users the account shares with.
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/race_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/race_light.svg" width="100%" alt="Four addresses probed together. Relay answers at 120 ms, remote https at 180 ms, remote http at 210 ms, local never. After a grace as long as the first answer, at 240 ms, rank 4 is taken. Below, the grace: at least 50 ms, at most 400 ms."></picture>
 
-The watchlist lives on Plex's discover provider, with plex.tv's own
-metadata:
+Afterwards `plex.connectionKind` tells you whether the address is local, remote or a relay. This matters for video, because playing it away from home can require a Plex Pass.
 
-```dart
-final page = await plex.account.watchlist(
-  filter: PlexWatchlistFilter.released,
-  sort: PlexSort.watchlistedAt.desc,
-  type: PlexMetadataType.movie,
-);
-final key = PlexAccountApi.discoverKeyOf(page.items.first.guid!);
-await plex.account.removeFromWatchlist(ratingKey: key);
-```
+Each server also has a token of its own. `connectToResource` finds it and checks that the server accepts it, so there is nothing for you to pass.
 
-### Finding servers
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/connect_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/connect_light.svg" width="100%" alt="connectToResource as messages between the app, the server and plex.tv. findConnection asks /identity, GET / checks the token of the resource and gets a 401. Only then account.devices() brings any other token, and GET / is sent again with it."></picture>
+
+If the connection fails, the client stays on the server it had before. To change server, call `connectToResource` with another one. The user stays signed in. A client talks to one server at a time, so create a second client with the same credentials if you need two at once.
+
+### When the address stops working
+
+The client stays on the address it picked. If the user leaves home with the app open, the local address no longer answers, and calls fail with an error whose `isNetworkFailure` is true. Connect again to find the address that works now:
 
 ```dart
-final servers = await plex.account.fetchResources();
-final server = servers.firstWhere((s) => s.owned);
-```
-
-`includeHttps`, `includeRelay` and `includeIPv6` are on by default.
-`serverOnly` (on by default) keeps the resources that provide `server`,
-leaving out players and clients.
-
-Each `PlexResource` carries `name`, `clientIdentifier`, `platform`,
-`productVersion`, `owned`, `home`, `relay`, `presence`, `httpsRequired`,
-`accessToken` (the token for that server), `connections` and `raw`.
-
-`rankedConnections()` orders the connections as python-plexapi does:
-local before remote before relay, HTTPS before HTTP, IPv4 before IPv6,
-leaving out the local addresses of a server you neither own nor share a
-Home with. `bestConnection()` is the first of them, unchecked.
-
-Each `PlexServerConnection` has `protocol`, `address`, `port`, `uri`,
-`local`, `relay`, `ipv6`, `kind` (`PlexConnectionKind.local`, `remote` or
-`relay`) and `httpUri`. An IPv6 `uri` is bracketed
-(`http://[2001:db8::2]:32400`) even when plex.tv sent it without.
-
-### Connecting to a server
-
-```dart
-final connection = await plex.connectToResource(server);
-print('${connection.uri} (${plex.connectionKind})');
-```
-
-`connectToResource` tries every ranked connection at once
-(`GET /identity`, which needs no token, checking the machine identifier),
-takes the best-ranked one that answers within `timeout` (10 s) without
-waiting for worse ones once it has, connects with the resource's
-`accessToken`, and checks the token on the server. `findConnection` does
-the first part alone.
-
-Once one connection has answered, better-ranked ones still pending get
-as long again as that first answer took, at least 50 ms and at most
-`grace` (400 ms); then the best that answered wins. A remote address
-that answered in 30 ms waits 50 ms for a local one, one that took 300 ms
-waits 300 ms. A better address that accepts and stays silent, such as a
-Docker bridge address the server lists among its local ones, so costs
-about the first answer's time, not the timeout. `grace: null` waits for
-them until the timeout.
-
-A connection counts only when its server reports the resource's machine
-identifier, so the token never goes to another host that answers. When
-the server refuses the resource's token with `401`, the token
-`account.devices()` lists for that server is tried instead.
-`verifyToken: false` skips the check on the server. When no
-token works, the call throws and the client keeps its previous server,
-connection and tokens.
-
-For an owned server the resource's token can be the account's JWT;
-`useJwt` then renews it on the server too. Whether plex.tv lists a device
-token for every account is not documented: the fallback is a best
-effort.
-
-`connect()` and `connectTo()` remain for a URL or a connection you chose:
-
-```dart
-plex.connectTo(server.rankedConnections().first, accessToken: server.accessToken);
-plex.connect('http://[fd00::12]:32400', accessToken: server.accessToken);
-```
-
-With an `accessToken`, the token it replaces stays the account token for
-plex.tv calls. `connectionKind` is `null` after a plain `connect()`. A
-client talks to one server at a time; connect again to switch, or create
-a second `PlexClient` with the same credentials to keep two servers.
-
-### When the connection stops answering
-
-The client stays on the connection it picked: when that address stops
-answering (the phone left the home network, the server's address
-changed), every call fails with a `connection` or `timeout` error, and a
-`retryPolicy` retries the same address. Switching is the app's choice,
-since only the app knows whether a call is safe to send again. A few
-lines do it:
-
-```dart
-Future<T> withFailover<T>(
-  PlexClient plex,
-  PlexResource server,
-  Future<T> Function() call,
-) async {
+Future<T> withReconnect<T>(Future<T> Function() call) async {
   try {
     return await call();
   } on PlexException catch (e) {
     if (!e.isNetworkFailure) rethrow;
-    await plex.connectToResource(server); // probes every connection again
+    await plex.connectToResource(server);
     return call();
   }
 }
 
-final sections = await withFailover(plex, server, plex.library.sections);
+final sections = await withReconnect(plex.library.sections);
 ```
 
-`connectToResource` throws a `connection` error when no address answers,
-and on a failure the client keeps the connection it had. After a switch
-the next calls stay on the new connection. Keep the `PlexResource` from
-`fetchResources()`, or fetch it again when its addresses may have changed.
+Here `server` is the one from `fetchResources()`, so keep it. Use this for calls that read. A call that changes something may have reached the server even though the answer was lost, and would then be made twice.
+
+### Choosing the address yourself
+
+If the user types an address, use `connect`. It must start with `http://` or `https://`:
+
+```dart
+plex.connect('http://192.168.1.20:32400', accessToken: server.accessToken);
+if (!await plex.server.ping()) showError('Nothing answers at this address');
+```
+
+`server` is the entry of `fetchResources()` for that machine, whose token you still need. `connect` only stores the address, so `ping` is there to try it. You can also show the known addresses of a server. `server.rankedConnections()` returns them with the best first, and `plex.connectTo(connection, accessToken: server.accessToken)` uses the one you pick.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank_light.svg" width="100%" alt="A table of twelve ranks. Local addresses have 0 to 3, remote ones 4 to 7, relay ones 8 to 11. In each row https comes before http and IPv4 before IPv6, so local https over IPv4 is 0, the best. The formula of the rank is below."></picture>
+
+## Signing out
+
+```dart
+try {
+  await plex.account.signOut();
+} on PlexException {
+  // Offline: the user still wants to leave.
+}
+plex.disconnect();
+await secureStorage.delete(key: 'plex');
+```
+
+The first call tells plex.tv, which then stops accepting the token. `disconnect` makes the client forget the user and the server, and you can use the same client for the next sign-in.
+
+## The user's account
+
+`currentUser()` returns the profile, for a settings page or to know whether the account has a Plex Pass:
+
+```dart
+final me = await plex.account.currentUser();
+print('${me.username}, Plex Pass: ${me.hasPlexPass}');
+```
+
+### Switching user in a Plex Home
+
+A Plex Home is a family that shares one account, each with their own profile and sometimes a PIN. To offer the choice, list the members and switch to one:
+
+```dart
+final members = await plex.account.homeUsers();
+final member = await letUserPick(members);
+
+final user = await plex.account.switchHomeUser(
+  userId: member.id,
+  pin: member.protected ? await askPin() : null,
+);
+plex.setAccountToken(user.authToken);
+await openServer();
+```
+
+Connecting again is necessary, because the servers come with tokens for the new user. The session you saved is still the one of the person who signed in, so the app goes back to them at the next start.
+
+### The watchlist
+
+The watchlist is kept on plex.tv, not on a server:
+
+```dart
+final page = await plex.account.watchlist(type: PlexMetadataType.movie);
+
+await plex.account.removeFromWatchlist(
+  ratingKey: PlexAccountApi.discoverKeyOf(page.items.first.guid!),
+);
+```
+
+The titles in it have ids of their own, which are not those of your server. `discoverKeyOf` gets the right one from the `guid`, for `addToWatchlist` too.
+
+The [PlexAccountApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexAccountApi-class.html) reference has the remaining calls, such as the people that the user shares servers with.
+
+## Timeouts, retries and other options
+
+The client allows 15 seconds to connect and 30 for the reply. Once data is arriving, it gives up only if nothing comes for 30 seconds, so a large download is not cut off for being slow.
+
+You can change these when you create the client. The other options worth knowing are:
+
+| Option | Default | Change it when |
+| :--- | :--- | :--- |
+| `connectTimeout` | 15 s | You want to know sooner that a server is off |
+| `receiveTimeout` | 30 s | Your server needs longer for heavy requests |
+| `retryPolicy` | no retries | Your users are often on a poor connection |
+| `maxConnectionsPerHost` | no limit | You load many covers at once. About 16 works well |
+
+[Errors and paging](https://pub.dev/documentation/dart_plex/latest/topics/Errors%20and%20paging-topic.html) explains how retries work. The [PlexClient](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexClient/PlexClient.html) reference has the complete list.
+
+### Using your own HTTP client
+
+The package sends its requests through `package:http`, so you can pass any client that works with it. On phones, the native ones from `cronet_http` and `cupertino_http` add HTTP/2 and follow the proxy settings of the system. In tests, `MockClient` lets you answer without a server. The options that concern connections, `maxConnectionsPerHost` among them, then belong to your client.
+
+```dart
+final plex = PlexClient(credentials: credentials, httpClient: myHttpClient);
+```
+
+## Closing the client
+
+```dart
+plex.close();
+```
+
+Call it when you no longer need Plex. If you passed your own `httpClient`, close that one yourself.
+
+## Other ways to sign in
+
+The browser sign-in above is the one to use in a new app. These are for the cases where it does not fit.
+
+### A TV without a browser
+
+Ask for a short code and show it. The user types it at `plex.tv/link` on their phone:
+
+```dart
+var pin = await plex.account.createJwtPin(key: key, strong: false);
+showCode(pin.code);
+```
+
+The rest, from the loop on, stays the same.
+
+### User name and password
+
+```dart
+final user = await plex.account.signInWithPassword(
+  username: username,
+  password: password,
+);
+plex.setToken(user.authToken);
+```
+
+This does not work for accounts with two-factor authentication. The token has no expiry date and is not renewed: save it, and pass it to `setToken` at the next start.
+
+### A PIN without a key
+
+`createPin()` and `pollPin()` work like the two calls you have seen, without a key, and give you the same kind of token as a password does. They are there for apps that already use them.
+
+### Moving an app to the new sign-in
+
+If your users already have one of those older tokens, they do not need to sign in again. Register a key with it once:
+
+```dart
+final key = await PlexDeviceKey.generate();
+await plex.account.registerJwtKey(key: key, token: oldToken);
+
+await plex.useJwt(PlexJwtSession(key: key, onChanged: saveSession));
+```
+
+`useJwt` asks for the first token at once, and `saveSession` receives it. If the client was already using the old token, call `plex.setToken(null)` before `useJwt`, and connect to the server again with `connectToResource`. From there on the app works as described above. According to Plex, the old token then stops working, so delete it.
+
+### Renewing tokens in your own way
+
+If your tokens come from somewhere else, such as your own backend, set `plex.tokenRenewer`. The client calls it when a token is refused and repeats the request with the one you return. The [tokenRenewer](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexClient/tokenRenewer.html) reference has the details.

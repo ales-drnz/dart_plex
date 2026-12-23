@@ -1,159 +1,143 @@
-Resize and cache artwork, render UltraBlur backdrops, and read the hubs of the home screen, a section or an item.
+This page covers what you need to build a home screen: covers in the right size, backgrounds that match them, and the rows that Plex calls hubs, such as "Recently added" and "Continue listening".
 
-## Images
+## Showing a cover
 
-### Resized artwork
+An item has the path of its cover in `thumb`. The original can be several megabytes, so ask the server for a copy in the size you need:
 
 ```dart
-final url = plex.images.transcodeUrl(
-  sourcePath: item.thumb!, // e.g. '/library/metadata/123/thumb/1700000000'
-  width: 300,
-  height: 300,
-);
+final path = album.thumb;
 
-final bytes = await plex.images.fetch(sourcePath: item.thumb!); // Uint8List?
-
-final webp = plex.images.transcodeUrl(
-  sourcePath: item.thumb!,
-  format: PlexImageFormat.webp,
-);
+final url = path == null
+    ? null // show a placeholder
+    : plex.images.transcodeUrl(
+        sourcePath: path,
+        width: 300,
+        height: 300,
+        format: PlexImageFormat.webp,
+      );
 ```
 
-Besides `thumb` and `art`, an item lists its artwork in `images`
-(`PlexImage`: `type` and `url`); `squareArt` is the 1:1 background
-(`backgroundSquare`) and `logo` the title logo (`clearLogo`), when the
-server has them. Any of these paths goes to `transcodeUrl()`.
+You can give the URL to any image widget. The size is in real pixels, so multiply the size of the widget by the pixel ratio of the screen. Without `format` the server sends a JPEG. WebP is much smaller, so use it if your platform can show it.
 
-The server resizes the image (500 × 500 by default) and sends a JPEG,
-or what `format` asks for. `PlexImageFormat.webp` is about a fifth of
-the JPEG at the same size (a 1000-px cover on PMS 1.43.2: 2 234 against
-12 005 bytes); an `Accept: image/webp` header does not do it, only the
-parameter.
-`fetch()` returns `null` on 404 and throws a `PlexException` on other
-failures, so "no artwork" and "try again later" stay apart. For blur,
-rotation and the other transcoder options see the transcoder URLs in
-[Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html).
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/webp_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/webp_light.svg" width="100%" alt="Two bars in bytes for the same cover: 12 005 as JPEG, when no format is given, and 2 234 with PlexImageFormat.webp. Below, the defaults of transcodeUrl(), 500 by 500, upscale false and minSize 1, and the version inside the thumb path."></picture>
 
-**Do not log these URLs.** `transcodeUrl()`, `ultraBlur.imageUrl()` and
-`collections.compositeImageUrl()` answer URLs that carry the
-`X-Plex-Token` in their query, so an image widget can open them without
-headers. Before `connect()` they throw a `state` `PlexException`.
+The URL contains the user's token. Do not write it to logs.
 
-### Artwork versions and cache keys
+If you want the image itself and not a URL, for example to save it or to show it in a notification, use `fetch`:
+
+```dart
+final bytes = await plex.images.fetch(sourcePath: path, width: 600, height: 600);
+```
+
+It returns `null` when the server has no such image, and throws if the request fails. This way you know when it is worth trying again.
+
+### Keeping covers in a cache
+
+Do not use the URL as the key of a cache, because it changes with the token and with the address of the server. Use the id of the item with the version of its cover:
 
 ```dart
 final cacheKey = '${album.ratingKey}@${album.thumbVersion}';
-final version = PlexArtwork.versionOf('/library/metadata/123/thumb/1791659974');
-// '1791659974'
 ```
 
-An artwork path ends in a timestamp that changes whenever the image
-does. Put it in your cache key and a cover replaced on the server is
-fetched again. `thumbVersion`, `artVersion`, `parentThumbVersion` and
-`grandparentThumbVersion` read it off a `PlexMetadata`; a track without
-art of its own carries its album's thumb and version.
+The version changes when somebody replaces the cover, so your app downloads the new one and keeps all the others. Add the size to the key if you load more than one. There are similar getters for the covers of the album and the artist of a track, `parentThumbVersion` and `grandparentThumbVersion`.
 
-### UltraBlur backdrops
+### Other pictures
 
-The server extracts four corner colours from an image and renders them
-as a smooth gradient, for a backdrop behind a player screen:
+Many items also have a wide background in `art`. Some have a square one in `squareArt`, and a `logo`, which is the title drawn on a transparent background. All of them can be `null`, and you load them in the same way as a cover.
+
+For a blurred, rotated or tinted image, use [plex.transcoder.imageUrl](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexTranscoderApi/imageUrl.html), which has the complete set of options.
+
+## Backgrounds from the colours of a cover
+
+Plex can pick four colours from a cover, one for each corner, and blend them into a soft background. It looks good behind a player, and is called UltraBlur:
 
 ```dart
 final palettes = await plex.ultraBlur.colors(sourceUrl: album.thumb!);
-final palette = palettes.first;
+final colors = palettes.firstOrNull;
 
-final url = plex.ultraBlur.imageUrl(
-  topLeft: palette.topLeft,
-  topRight: palette.topRight,
-  bottomLeft: palette.bottomLeft,
-  bottomRight: palette.bottomRight,
-  width: 1920,
-  height: 1080,
-  noise: 1,
-);
-final png = await plex.ultraBlur.fetchImage(
-  topLeft: palette.topLeft,
-  topRight: palette.topRight,
-  bottomLeft: palette.bottomLeft,
-  bottomRight: palette.bottomRight,
-  width: 1280,
-  height: 720,
-);
-```
-
-`sourceUrl` takes a library path or an absolute URL. The item details
-may already carry the palette, as `PlexMetadata.ultraBlurColors`.
-`noise: 1` adds dither against banding, for a backdrop behind text.
-`fetchImage()` returns the PNG bytes, to cache yourself.
-
-## Hubs
-
-Hubs are the rows of Plex's home screen: Recently Added, Continue
-Listening, More from an artist. Each `PlexHub` is a titled row of items.
-
-### Home and section hubs
-
-```dart
-final home = await plex.hubs.global(count: 8);
-final musicHubs = await plex.hubs.forSection(sectionId: musicLib.id);
-
-for (final hub in musicHubs) {
-  print('${hub.title}: ${hub.items.length} items, more: ${hub.more}');
+if (colors != null) {
+  final background = plex.ultraBlur.imageUrl(
+    topLeft: colors.topLeft,
+    topRight: colors.topRight,
+    bottomLeft: colors.bottomLeft,
+    bottomRight: colors.bottomRight,
+    width: 1920,
+    height: 1080,
+    noise: 1,
+  );
 }
 ```
 
-Each hub carries up to `count` items (16 by default) and `more` when it
-has others behind a "Show all". `onlyTransient: true` keeps the hubs that
-change with playback and additions.
+`noise: 1` avoids visible bands in the gradient. If you prefer to draw it yourself, you only need the colours. They are hexadecimal, without a `#` in front.
 
-### Promoted and on deck
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/blur_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/blur_light.svg" width="100%" alt="From the thumb of a cover, ultraBlur.colors() gives four hex colours: topLeft 003900, topRight 067203, bottomLeft 067203, bottomRight 037203. From those, ultraBlur.imageUrl() gives the address of a PNG made by the server."></picture>
+
+When you read an album with `library.item`, the colours may already be in `ultraBlurColors`, which saves a request.
+
+## The rows of the home screen
+
+A hub is a titled row of items, chosen by the server. Ask for the ones of a library, or use `global` for a mix of the whole server:
 
 ```dart
-final promoted = await plex.hubs.promoted();
-final onDeck = await plex.hubs.continueWatching();
-final musicOnDeck = await plex.hubs.sectionOnDeck(sectionId: musicLib.id);
+final hubs = await plex.hubs.forSection(sectionId: music.id, count: 12);
+
+for (final hub in hubs) {
+  if (hub.items.isEmpty) continue;
+  addRow(title: hub.title, items: hub.items, showAll: hub.more);
+}
 ```
 
-`continueWatching()` and `sectionOnDeck()` return a `List<PlexMetadata>`,
-not hubs.
+Each hub has up to `count` items, 16 by default. When `more` is true there are others, and you can show a "See all" button.
 
-### Drilling into a hub
+### Opening the whole row
 
 ```dart
-final all = await plex.hubs.drill(
-  hubKeyOrIdentifier: hub.hubKey, // or hub.hubIdentifier
-  size: 100,
+final items = await plex.hubs.drill(
+  hubKeyOrIdentifier: hub.key,
+  start: 0,
+  size: 50,
 );
 ```
 
-`drill()` pages the whole content of a hub with `more`.
-`itemsByIdentifier(identifier:)` does the same from an identifier such as
-`library.recentlyAdded.3`.
+Use `hub.key` here. The similar field `hub.hubKey` points only to the items that you already have.
 
-### Hubs of an item
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs_light.svg" width="100%" alt="A PlexHub, Recently Added Music, with 5 albums, size 5 and more true. hubs.drill() opens every item a page at a time: a value that starts with a slash is taken as the path, anything else is a hubIdentifier asked at /hubs/{identifier}/items."></picture>
+
+### Continue listening or watching
+
+These two return the items directly, without a hub around them:
 
 ```dart
-final aroundAlbum = await plex.hubs.forMetadata(metadataId: album.ratingKey);
-final related = await plex.hubs.related(metadataId: album.ratingKey);
-final afterPlay = await plex.hubs.postplay(metadataId: track.ratingKey);
+final everywhere = await plex.hubs.continueWatching();
+final inMovies = await plex.hubs.sectionOnDeck(sectionId: movies.id);
 ```
 
-`forMetadata()` returns the discovery rows of an item, such as "More by
-this artist", for music. `related()` returns related rows and
-`postplay()` the suggestions to show when an item ends.
+The first mixes all the libraries. The second is for one library, and suggests what comes next.
 
-### Managing a section's hubs
+### Rows for an album or an artist
 
-With an admin token, `manage(sectionId:)` lists a section's hubs with
-their promotion flags. `createCustom()`, `updateVisibility()`,
-`deleteCustom()` and `move()` change them, and `resetSection()` restores
-the defaults:
+On the page of an item you can add rows such as "More by this artist":
 
 ```dart
-final configured = await plex.hubs.manage(sectionId: musicLib.id);
+final rows = await plex.hubs.forMetadata(metadataId: album.ratingKey);
+```
+
+This one is for music. For movies and shows use `related`. When something has finished playing, `postplay` suggests what to play next.
+
+## Choosing which rows appear
+
+The administrator of a server can decide which rows a library shows, and where:
+
+```dart
+final rows = await plex.hubs.manage(sectionId: music.id);
+
 await plex.hubs.updateVisibility(
-  sectionId: musicLib.id,
-  identifier: configured.first.hubIdentifier,
+  sectionId: music.id,
+  identifier: rows.first.hubIdentifier,
   promotedToOwnHome: true,
 );
 ```
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/visibility_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/visibility_light.svg" width="100%" alt="updateVisibility() takes a sectionId, a hub identifier and three flags. promotedToRecommended shows the row on the Recommended page of the library, promotedToOwnHome on your home page, promotedToSharedHome on that of the people you share with."></picture>
+
+A flag that you leave out stays as it was. You can also change the order with `move`, or add a row of your own with `createCustom`. `resetSection` goes back to the original rows and deletes the ones you added. The [PlexHubsApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexHubsApi-class.html) reference describes them all.

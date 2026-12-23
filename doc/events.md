@@ -1,153 +1,155 @@
-Follow the server's live notifications as typed events, download files to disk and drive the server's download queues.
+A Plex server can tell your app when something happens, so you do not have to keep asking: a track was added, a scan has finished, somebody pressed pause. The first half of this page shows how to follow these events. The second half is about downloading files to the device.
 
-## Notifications and events
-
-<img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/diagrams/events.png" width="100%" alt="Notification frames from the WebSocket or the event source become a PlexNotification, and events() decodes them into the sealed PlexEvent subtypes">
-
-### Connecting
+## Following what happens on the server
 
 ```dart
-final frames = await plex.notifications.connectWebSocket();
-final subscription = frames.listen((frame) => print(frame.type));
+final events = plex.notifications.connectEventSource().events();
 
-// Later:
-await subscription.cancel();
-await plex.notifications.closeWebSocket();
+final subscription = events.listen(
+  (event) {
+    switch (event) {
+      case PlexLibraryItemEvent(isDeleted: true):
+        library.remove(event.itemId);
+      case PlexLibraryItemEvent(isReady: true):
+        library.reload(event.itemId);
+      case PlexPlaySessionEvent():
+        nowPlaying.update(event.ratingKey, event.state);
+      case PlexActivityEvent(isLibraryScan: true):
+        showScan(event.isEnded ? null : event.progress);
+      case _: // everything else
+    }
+  },
+  onError: (Object e) => log('$e'),
+);
 ```
 
-`connectWebSocket()` returns once the socket is open, and throws a
-`PlexException` when it cannot open: `connection`, `auth` when the server
-refuses the token, `timeout` when the handshake takes longer than
-`connectTimeout` (30 seconds), `state` when a socket is already open or
-connecting.
-`connectEventSource()` returns the same stream over Server-Sent Events,
-for networks whose proxies block WebSockets; close it with
-`closeEventSource()`. Both take an optional `filter` naming one frame
-type (`'playing'`, `'activity'`). Each frame is a `PlexNotification` with
-its `type` and `raw` body; `isWebSocketConnected` and
-`isEventSourceConnected` tell which transport is open.
+The connection opens when you start listening. If it cannot open, the error arrives in `onError` and the stream ends. When you no longer need the events, `subscription.cancel()` closes the connection.
 
-The event source sends its request when the stream gets its first
-listener, so a failure to open arrives there as an error followed by the
-end of the stream. Its frames come out in the WebSocket shape, whatever
-the transport: the server names the type in the `event:` line and sends
-one bare entry, and the package rebuilds `type` and the list of entries.
+`events()` turns the messages of the server into classes, so you can choose the ones you care about with a `switch`:
 
-### When a stream ends
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/classes_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/classes_light.svg" width="100%" alt="The type of a notification frame on the left, its class on the right: playing is PlexPlaySessionEvent, timeline PlexLibraryItemEvent, activity PlexActivityEvent, status PlexStatusEvent, anything else PlexUnknownEvent. Each has its main fields."></picture>
+
+### Knowing when an item is ready
+
+A new track does not arrive in one event. The server creates it first and fills in the details afterwards, and it sends an event at each step. Wait for `isReady` before you read the item, or you will show a track without a title.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/item_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/item_light.svg" width="100%" alt="The numbers of PlexLibraryItemEvent.state. A new track goes from 0, isCreated, through 1 and 4, loading, to 5, isReady, when it is time to read it again. 9 is isDeleted and comes once. New artwork comes as state 5 again with a newer updatedAt."></picture>
+
+### Staying connected
+
+The stream does not reconnect. When the server restarts or the network drops, it ends, and it is up to you to open it again. An app that follows events all the time needs a loop:
 
 ```dart
-Future<void> follow(PlexClient plex) async {
-  while (true) {
+bool following = true;
+
+Future<void> follow() async {
+  while (following) {
     try {
       final events = plex.notifications.connectEventSource().events();
+      unawaited(library.reloadAll()); // no await, so that listening starts at once
       await for (final event in events) {
-        print(event);
+        handle(event);
       }
     } on PlexException catch (e) {
-      if (e.isAuthError) rethrow;
+      if (!e.isTransient) rethrow; // the token was refused, for example
     }
-    // Ended or failed: wait, then open a new one.
     await Future<void>.delayed(const Duration(seconds: 5));
   }
 }
+
+Future<void> stopFollowing() async {
+  following = false;
+  await plex.notifications.closeEventSource();
+}
 ```
 
-- Both streams are broadcast streams. A frame that arrives while nobody
-  listens is dropped, so subscribe as soon as you have the stream.
-- Cancelling the last subscription closes the connection, as
-  `closeWebSocket()` and `closeEventSource()` do. `PlexClient.close()`
-  closes both.
-- There is no automatic reconnection. When the stream ends, open a new
-  one; what changed in between is not replayed, so read the state again.
-- The event source notices a dead connection: the server sends a ping
-  every 10 seconds, and when nothing arrives for `idleTimeout` (30
-  seconds, three pings missed; `null` to wait forever) the stream gets a
-  `PlexException` of type `timeout` and ends. The WebSocket has no such check — the server
-  answers only the first ping a client sends — so a connection that dies
-  without a word (a suspended laptop, a dropped Wi-Fi) can stay open and
-  silent. Prefer the event source where that matters.
-- After a WebSocket ends on its own, `webSocketCloseCode` and
-  `webSocketCloseReason` hold what the server sent with its close.
-- A frame that cannot be read (invalid JSON, a binary frame) is dropped
-  without an error, so one bad frame does not end an `await for`;
-  `malformedFrameCount` counts them.
+Whatever happened while you were disconnected is not sent again. That is why the loop also reads the library again each time it connects. `reloadAll` stands for your own code, and should handle its own errors.
 
-### Typed events
+### Using a WebSocket
+
+The server sends the same events over a WebSocket too. The difference is what happens when the connection dies without notice, as it does when a laptop sleeps or a phone changes network. The event source hears from the server every few seconds and notices the silence. A WebSocket can stay open and mute for a long time.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sockets_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/sockets_light.svg" width="100%" alt="connectWebSocket() and connectEventSource() compared by opening, token and dead link. Below, the seconds of silence of an EventSource: a ping at 10 s brings them to 0, then the link dies, and at 40 s, after 30 s of silence, it ends with a timeout."></picture>
+
+If a WebSocket suits you better, only the first line changes. The connection is open when `connectWebSocket` returns, and a failure to open is thrown there:
 
 ```dart
 final frames = await plex.notifications.connectWebSocket();
-final subscription = frames.events().listen((event) {
-  switch (event) {
-    case PlexPlaySessionEvent(:final ratingKey, :final state):
-      print('$ratingKey is ${state.name}');
-    case PlexLibraryItemEvent(:final itemId, isDeleted: true):
-      print('$itemId was deleted');
-    case PlexLibraryItemEvent(:final itemId, isReady: true):
-      print('$itemId changed, read it again');
-    case PlexActivityEvent(isLibraryScan: true, isEnded: true):
-      print('scan finished, reload the library');
-    case _:
-  }
-});
+final subscription = frames.events().listen(handle);
 ```
 
-`events()` on a notification stream, or `PlexNotification.events` on one
-frame (a frame can carry several entries), decodes frames into the
-sealed `PlexEvent` type:
+Both methods accept a `filter`, such as `'playing'`, to receive one kind of event only. The [PlexNotificationsApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexNotificationsApi-class.html) reference has the remaining options.
 
-| Event | Frame type | Carries |
-| :--- | :--- | :--- |
-| `PlexPlaySessionEvent` | `playing` | A player's `PlexPlayState`, playhead, rating key, play queue ids |
-| `PlexLibraryItemEvent` | `timeline` | An item created, changed, analysed or deleted (`isCreated`, `isReady`, `isDeleted`, `updatedAt`) |
-| `PlexActivityEvent` | `activity` | A background activity started, progressed or ended; `isLibraryScan` |
-| `PlexStatusEvent` | `status` | A server status message |
-| `PlexUnknownEvent` | anything else | The whole frame in `raw` |
+## Downloading a file
 
-One library change arrives as several `PlexLibraryItemEvent`s as the item
-moves through its states. New artwork arrives as a ready event with a new
-`updatedAt`.
-
-## Downloads
-
-### Downloading to a file
+`downloadToFile` saves a file from the server to the device. It lives in a separate library, because it needs `dart:io` and so does not work in a browser:
 
 ```dart
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/io.dart';
 
-Future<void> download(PlexClient plex, PlexMetadata track) async {
-  final (url, ext) = plex.streaming.directFileUrl(
+Future<String> download(PlexMetadata track) async {
+  final (url, extension) = plex.streaming.directFileUrl(
     partKey: track.media.first.parts.first.key!,
   );
-  final bytes = await plex.downloadToFile(
+  final path = '${musicFolder.path}/${track.ratingKey}.$extension';
+
+  await plex.downloadToFile(
     url,
-    '/music/${track.ratingKey}.$ext',
-    onProgress: (received, total) => print('$received / ${total ?? '?'}'),
+    path,
+    progressInterval: const Duration(milliseconds: 200),
+    onProgress: (received, total) {
+      if (total != null) showProgress(received / total);
+    },
   );
-  print('$bytes bytes written');
+  return path;
 }
 ```
 
-`downloadToFile()` is an extension on `PlexClient` in
-`package:dart_plex/io.dart`. It writes the body to a temporary file as it
-arrives, so a whole track never sits in memory, and renames it to the
-target path once complete. A failure, a stall past the receive timeout or
-a cancellation removes the temporary file, leaves the target as it was
-and throws a `PlexException`. `onProgress` gets the bytes received and
-the total when the server sent a `Content-Length`. The call returns the
-number of bytes written. Mind the MP3 note on the direct file URL in
-[Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html):
-the server sends an MP3 without its ID3v2 tag.
+The file goes to a temporary name first and gets its real one when it is complete, so you never find half a track at `path`. If the download fails, `downloadToFile` throws a `PlexException` and removes what it had written.
 
-### Download queues
+`onProgress` is called for every piece that arrives, which can be many times a second. `progressInterval` keeps it to a pace that suits a progress bar.
 
-`plex.downloadQueue` drives the server-side download queues that Plex's
-mobile apps use for offline sync: `create()`, `get()`,
-`add(queueId:, keys:)`, `items()`, `item()`, `remove()`, `restart()`,
-`itemDecision()` and `itemMediaUrl()`. A queue is a `PlexDownloadQueue`
-(one per client and user: `create()` returns the existing one), an entry
-a `PlexDownloadQueueItem` with its `status`, `error` and `decision`; once
-an item is `available`, download `itemMediaUrl()` with
-`downloadToFile()`. The ids are `int`s, as `PlexDownloadQueue.id` is, and
-`get()` and `item()` return `null` when the answer holds nothing. For a download of your own, `downloadToFile()` above
-is enough.
+An MP3 arrives without its tags and cover, because the server removes them. Take the title and the artwork from the server, as [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html) explains.
+
+### Continuing a download that stopped
+
+For large files, pass `resume: true`. What has already arrived is then kept when the connection drops, and the next call with the same path goes on from there:
+
+```dart
+final pauseToken = PlexCancelToken();
+
+await plex.downloadToFile(
+  url,
+  path,
+  resume: true,
+  cancelToken: pauseToken,
+);
+```
+
+This also gives you a pause button. `pauseToken.cancel()` stops the download, which throws an error with `isCancelled`, and calling `downloadToFile` again continues it.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/resume_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/resume_light.svg" width="100%" alt="A 100 MB download that drops at 62 MB. The first call leaves song.flac.part, the next one keeps it and asks for bytes=62000000-. A 206 adds the rest, a 200 or another version starts again, a 416 deletes the part and starts again, others throw."></picture>
+
+Run one download at a time for each path. If the user gives up on a paused download, delete the two files next to it, whose names end in `.part` and `.part.validator`.
+
+### Letting the server prepare the file
+
+`directFileUrl` gives you the file as it is on the server. Plex also has download queues, in which the server first converts a file into a format that suits the device. This is an older part of Plex, made for its own mobile apps, and most apps do not need it.
+
+```dart
+final queue = await plex.downloadQueue.create();
+await plex.downloadQueue.add(queueId: queue.id, keys: [movie.ratingKey]);
+
+// Later, when you check on the queue:
+for (final item in await plex.downloadQueue.items(queueId: queue.id)) {
+  if (item.status == 'error') showError('The server could not prepare it');
+  if (item.status != 'available') continue;
+  await plex.downloadToFile(
+    plex.downloadQueue.itemMediaUrl(queueId: queue.id, itemId: item.id),
+    '${movieFolder.path}/${item.key}.mp4', // with the extension that fits
+  );
+}
+```
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/dqueue_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/dqueue_light.svg" width="100%" alt="The states of an entry in the download queue: deciding, waiting, processing, available. Below, the calls with their endpoints: create(), add(), items(), restart() and remove(), and itemMediaUrl(), which gives the file once it is available."></picture>

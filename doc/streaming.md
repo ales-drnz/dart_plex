@@ -1,246 +1,177 @@
-Build stream URLs for audio and video, manage transcode sessions, and read lyrics and loudness.
+To play something from Plex, you ask this package for a URL and give it to your player. The package never downloads or plays the media itself, so it works with any player that can open a URL. This page helps you choose what to ask for, and then covers video, lyrics and volume.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/diagrams/audio_transcode_sequence.png" width="100%" alt="Audio transcode: startAudioTranscode makes the decision and returns the URL; the player opens it; pingUniversal while paused; stopUniversal at the end">
+## Original file or transcode
 
-The streaming calls return URLs; none of them fetches the media. Hand the
-URL to your player (mpv, AVPlayer, ExoPlayer). The URL carries
-`X-Plex-Token` in its query, so segment requests need no headers.
-`PlexStreamingProtocol` names the protocol: `hls` (an `.m3u8` of MPEG-TS
-segments), `dash` (an `.mpd` of fragmented MP4) or `http` (one stream).
+There are two ways to play an item. You can open the original file, or ask the server for a transcode, which is a copy converted to another format while it plays.
 
-## Audio transcode
+| | Original file | Transcode |
+| :--- | :--- | :--- |
+| Quality | As in the library | Lower, up to a limit you set |
+| Data used | The full size of the file | Much less, if you set a low bitrate |
+| Your player | Must support the format | Only needs AAC audio, or H.264 for video |
+| Work for the server | None | It converts for as long as the user listens |
+| Work for your app | None | It has to stop the session at the end |
+
+Play the original whenever you can. Use a transcode on mobile data, on a slow connection, or when your player cannot open the format. Many apps let the user choose a quality for Wi-Fi and one for mobile data, and `plex.connectionKind` can help with the default: it tells you whether the server is on the same network (`local`), reached over the internet (`remote`), or through Plex's slower `relay`. It is `null` if you connected with a plain address.
+
+## Playing the original file
 
 ```dart
-final transcode = await plex.streaming.startAudioTranscode(
-  ratingKey: track.ratingKey,
-  session: 'my-uuid',   // one per playback session
-  protocol: PlexStreamingProtocol.dash, // hls (default) or dash
-  maxAudioBitrateKbps: 128,
+final part = track.media.first.parts.first;
+
+final (url, extension) = plex.streaming.directFileUrl(
+  partKey: part.key!,
+  download: false,
 );
-if (transcode.decision.isPlayable) {
-  print(transcode.url); // hand to the player
+player.open(url);
+```
+
+The URL needs no request to the server, so you get it at once. `track` can come from most lists, because they include the file details. If `media` is empty, read the track again with `library.item`.
+
+To save the file instead, leave `download` out and pass the URL to `downloadToFile`, described in [Events and downloads](https://pub.dev/documentation/dart_plex/latest/topics/Events%20and%20downloads-topic.html). Save the title and the cover with it: Plex removes the tags from MP3 files when it sends them.
+
+## Playing a converted track
+
+```dart
+final sessionId = newUuid(); // a different one each time something plays
+
+try {
+  final transcode = await plex.streaming.startAudioTranscode(
+    ratingKey: track.ratingKey,
+    session: sessionId,
+    maxAudioBitrateKbps: 128,
+  );
+  if (transcode.decision.isPlayable) {
+    player.open(transcode.url);
+  } else {
+    showError(transcode.decision.text ?? 'The server cannot convert this track');
+  }
+} on PlexException catch (e) {
+  showError(e.message);
 }
 ```
 
-`startAudioTranscode()` asks the server for a decision for `session`,
-then builds the `start` URL from the same parameters. It names a client
-profile (`clientProfileName`, `'Generic'` by default), so it works from
-any platform, and sends the transcode target and the bitrate cap the
-server expects. `audioCodec` is `'aac'` by default; `offsetSeconds`,
-`mediaIndex` and `partIndex` pick where and what to play. The cap cannot
-go above the profile's own ceiling, 256 kbps AAC for `Generic`.
+The server first decides whether it can do the conversion, and the answer is in `decision`. If it is not playable, do not open the URL, because it will not work.
 
-When `decision.isPlayable` is false the URL does not play either. Stop
-each session you stop playing (see Transcode sessions below): while
-other transcodes of the same client stay open, a new session's bitrate
-cap may not apply. To make the decision yourself,
-`PlexStreamingApi.musicProfileExtra()` builds the same profile value for
-`decisionUniversal()`.
+You choose the `session` id. The server uses it to recognise this playback, and you need it again to stop it. The bitrate limit goes up to 256 kbps with the default settings. To start from the middle of a track, pass `offsetSeconds`.
 
-## Direct file URL
+### Keeping the session alive and stopping it
+
+A transcode occupies the server, so tell it when you have finished. Do this when the track ends, when the user skips it and when they leave the player:
 
 ```dart
-final (url, ext) = plex.streaming.directFileUrl(
-  partKey: track.media.first.parts.first.key!,
-);
+await plex.streaming.stopUniversal(session: sessionId);
 ```
 
-The original file, with no transcode. Use it for downloads (see
-[Events and downloads](https://pub.dev/documentation/dart_plex/latest/topics/Events%20and%20downloads-topic.html))
-and for players that decode whatever the file contains. `ext` is the
-file's extension.
+If you leave old sessions open, the server may ignore the bitrate limit of the next one.
 
-The server sends an MP3 without its ID3v2 tag, so a downloaded MP3 has no
-embedded tags or cover and is a little shorter than `PlexPart.size`. Take
-metadata and artwork from the server.
-
-## Transcode sessions
+The server also closes a session on its own after about two minutes without requests. While the track plays, the player keeps asking for data and nothing happens. While it is paused, send a sign of life every 30 seconds, and cancel the timer when the user resumes:
 
 ```dart
-await plex.streaming.pingUniversal(session: sessionId); // keep alive
-await plex.streaming.stopUniversal(session: sessionId); // tear down
+final timer = Timer.periodic(const Duration(seconds: 30), (_) async {
+  try {
+    await plex.streaming.pingUniversal(session: sessionId);
+  } on PlexException catch (e) {
+    if (e.isNotFound) sessionIsGone = true; // start a new one on resume
+  }
+});
 ```
 
-The same calls serve audio and video sessions. The server drops a
-session after about 2 minutes without requests: ping every 30 s while
-the player is paused, and stop the session when the user leaves.
-`pingUniversal()` throws a `PlexException` of type `notFound` once the
-session is gone. `stopUniversal()` returns normally when the session no
-longer exists, or never started: the server creates a DASH session with
-its first segment.
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/transcode_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/transcode_light.svg" width="100%" alt="Messages between the app, the server and any player. startAudioTranscode() asks for the decision and gives a url, the player fetches start.m3u8 and the segments, the app sends pingUniversal() while it buffers and stopUniversal() at the end."></picture>
 
-## Video transcode
+## Playing a video
+
+Video works in the same way. You can limit the bitrate and the resolution:
 
 ```dart
 final transcode = await plex.streaming.startVideoTranscode(
   ratingKey: movie.ratingKey,
-  session: 'my-uuid',
-  protocol: PlexStreamingProtocol.hls, // hls, dash or http
+  session: sessionId,
   maxVideoBitrateKbps: 8000,
   videoResolution: '1920x1080',
 );
-if (transcode.decision.isPlayable) {
-  print(transcode.url); // start.m3u8, start.mpd or start.mkv
+```
+
+If part of the file already suits the player, the server copies it as it is and converts only the rest. Check the decision, and stop the session, as you do for music.
+
+### Choosing the protocol
+
+The stream normally arrives as HLS, which splits it into short segments that the player downloads one after the other. Players on phones and desktops support it, so you rarely have to change it. Use `PlexStreamingProtocol.dash` if your player works better with DASH, a similar format. For video there is also `http`, a single continuous stream, where the user cannot jump past the part already converted.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/protocols_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/protocols_light.svg" width="100%" alt="What each protocol gives. hls: start.m3u8 with mpegts. dash: start.mpd with mp4. http: start.mkv for video, an ArgumentError for music. The default codecs are aac and h264. directFileUrl() gives the file as it is, with no transcode."></picture>
+
+### When a Plex Pass is needed
+
+To watch video from outside the server's network, Plex asks for a subscription: a Plex Pass for the owner of the server, or a Remote Watch Pass for the viewer. Music does not need one. If the server refuses for this reason, explain it to the user, and do not sign them out, since their token is still good:
+
+```dart
+try {
+  await playVideo(movie);
+} on PlexException catch (e) {
+  if (e.isPassRequired) {
+    showError('Watching away from home needs a Plex Pass or Remote Watch Pass');
+  } else {
+    showError(e.message);
+  }
 }
 ```
 
-The video counterpart of `startAudioTranscode()`: a decision for
-`session`, then the `start` URL with the same parameters. PMS 1.43.2
-answers "no conversion profile found" (decision code 4005) unless the
-client profile names a target, so the call sends
-`X-Plex-Client-Profile-Name` (`Generic` by default) and a `videoProfile`
-target for the protocol (`PlexStreamingApi.videoProfileExtra()`:
-`videoCodec` `h264` and `audioCodec` `aac` by default, in MPEG-TS, MP4 or
-Matroska). Verified for all three protocols on PMS 1.43.2.
-`directStream` (on by default) lets the server copy what it need not
-re-encode.
+Plex has no error code for this case, so the package recognises it from the text of the answer and may miss one. The complete answer is in `e.body`.
 
-## Video decision
+### Making the decision yourself
 
-To make the decision yourself, call `decisionUniversal()`. The server
-weighs the source against your client profile and answers with
-`generalDecisionCode`: 1xxx means playback can succeed; 2xxx (general),
-3xxx (direct play) and 4xxx (transcode) are errors.
+If you want the server to choose between the original and a transcode, or you need options that the two methods above do not have, call [decisionUniversal](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexStreamingApi/decisionUniversal.html) with your own parameters. The answer tells you which of the two it chose, and `text` has the reason in words when it refuses.
 
-```dart
-final decision = await plex.streaming.decisionUniversal(
-  params: {
-    'path': '/library/metadata/$ratingKey',
-    'mediaIndex': 0,
-    'partIndex': 0,
-    'protocol': PlexStreamingProtocol.hls.wire,
-    'directPlay': 0,
-    'directStream': 1,
-    'videoResolution': '1920x1080',
-    'maxVideoBitrate': 8000,
-    'session': 'my-uuid',
-    'X-Plex-Client-Profile-Name': 'Generic',
-  },
-  extraHeaders: {
-    'X-Plex-Client-Profile-Extra': PlexStreamingApi.videoProfileExtra(
-      protocol: PlexStreamingProtocol.hls,
-    ),
-  },
-);
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/decision_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/decision_light.svg" width="100%" alt="The decision codes in four ranges: 1xxx playable, 2xxx a general error, 3xxx an error of direct play, 4xxx of the transcode, such as 4005, no conversion profile. Below, the getters isPlayable, isDirect, isTranscode and isPassRequired."></picture>
 
-if (decision.isDirect) {
-  // direct play or direct stream
-} else if (decision.isTranscode) {
-  // the server transcodes
-} else {
-  print(decision.text); // why not: bandwidth, codec, the remote pass
-}
-```
+## Showing lyrics
 
-`transcodeType` is `'video'` by default; `'music'` and `'photo'` reach
-the other transcoders. `isDirect` and `isTranscode` read
-`directPlayDecisionCode` and `transcodeDecisionCode`; `text` is the
-server's own explanation and the whole answer is in `raw`.
-
-## Remote playback and the pass
-
-Since April 2025 Plex requires a Plex Pass (on the server owner's
-account) or a Remote Watch Pass (on the viewer's) to stream personal
-video to a device outside the server's network. `plex.connectionKind`
-says how the client reaches the server (`local`, `remote` or `relay`,
-known after `connectToResource` or `connectTo`).
-
-A refusal for that reason is a `PlexException` of type
-`PlexErrorType.passRequired` (`isPassRequired`), with the server's whole
-answer in `body`. It is not an auth error: the token works, do not sign
-the user out. PMS documents no code for it, so the decision calls
-(`decisionUniversal`, `startVideoTranscode`, `startAudioTranscode`)
-recognise it from:
-
-- the text of a 4xx error answer other than `401`, `404` and `498`, or
-  of a decision's `generalDecisionText`, `transcodeDecisionText` or
-  `directPlayDecisionText`, naming "Plex Pass" or "Remote Watch", or
-  remote playback as requiring a subscription or not allowed. An HTML
-  page does not count: a site's pages can name the Plex Pass anywhere.
-
-`startAudioTranscode()` and `startVideoTranscode()` throw for such a
-decision; `decisionUniversal()` returns it, with `isPassRequired` true.
-
-A bare `403` stays an auth error on any connection: it is also how a
-server refuses a token. The rule could not be checked against a real
-refusal for this release.
-A refusal they miss stays the error it was (an auth or bad-request
-error, or an unplayable decision): when in doubt, read `connectionKind`
-and `body`. Music is not covered by the requirement.
-
-## Transcoder URLs
-
-`plex.transcoder` builds the raw transcoder URLs:
-
-```dart
-final cover = plex.transcoder.imageUrl(
-  sourceUrl: album.thumb!,
-  width: 600,
-  height: 600,
-  blur: 20,
-  format: 'png',
-);
-final subtitles = plex.transcoder.subtitlesUrl(
-  transcodeType: 'video',
-  params: {'session': 'my-uuid'},
-);
-```
-
-`imageUrl()` exposes every option of the photo transcoder (`quality`,
-`blur`, `saturation`, `opacity`, `rotate`, `background`, `blendColor`).
-`triggerFallback()` asks the server for a full transcode after direct
-play failed. A transcode starts through `streaming.startVideoTranscode()`
-or `startAudioTranscode()`: PMS refuses a start without a decision, which
-they make first.
-
-**Do not log these URLs.** Every URL built here (a transcode `url`,
-`directFileUrl()`, the transcoder URLs) carries the `X-Plex-Token` in its
-query, because the player opens it without this client's headers:
-whoever reads one can use the server as you. Building one before
-`connect()` throws a `state` `PlexException`.
-
-## Lyrics
+Lyrics are one of the streams of a track, so read the full item first and look for them there:
 
 ```dart
 final full = await plex.library.item(ratingKey: track.ratingKey);
-final lyricsStream = full!.media.first.parts.first.streams
-    .firstWhere((s) => s.isLyrics);
-final lyrics = await plex.streaming.lyrics(streamKey: lyricsStream.key!);
-for (final line in lyrics?.lines ?? const <PlexLyricLine>[]) {
-  print('${line.start} ${line.text}');
+final stream = full?.media.firstOrNull?.parts.firstOrNull?.streams
+    .where((s) => s.isLyrics)
+    .firstOrNull;
+
+final key = stream?.key;
+final lyrics = key == null ? null : await plex.streaming.lyrics(streamKey: key);
+
+if (lyrics == null) {
+  showNoLyrics();
+} else if (lyrics.isSynced) {
+  showKaraoke(lyrics.lines); // each line has a start time
+} else {
+  showText(lyrics.toPlainText());
 }
 ```
 
-The lyrics are a stream of the full item (`isLyrics`, stream type 4).
-`lyrics()` returns `PlexLyrics`, or `null` when there is none: `text` is
-the file as decoded, `lines` its lines read as LRC. A line has `start`
-(`null` when unsynced), `text` and, for enhanced LRC, word `cues`
-(`position`, `endPosition`, `start`, `end`), the shape of dart_jellyfin's
-`JellyfinLyricLine`. Several `[mm:ss.xx]` on one line repeat it, the LRC
-ID tags (`ar`, `ti`, `al`, `au`, `by`, `length`, `offset`, `re`, `ve`,
-`#`) go to `metadata`, and `[offset:±ms]` is applied to every time. Any
-other bracketed line, such as `[Chorus: Jay-Z]`, is text.
-`toLrc()` (with `enhanced: true` for word times) and `toPlainText()` write
-it back.
+In synced lyrics each line has a `start`, which you compare with the position of the player. Some files also have a time for every word, and then the line has `cues`. The package reads the file whatever its text encoding.
 
-The file is decoded whatever its encoding: a byte-order mark first
-(removed, so the first `[mm:ss.xx]` still starts its line), then the
-response's `charset`, then UTF-8 with Latin-1 as the fallback.
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/lyrics_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/lyrics_light.svg" width="100%" alt="Lyrics bytes are decoded by the first rule that fits: byte order mark, charset, strict UTF-8, Latin-1. With an offset of 500 ms the line stamped 12.00 shows at 11.5 s. On a 60 s axis the lines start at 11.5, 20 and 47.5 s."></picture>
 
-## Loudness
+## Playing every track at the same volume
+
+Some albums are mastered louder than others. When Plex has analysed a track, it knows how much to raise or lower it so that they all sound alike. This is the gain, in decibels:
 
 ```dart
 final full = await plex.library.item(ratingKey: track.ratingKey);
 final audio = full?.audioStream;
-if (audio != null && audio.hasLoudness) {
-  print('track gain ${audio.gain} dB, album gain ${audio.albumGain} dB, '
-      'peak ${audio.peak}, ${audio.loudness} LUFS');
+
+final gain = audio?.gain;
+if (gain != null) {
+  player.volume = pow(10, gain / 20).toDouble();
 }
 ```
 
-An analysed audio stream carries `gain`, `albumGain`, `peak`,
-`albumPeak`, `albumRange`, `loudness` (LUFS), `lra` (LU), `startRamp` and
-`endRamp`, from the server's own analysis, and `canNormalizeLoudness`
-says whether the server can level it. They survive a transcode that drops the file's ReplayGain tags:
-read them from the original stream and apply the gain to the transcoded
-audio. `audioStream` is the selected audio stream of the first part.
+Use `albumGain` when the user plays a whole album, so that its quiet tracks stay quieter than the others. If the gain is positive, compare it with `peak`, the loudest point of the track, because raising that above 1.0 distorts the sound.
+
+The values describe the original file, but they are right for a transcode of it too.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/loudness_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/loudness_light.svg" width="100%" alt="The waveform of a track on a dB scale, before and after a gain of minus 6.5 dB: the peak goes from 0.98 to 0.46, that is a factor of 0.47. Below, the fields of PlexStream with their units: gain in dB, linear peak, loudness in LUFS, lra in LU."></picture>
+
+## Keeping URLs private
+
+The URLs on this page contain the user's token, because the player opens them without going through this package. Anyone who has one can use the server as that user, so do not write them to logs or crash reports.
+
+Building a URL before the client is connected to a server throws a `PlexException`.

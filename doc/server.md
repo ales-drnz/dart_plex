@@ -1,88 +1,114 @@
-Read the server's identity and settings, follow its background work and administer it.
+This page is about the server itself: whether it answers, what it is busy with, and how it is set up. A player app rarely needs more than the first two sections. The rest is for apps that help someone run their server, and most of it works only for the owner.
 
-## Identity and info
+## Checking that the server answers
 
 ```dart
-final id = await plex.server.identity();
-print('${id.machineIdentifier} ${id.version} claimed=${id.claimed}');
+if (!await plex.server.ping()) {
+  showError('The server does not answer');
+}
+```
 
+`ping` does not need a token, so it tells you about the server and not about the user. If it returns `true` and your other calls still fail, the token is the thing to look at.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ping_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ping_light.svg" width="100%" alt="server.ping() sends GET /identity and has three outcomes: true when the server answered, false when it is unreachable, timed out or gave another answer, and an exception when the call was cancelled or the client is not connected yet."></picture>
+
+To find out why a server does not answer, call `identity()` instead. It sends the same request and throws the error. When it works, it gives you the version of the server and its `machineIdentifier`, an id that stays the same when the server is renamed.
+
+## Reading what the server is and can do
+
+```dart
 final info = await plex.server.info();
-print('${info.friendlyName} ${info.version} on ${info.platform}');
-print('Plex Pass: ${info.myPlexSubscription}, '
-    'sonic analysis: ${info.musicAnalysis}');
 
-if (await plex.server.ping()) { /* reachable */ }
+print('${info.friendlyName}, version ${info.version}');
+if (info.transcoderAudio) showQualityChoice();
 ```
 
-`identity()` needs no token, so it checks a server URL before you sign in
-again. `info()` adds `friendlyName`, `platform`, `platformVersion`,
-`myPlex`, `myPlexUsername`, `musicAnalysis`, `transcoderAudio`,
-`transcoderLyrics`, `allowSync`, `countryCode` and `updatedAt`. `ping()`
-returns `false` instead of throwing; call `identity()` to see why a
-server is unreachable.
+`friendlyName` is the name that the owner gave to the server. The other fields say what you can offer in your app. `transcoderAudio`, for example, tells you whether the server can convert music to a lower quality. The [PlexServerInfo](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexServerInfo-class.html) reference lists them all.
+
+## Following the work in the background
+
+A server is often busy with something, such as scanning a library. `activities.list()` returns what is running now, with its progress:
 
 ```dart
-final myPlex = await plex.server.myPlexStatus(); // admin only
-if (myPlex.reachabilityPending ?? false) {
-  // PMS 1.43.6+: the remote access check is still running.
+for (final activity in await plex.activities.list()) {
+  print('${activity.title}: ${activity.progress ?? 0}%');
+  if (activity.cancellable && await userWantsToStop(activity)) {
+    await plex.activities.cancel(activityId: activity.uuid);
+  }
 }
-print('${myPlex.signInState} ${myPlex.mappingState} ${myPlex.mappingError}');
 ```
 
-`myPlexStatus()` reads `/myplex/account`: the server's plex.tv sign-in and
-its remote access mapping. `reachabilityPending` is `null` from a server
-older than PMS 1.43.6, which does not send it; 1.43.6 also leaves out the
-public and private address until the server is mapped.
+If you want to show the progress as it changes, do not call this in a loop. The server sends the same information as events, which [Events and downloads](https://pub.dev/documentation/dart_plex/latest/topics/Events%20and%20downloads-topic.html) describes.
 
-## Activities, butler tasks and settings
+### Maintenance tasks
+
+The server also has a list of regular jobs, such as backing up its database. Plex calls them butler tasks. They run in the hours set aside for maintenance, but the owner can start one at any time by its name:
 
 ```dart
-final running = await plex.activities.list(); // List<PlexActivity>
-for (final a in running) {
-  print('${a.title} ${a.progress ?? 0}% cancellable=${a.cancellable}');
+final tasks = await plex.butler.tasks();
+for (final task in tasks) {
+  print('${task.title ?? task.name}, every ${task.intervalDays} days');
 }
-final scan = running.where((a) => a.cancellable).firstOrNull;
-if (scan != null) await plex.activities.cancel(activityId: scan.uuid);
 
-final tasks = await plex.butler.tasks(); // List<PlexButlerTask>
-await plex.butler.start(butlerTask: tasks.first.name);
+await plex.butler.start(butlerTask: 'BackupDatabase');
+```
 
-final settings = await plex.preferences.all(); // List<PlexSetting>
+`stop` interrupts one, and `startAll` and `stopAll` act on the whole list.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jobs_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/jobs_light.svg" width="100%" alt="Two answers. activities.list() has one activity, Scanning Music, at 40 on a scale from 0 to 100, of type library.update.section and not cancellable. butler.tasks() has BackupDatabase every 3 days, enabled, and AutomaticUpdates every day, not enabled."></picture>
+
+## Reading and changing settings
+
+The settings of the server are a list of names and values. Only the owner can read and change them:
+
+```dart
 final name = await plex.preferences.byId(id: 'FriendlyName');
+print('Now called ${name?.value}');
+
 await plex.preferences.set({'FriendlyName': 'Living room'});
-print('${settings.length} settings, previous name ${name?.value}');
 ```
 
-`butler.stop()`, `startAll()` and `stopAll()` control the other
-maintenance tasks.
+`preferences.all()` returns every setting with its label, type and default value, and `set` can change several at once.
 
-From PMS 1.43.6, `preferences.settings()` reads `/:/settings`, the list
-a settings screen is built from: each `PlexSetting` adds its `category`,
-`requiresPlexPass` and `dependsOn`, and its `enumValues` come from the
-server's `Enum`. A preference left at its default has no `value` there;
-`defaultValue` has it. An older server answers `404`.
+### Building a settings screen
 
-`settings()` is not `all()` with more fields. It lists preferences that
-`all()` leaves out, and three of its own merge older ones that `set()`
-must be given instead (`set()` answers `400` to the new ids):
+From Plex Media Server 1.43.6 there is a second list, `preferences.settings()`, made for a screen. It adds the category of each setting, the values that it accepts and whether it needs a Plex Pass. An older server answers with a "not found" error, so you can fall back to `all()`:
 
-| `settings()` | `set()` |
-| --- | --- |
-| `ButlerSchedule`, a `range` | `ButlerStartHour`, `ButlerEndHour` |
-| `loggingLevel` | `logDebug`, `LogVerbose` |
-| `ScheduledLibraryUpdateInterval`, `0` for never | `ScheduledLibraryUpdatesEnabled` and `ScheduledLibraryUpdateInterval` |
+```dart
+Future<List<PlexSetting>> loadSettings() async {
+  try {
+    return await plex.preferences.settings();
+  } on PlexException catch (e) {
+    if (!e.isNotFound) rethrow;
+    return plex.preferences.all();
+  }
+}
+```
 
-## Administration
+In this list a setting that nobody has touched has no `value`, so show its `defaultValue`. Three settings also have a name that you can read here but not write. Use the older names when you change them:
 
-These calls need an admin token.
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs_light.svg" width="100%" alt="preferences.settings() reads three merged names, preferences.set() writes the older ones: ButlerSchedule is ButlerStartHour and ButlerEndHour, loggingLevel is logDebug and LogVerbose, ScheduledLibraryUpdateInterval has a second name to turn it off."></picture>
 
-| Call | Does |
+## Checking access from outside
+
+When the owner says that the server cannot be reached away from home, `myPlexStatus()` shows how the server itself sees it:
+
+```dart
+final status = await plex.server.myPlexStatus();
+print('Signed in to plex.tv: ${status.signInState}');
+print('Remote access: ${status.mappingState} ${status.mappingError ?? ''}');
+```
+
+After a change, the server needs a moment to test the connection. While `reachabilityPending` is `true` the result is not final, so ask again a little later. Servers older than 1.43.6 leave it `null`.
+
+## Other calls for the owner
+
+| To do this | Use |
 | :--- | :--- |
-| `server.backgroundTasks()` | Background transcode jobs (optimizing, converting for download), as `PlexTranscodeJob` |
-| `server.transientToken()` | Issues a short-lived delegation token, for a cast target or a viewer link |
-| `server.securityResources(source:)` | Connection info and token for a source, for cross-server playback (`PlexSecurityResource`) |
-| `log.writeMessage(level:, message:, source:)` | Writes one line to the server log; `level` is 0 (error) to 4 (verbose) |
-| `log.writeBlock(body:)` | Appends a multi-line body to the server log |
-| `log.enablePapertrail(minutes:)` | Forwards the log to Papertrail for a while |
-| `updater.status()`, `check()`, `apply()` | Server software updates (`PlexUpdaterStatus`, with its `releases`); `apply(tonight: true)` waits for the quiet hours |
-| `providers.list()`, `add(url:)`, `refresh()`, `delete(provider:)` | Media providers registered on the server (`PlexMediaProvider`, with its `features`) |
+| See which files the server is converting in the background | `server.backgroundTasks()` |
+| Give a cast device a token that lasts up to 48 hours | `server.transientToken()` |
+| Look for an update of the server and install it | `updater.check()`, `updater.status()`, `updater.apply()` |
+| Write a line in the server's log | `log.writeMessage()` |
+| See, add or remove the sources of content of the server | `providers.list()`, `add()`, `delete()` |
+
+`updater.apply(tonight: true)` waits for the hours in which the server does its maintenance, so nobody is interrupted. The reference pages of [PlexUpdaterApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexUpdaterApi-class.html), [PlexLogApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexLogApi-class.html), [PlexProvidersApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexProvidersApi-class.html) and [PlexServerApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexServerApi-class.html) have the details.

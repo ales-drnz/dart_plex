@@ -1,204 +1,155 @@
-Report playback to the server, rate items, follow sessions and history, and keep a play queue on the server.
+Plex does not know what your app is playing until you tell it. Once you do, the server counts plays, remembers where the user stopped, and shows your app among the active players. This page explains how to send those reports, and then covers ratings, the list of who is playing what, and queues shared between devices.
 
-## Playback reporting
+## Reporting what plays
 
-<img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/diagrams/play_reporting.png" width="100%" alt="Timeline reports at each change and every 10 seconds; the play counts after about half the track in real time">
+Send a report whenever something changes (play, pause, stop) and every 10 seconds while the track plays. On mobile data every 20 seconds is enough.
 
-### Timeline reports
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline_light.svg" width="100%" alt="Position against time for a 60 s track with a pause from 25 to 33 s. Reports go at once at the start, the pause, the resume and the end at 68 s, and every 10 s while it plays. A lane below names the states playing, paused, playing."></picture>
 
 ```dart
-await plex.playback.timeline(
-  ratingKey: track.ratingKey,
-  playState: PlexPlayState.playing, // playing, paused, buffering or stopped
-  timeMs: 42000,
-  durationMs: track.durationMs!,
-  playQueueItemID: queueItemId, // only when playing a server play queue
-);
+Future<void> report(PlexPlayState state) async {
+  try {
+    await plex.playback.timeline(
+      ratingKey: track.ratingKey,
+      playState: state,
+      timeMs: player.position.inMilliseconds,
+      durationMs: player.duration.inMilliseconds,
+    );
+  } on PlexException {
+    // A lost report should not disturb the music.
+  }
+}
+
+// While the track plays:
+final timer = Timer.periodic(const Duration(seconds: 10), (_) {
+  if (player.isPlaying) report(PlexPlayState.playing);
+});
+
+// When something changes:
+await report(PlexPlayState.playing); // also when the user resumes
+await report(PlexPlayState.paused);
+await report(PlexPlayState.stopped); // and then timer.cancel()
 ```
 
-Send a report on every state change and every 10 s while playing on a
-LAN (20 s on cellular). `durationMs` is the item's length and `timeMs`
-the playhead, both in milliseconds. A `timeMs` past `durationMs` is sent
-as `durationMs`. `timeline()` throws an `ArgumentError` for a `durationMs`
-of 0 or less, a negative `timeMs` or `PlexPlayState.unknown`.
-
-`playQueueItemID` is the entry id in a server play queue (see Play
-queues below); leave it `null` otherwise. `continuing: true` says another
-track follows in the same playback, so the server keeps the transcode
-session, which matters during gapless prefetch.
+Here `player` stands for your own audio player. `durationMs` must be the real length of the track. Without it the server cannot tell how much was heard, so the method throws if you pass zero.
 
 ### When a play counts
 
-The server counts a play when:
+The server counts a play when the user has heard about half of the track. It compares your reports with the clock, so jumping to the end and reporting `stopped` does not count.
 
-* the reports follow real time: it clocks the session itself, so a
-  `playing` at 0 and a `stopped` at the end a moment later count nothing;
-* about half of the reported duration was played;
-* `durationMs` is the real length: with a duration of 0 nothing ever
-  counts. Very short tracks are not counted.
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/count_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/count_light.svg" width="100%" alt="The part played against time in four measured cases. A 60 s track stopped at 30 s, at 50%, is a play. Stopped at 24 s it is not, nor is a 120 s track stopped at 35 s, nor a 3 s track played in full. A play changes three fields."></picture>
 
-A counted play raises `viewCount`, sets `lastViewedAt` and adds an entry
-to the playback history (see Playback history below).
+When a play counts, the track's `viewCount` goes up, `lastViewedAt` changes and the play appears in the history.
 
-### Scrobble and unscrobble
+## Marking as played
+
+For a "mark as played" menu item you do not need reports. These two calls change the state directly:
 
 ```dart
-await plex.playback.scrobble(ratingKey: track.ratingKey);   // mark as played
-await plex.playback.unscrobble(ratingKey: track.ratingKey); // mark as unplayed
+await plex.playback.scrobble(ratingKey: track.ratingKey);
+await plex.playback.unscrobble(ratingKey: track.ratingKey);
 ```
 
-`scrobble()` raises `viewCount` without adding a history entry: use it
-for "mark as played", and timeline reports to record listening.
-`unscrobble()` clears `viewCount` and keeps the history.
+Do not use `scrobble` in place of the reports. It raises the count, but the play does not appear in the history.
 
-### Ratings and favourites
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/marks_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/marks_light.svg" width="100%" alt="A table of five calls against viewCount, history and userRating. timeline() adds 1 and a history entry after half of the track, scrobble() only adds 1, unscrobble() clears the count and keeps the history, rate() sets 0 to 10, setFavorite() 10 or 0."></picture>
+
+## Ratings and favourites
 
 ```dart
-await plex.playback.rate(ratingKey: track.ratingKey, rating: 7.5); // 0 to 10
+await plex.playback.rate(ratingKey: track.ratingKey, rating: 7.5);
 await plex.playback.setFavorite(ratingKey: track.ratingKey, isFavorite: true);
 ```
 
-Plex has no favourite flag: a favourite is a `userRating` of 10.
-`setFavorite()` rates 10 or 0, and `PlexMetadata.isFavorite` reads it
-back. To list favourites, filter a section with
-`PlexFilter.ratingAbove(9)` (see the filters in
-[Library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html)).
+Ratings go from 0 to 10, and 0 removes the rating. Plex has no separate mark for favourites: `setFavorite` gives a 10, and `track.isFavorite` checks for it. This means that making a track a favourite replaces the rating it had, and removing the favourite leaves it with none.
 
-## Sessions
+## Seeing who is playing
 
-`plex.sessions` shows what plays on the server at the moment and what
-played before.
-
-### Active sessions
+`sessions.active()` lists everything the server is playing now, for every user:
 
 ```dart
-final sessions = await plex.sessions.active();
-for (final s in sessions) {
-  print('${s.user?.title} → ${s.metadata.title}'
-      ' (${s.player?.state}, ${s.viewOffsetMs} ms,'
-      ' ${s.transcodeSession == null ? 'direct' : 'transcode'})');
+for (final session in await plex.sessions.active()) {
+  print('${session.user?.title} is playing ${session.metadata.title}');
 }
 ```
 
-Each `PlexSession` carries the item as `metadata`, plus `user`, `player`,
-`bandwidth`, `transcodeSession` and the `sessionId` that `terminate()`
-takes (see Terminating a session below).
-
-### Playback history
-
-```dart
-final history = await plex.sessions.history(
-  accountId: 1, // the owner
-  mindate: DateTime.now()
-          .subtract(const Duration(days: 30))
-          .millisecondsSinceEpoch ~/
-      1000,
-  size: 100,
-  sort: const PlexSort('viewedAt').desc,
-);
-print('${history.items.length} of ${history.totalSize}');
-for (final h in history.items) {
-  print('${h.viewedAt} ${h.grandparentTitle} - ${h.title}');
-}
-```
-
-A page of `PlexHistoryEntry` (`historyKey`, `ratingKey`, `title`,
-`parentTitle`, `grandparentTitle`, `type`, `viewedAt`, `accountId`,
-`deviceId`, `librarySectionId`), with `totalSize` for paging. `mindate`
-and `maxdate` are Unix seconds, both inclusive. `historyItem()` reads one
-entry and `deleteHistoryEntry(historyKey:)` removes one. Past Live TV
-plays are in the history too.
-
-### Terminating a session
+Each session also tells you which player it runs on and whether the server is converting the file. The owner of the server can stop one, with a message that the user will see:
 
 ```dart
 await plex.sessions.terminate(
   sessionId: session.sessionId!,
-  reason: 'You started watching elsewhere',
+  reason: 'The server is about to restart',
 );
 ```
 
-`sessionId` is the session's own id, not the `session` of a transcode.
-The user whose playback stops sees the `reason`.
+### Playback history
+
+```dart
+final lastMonth = DateTime.now().subtract(const Duration(days: 30));
+
+final history = await plex.sessions.history(
+  mindate: lastMonth.millisecondsSinceEpoch ~/ 1000,
+  sort: const PlexSort('viewedAt').desc,
+  size: 100,
+);
+
+for (final play in history.items) {
+  print('${play.grandparentTitle}: ${play.title}');
+}
+```
+
+Dates are in seconds, not milliseconds. Pass an `accountId` to see the plays of one user only. The owner of the server is 1.
 
 ## Play queues
 
-A play queue is a queue kept on the server: the current item, what comes
-next and the shuffled order. A Plex player you cast to reuses it, and
-another device can add to it. Local playback works without one, from
-`library` and `streaming`.
+A play queue is a list of tracks that lives on the server, together with the one that is playing now. You need one if the user can move playback to another Plex player, or add tracks from a second device. If your app only plays by itself, keep the queue in your app and skip this section.
 
 ### Creating a queue
 
 ```dart
-final machineId = (await plex.server.identity()).machineIdentifier;
+final server = await plex.server.identity();
+
+String tracks(List<String> ratingKeys) => PlexPlayQueuesApi.seedFromItems(
+      machineIdentifier: server.machineIdentifier,
+      ratingKeys: ratingKeys,
+    );
 
 final queue = await plex.playQueues.create(
   type: PlexMediaType.audio,
-  uri: PlexPlayQueuesApi.seedFromItems(
-    machineIdentifier: machineId,
-    ratingKeys: const ['12345', '12346', '12347'],
-  ),
+  uri: tracks(['12345', '12346', '12347']),
 );
-final queueId = queue.id;
 ```
 
-`seedFromItems()` builds the seed URI from rating keys; a URI for one
-album or artist seeds the queue with its tracks. `key` names the first
-item to play, and an album-seeded queue shuffles only when it is set.
-`shuffle` (off) and `continuous` (on) set the queue's mode. A
-`PlexPlayQueue` carries `id`, `selectedItemId`, `shuffled`, `version`
-and its `items`.
+A queue refers to its tracks through a URI, and `seedFromItems` builds it for you. Keep `queue.id`, because every other call needs it. By default Plex may add more tracks after yours. Pass `continuous: false` if you do not want that.
 
-### Reading and editing
+### Reading and changing it
 
 ```dart
-// The queue around the current entry.
-final items = await plex.playQueues.items(
-  playQueueId: queueId,
-  center: queue.selectedItemId,
-  window: 50,
-);
-// Each entry's own id in the queue.
-final entryId = items.last.playQueueItemId!; // when items is not empty
+final entries = await plex.playQueues.items(playQueueId: queue.id);
 
-// Append, or play next.
+// Play this one next. Without playNext it goes to the end.
 await plex.playQueues.addItems(
-  playQueueId: queueId,
-  uri: PlexPlayQueuesApi.seedFromItems(
-    machineIdentifier: machineId,
-    ratingKeys: const ['99999'],
-  ),
+  playQueueId: queue.id,
+  uri: tracks(['99999']),
   playNext: true,
 );
 
-// Append every track of a Plex playlist.
-await plex.playQueues.addItems(
-  playQueueId: queueId,
-  playlistId: playlist.ratingKey,
+await plex.playQueues.removeItem(
+  playQueueId: queue.id,
+  playQueueItemId: entries.last.playQueueItemId!,
 );
-
-// Move an entry to the start (no afterPlaylistItemId), or remove it.
-await plex.playQueues.moveItem(playQueueId: queueId, playQueueItemId: entryId);
-await plex.playQueues.removeItem(playQueueId: queueId, playQueueItemId: entryId);
 ```
 
-`addItems()` takes either `uri` or `playlistId`, not both. Pass the entry
-id as `playQueueItemID` in timeline reports (see Timeline reports above).
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/next_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/next_light.svg" width="100%" alt="A play queue A to E where B is playing. addItems(uri: …) puts X at the end: A, B, C, D, E, X. With playNext: true X goes after the current one: A, B, X, C, D, E. Below, uri and playlistId, the two sources of the new items."></picture>
 
-From PMS 1.43.6 (API 1.2.5) a queue leaves out the items the account
-cannot access, so a `window` can come back shorter than asked, or empty.
-`playQueueTotalCount` and `playQueueSelectedItemOffset` (in `raw`) do not
-count them, and `selectedItemId` is `null` when the selected item is one
-of them; so can `playQueueSelectedMetadataItemID`, `playQueuePlaylistID`,
-`playQueuePlaylistTitle` and `playQueueLastAddedItemID` be absent from
-`raw`. Another account's queue answers `404` (`isNotFound`).
+The same track can be in a queue twice. That is why you remove or move an entry by its `playQueueItemId`, and not by the `ratingKey` of the track.
 
-### Shuffle, reset and clear
+When you play from a queue, add that id to your reports as `playQueueItemID`, so the server knows which entry is playing.
 
-```dart
-await plex.playQueues.shuffle(playQueueId: queueId);
-await plex.playQueues.unshuffle(playQueueId: queueId);
-await plex.playQueues.reset(playQueueId: queueId); // first item is current again
-await plex.playQueues.clear(playQueueId: queueId); // empty; the id stays valid
-```
+### Shuffling and clearing
+
+`shuffle` mixes the queue and `unshuffle` brings back the original order. `reset` makes the first entry the current one again, and `clear` empties the queue without deleting it.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/queue_dark.svg"><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/queue_light.svg" width="100%" alt="A queue A to E with C current, and what six calls leave. moveItem() gives A, E, B, C, D, removeItem() A, C, D, E, shuffle() an example random order, unshuffle() the original one, reset() makes A current, clear() empties it and keeps the id."></picture>
+
+The [PlexPlayQueuesApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexPlayQueuesApi-class.html) reference has the remaining options, such as adding a whole playlist or moving an entry.

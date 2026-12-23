@@ -1,371 +1,211 @@
 # Migrating to 0.4.0
 
-0.4.0 turns `raw` off by default, removes what 0.3 deprecated, and
-sends identical GETs in flight once. Most apps change only their reads
-of `raw`.
+You need to change your code if it reads `raw`, or if it still calls a method that 0.3 marked as deprecated. The analyzer points out both.
 
-## `raw` is off by default
+## Turn on raw if you use it
 
-`raw` is `Map<String, Object?>?` on every model, and `null` unless
-`PlexClient.keepRaw` is on. The analyzer flags every read left. Read the
-typed field where there is one; otherwise turn the map on before the
-requests whose models need it, and leave the switch alone while one is
-in flight:
+Every model had a `raw` map with the whole JSON the server sent. It took most of the memory of a large library, so it is now `null` unless you ask for it. First see if the value you need has a field of its own. If it does not, turn `raw` on when your app starts:
 
 ```dart
 PlexClient.keepRaw = true;
 ```
 
-| 0.3.3 | 0.4.0 |
-| --- | --- |
-| `item.raw['Field']` | `item.raw?['Field']`, with `keepRaw` on |
-| `expect(model.raw, …)` in a test | `PlexClient.keepRaw = true` in `setUpAll` |
-| `PlexMetadata(…, raw: {})` | leave `raw` out |
-
-The switch covers every client on the isolate and the background
-isolate a large page is parsed on, and `fromJson()` follows it too.
-The events and `PlexTranscodeDecision`, whose map the library sends
-back, keep `raw` either way.
-
-## The deprecated members are gone
-
-| 0.3.x | 0.4.0 |
-| --- | --- |
-| `plex.account.friends()`, `PlexFriend` | `plex.account.connectedUsers()`: plex.tv answers the old route `410 Gone` |
-| `plex.streaming.universalVideoUrl(…)` | `await plex.streaming.startVideoTranscode(…)` |
-| `plex.transcoder.startUrl(…)` | `plex.streaming.startVideoTranscode(…)` or `startAudioTranscode(…)` |
-
-## Identical GETs share one request
-
-A GET asked for while the same GET is in flight, with the same URL,
-headers and token, waits for that answer; each caller gets its own
-copy, and cancelling one leaves the others waiting. A GET after a write
-never joins one from before it. An app sees fewer requests; a test that
-counts them on a fake server sees one where it saw two.
-
-Pass `coalesce: false` for a GET that changes state on the server: it
-goes alone, and like a write, the GETs after it do not join one from
-before it. Or turn joining off for the whole client:
+Then allow for `null` where you read it:
 
 ```dart
-final plex = PlexClient(credentials: credentials, coalesceGets: false);
-await plex.request<Map<String, Object?>>('/path', coalesce: false);
+track.raw['musicAnalysis']  // before
+track.raw?['musicAnalysis'] // after
+```
+
+The events and `PlexTranscodeDecision` keep `raw` in any case.
+
+## Replace the methods that are gone
+
+| Before | Now |
+| :--- | :--- |
+| `plex.account.friends()` | `plex.account.connectedUsers()` |
+| `plex.streaming.universalVideoUrl()` | `await plex.streaming.startVideoTranscode()` |
+| `plex.transcoder.startUrl()` | `plex.streaming.startVideoTranscode()` or `startAudioTranscode()` |
+
+## What behaves differently
+
+When two parts of your app ask for the same thing at the same time, the client sends one request and gives both the answer. You will only notice in tests that count requests. To send each one:
+
+```dart
+PlexClient(credentials: credentials, coalesceGets: false);
 ```
 
 # Migrating to 0.3.1
 
-0.3.1 changes no signature. Three members are deprecated, two enum
-values swap their numbers, and the token stops following a request to
-another host. Most apps need nothing.
+Your code keeps building, and most apps have nothing to do. You need to act if your app stores the numbers of `PlexMetadataType`, or if it sends the token to other servers.
 
-## Deprecated
+## Check stored photo types
 
-They keep working until 0.4.0.
+The values of photos and photo albums were the wrong way round. `PlexMetadataType.photo` is now 13 and `photoAlbum` is 14, as on the server. Code that uses the names needs no change, and `allByType(type: PlexMetadataType.photo)` now returns photos instead of albums. If your app stored `photo.value` or `photoAlbum.value`, swap the stored numbers.
 
-| Deprecated | Use |
-| --- | --- |
-| `account.friends()` | Nothing replaces it: plex.tv removed the route (`410 Gone`). `account.connectedUsers()` lists the users the account shares with. |
-| `streaming.universalVideoUrl(…)` | `await streaming.startVideoTranscode(…)`, which makes the decision PMS needs before the start. |
-| `transcoder.startUrl(…)` | `streaming.startVideoTranscode(…)` or `startAudioTranscode(…)`. |
+## Send the token to other servers yourself
 
-## Photo and photo album
-
-`PlexMetadataType.photo.value` is `13` and `photoAlbum.value` is `14`:
-0.3.0 had them the other way round. Code that uses the enum values needs
-nothing; code that stored the number, or passes it by hand, does:
-
-| 0.3.0 | 0.3.1 |
-| --- | --- |
-| `PlexMetadataType.fromValue(13)` is `photoAlbum` | it is `photo` |
-| `allByType(type: PlexMetadataType.photo)` asked for albums | it asks for photos |
-
-## The token and other hosts
-
-The token goes to the connected server (its host and port) and to
-plex.tv, and nowhere else. `request()`, `requestBytes()`,
-`requestStream()` and `downloadToFile()` with a full URL to another host
-(artwork on a CDN, say) no longer carry it. To send one there, name it:
+The token goes only to the server you are connected to and to plex.tv. If you request a full URL on another host and it needs the token, add the header:
 
 ```dart
-await plex.requestStream(
-  'https://other.example/file',
+await plex.request<List<int>>(
+  'https://other.example.com/file',
+  absoluteUrl: true,
+  responseType: PlexResponseType.bytes,
   extraHeaders: {'X-Plex-Token': token},
 );
 ```
 
-A server reached through a second address (its relay while the client is
-connected to its local one) is another host too: `connectTo()` that
-address, or name the token.
+The same server at another address counts as another host. To use that address, call `connectTo()`.
 
-## Behaviour changes
+## What behaves differently
 
-- A URL builder (`library.streamUrl()`, `images.transcodeUrl()`,
-  `collections.compositeImageUrl()`, …) throws a `state` `PlexException`
-  before `connect()`; it used to answer a string starting with `null`.
-  With no token it leaves `X-Plex-Token` out instead of sending it empty.
-- An id that is empty, `.` or `..` throws an `ArgumentError` before
-  anything is sent; a call that returns a `Future` reports it through the
-  `Future`.
-- `connect()` throws a `state` error for a URL without `http://` or
-  `https://`.
-- `server.ping()` rethrows a cancellation and a `state` error; it still
-  answers `false` when the server does not.
-- `connectEventSource()` ends with a `timeout` error after 60 silent
-  seconds (PMS pings every 10); pass `idleTimeout: null` to wait forever.
-  Its frames now have their real `type`, where 0.3.0 gave `unknown`.
-- `PlexClient.close()` closes the notification streams as well.
-- `PlexHomeUser.protected` no longer counts an account password as a PIN.
+- **Errors come sooner.** `library.streamUrl()`, `images.transcodeUrl()` and the other methods that build a URL throw a `state` error before you are connected, instead of giving a URL that cannot work. `connect()` does the same for a URL without `http://` or `https://`.
+- **An empty id throws** an `ArgumentError`, before anything is sent.
+- **`server.ping()` throws when it is cancelled.** It still answers `false` when the server does not reply.
+- **`connectEventSource()` ends after 60 seconds of silence**, with a `timeout` error. From 0.3.3 it is 30. Pass `idleTimeout: null` to wait forever.
+- **`PlexClient.close()` also closes the notifications.**
+- **`PlexHomeUser.protected` means that the user has a PIN.** An account with only a password no longer counts.
+
+`account.friends()`, `streaming.universalVideoUrl()` and `transcoder.startUrl()` still work in 0.3 and are gone in 0.4.0. The chapter above has their replacements.
 
 # Migrating to 0.3.0
 
-0.3.0 needs Dart 3.10, types the answers that were still maps, types the
-sort and type parameters, and removes what 0.2 deprecated. Sign-in with a
-plex.tv JWT is new and optional: a legacy token keeps working.
+You need Dart 3.10. You need to change your code if it sorts lists, reads answers that were maps, or uses something that 0.2 marked as deprecated. The analyzer points out most of it. Your users stay signed in.
 
-## Dart 3.10
+## Replace what is gone
 
-The package needs Dart `3.10` or later. Flutter 3.38 ships Dart 3.10.
-
-## Fakes of the client
-
-`PlexClient` and the sub-APIs gained members. A fake that implements one
-must add them, or extend a mocking library's mock instead.
-
-## Removed
-
-| 0.2.x | 0.3.0 |
-| --- | --- |
+| Before | Now |
+| :--- | :--- |
 | `PlexDVRsApi` | `PlexDvrsApi` |
-| `e.isRetriable`, `type.isRetriable` | `e.isNetworkFailure`, or `e.isTransient` to include 5xx and 429 |
-| `timeline(state: 'playing', …)`, `PlexPlaybackApi.statePlaying` | `timeline(playState: PlexPlayState.playing, …)` |
-| `timeline(playQueueItemId: '7', …)` | `timeline(playQueueItemID: 7, …)` |
-| `streaming.universalAudioUrl(…)` | `await streaming.startAudioTranscode(…)` |
+| `error.isRetriable` | `error.isNetworkFailure`, or `error.isTransient` to include a busy server |
+| `timeline(state: 'playing')` | `timeline(playState: PlexPlayState.playing)` |
+| `timeline(playQueueItemId: '7')` | `timeline(playQueueItemID: 7)` |
+| `streaming.universalAudioUrl()` | `await streaming.startAudioTranscode()` |
 | `nearestToTrack(excludeParentID: 2)` | `nearestToTrack(excludeParentRatingKey: '2')` |
+| `nearestToTrack(excludeGrandparentID: 1)` | `nearestToTrack(excludeGrandparentRatingKey: '1')` |
 
-## Sort and type parameters
+## Use types instead of strings
 
-Strings that the server reads as a fixed vocabulary are typed. A value
-the package does not list is still one constructor away, since
-`PlexSort`, `PlexMediaType` and `PlexMarkerType` are extension types over
-the wire string.
-
-| 0.2.x | 0.3.0 |
-| --- | --- |
+| Before | Now |
+| :--- | :--- |
 | `sort: 'titleSort:asc'` | `sort: PlexSort.titleSort.asc` |
-| `sort: 'addedAt:desc'` | `sort: PlexSort.addedAt.desc` |
 | `sort: 'viewedAt:desc'` | `sort: const PlexSort('viewedAt').desc` |
-| `playlists.list(type: 'audio')`, `create(type: 'audio')`, `playQueues.create(type: 'audio')` | `type: PlexMediaType.audio` |
+| `type: 'audio'` for playlists and play queues | `type: PlexMediaType.audio` |
 | `addSection(type: 'artist')` | `addSection(type: PlexLibraryType.music)` |
-| `firstCharacters(type: '9')`, `collections.create(type: '9')` | `type: PlexMetadataType.album` |
+| `type: '9'` in `firstCharacters()` and `collections.create()` | `type: PlexMetadataType.album` |
 | `createMarker(type: 'intro')` | `createMarker(type: PlexMarkerType.intro)` |
-| `startAudioTranscode(protocol: 'dash')`, `universalVideoUrl(protocol: 'hls')` | `protocol: PlexStreamingProtocol.dash` |
-| `library.tags()`, `sectionCommon(sectionId: s)` | `tags(type: …)`, `sectionCommon(sectionId: s, type: …)`: the server answers 400 without a type |
+| `protocol: 'dash'` | `protocol: PlexStreamingProtocol.dash` |
 
-## Typed answers
+`library.tags()` and `sectionCommon()` now require a `type`, because the server refuses the request without it.
 
-| 0.2.x | 0.3.0 |
-| --- | --- |
-| `downloadQueue.create()`, `get()` → map | `PlexDownloadQueue` |
-| `downloadQueue.items()`, `item()` → map | `PlexDownloadQueueItem` (`status`, `error`, `decision`) |
-| `downloadQueue.itemDecision()` → map | `PlexTranscodeDecision` |
-| `downloadQueue.itemMedia()` | `itemMediaUrl()`: the route answers the file |
-| `liveTv.sessions()`, `liveSession()` → maps | `PlexMetadata` |
-| `liveTv.dvrs()`, `dvrs.get()` → maps | `PlexDvr` (`key`, `devices`) |
-| `devices.grabbers()`, `list()`, `discover()`, `add()`, `details()`, `channels()` → maps | `PlexMediaGrabber`, `PlexTunerDevice`, `PlexDeviceChannel` |
-| `subscriptions.list()`, `get()`, `create()`, `template()` → maps | `PlexMediaSubscription` |
-| `subscriptions.scheduledRecordings()` → map | `PlexMediaGrabOperation` |
-| `epg.*` → maps | `PlexEpgCountry`, `PlexEpgLanguage`, `PlexLineup`, `PlexEpgChannel`, `PlexChannelMapping` |
-| `library.tags()`, `matches()`, `person()` → maps | `PlexTag`, `PlexMetadata`, `PlexPerson` |
-| `library.sectionDetails()` → map | `PlexSectionDetails` (`views`) |
-| `playlists.generators()` → maps, `generators.first['id']` | `PlexPlayQueueGenerator`, `generators.first.id` |
-| `updater.status()` → map | `PlexUpdaterStatus` |
-| `server.securityResources()`, `backgroundTasks()` → maps | `PlexSecurityResource`, `PlexTranscodeJob` |
-| `providers.list()`, `add()` → map | `PlexMediaProvider` |
-| `streaming.lyrics()` → `String?` | `PlexLyrics?`: `.text` for the old string, `.lines` for the LRC lines |
+## Rename ids and bitrates
 
-Each model keeps its entry in `raw`.
+| Before | Now |
+| :--- | :--- |
+| `downloadQueue.items(queueId: '1')` | `downloadQueue.items(queueId: 1)`, and `itemId` is a number too |
+| `downloadQueue.itemMedia()` | `downloadQueue.itemMediaUrl()` |
+| `playlists.generatorItems(generatorId: '4')`, `reprocessGenerator()` | `generatorId: 4` |
+| `maxBitrateKbps:` in `startAudioTranscode()` and `musicProfileExtra()` | `maxAudioBitrateKbps:` |
+| `videoBitrate:` and `audioBitrate:` in `universalVideoUrl()` | `maxVideoBitrateKbps:` and `maxAudioBitrateKbps:`. The method is gone in 0.4.0: use `startVideoTranscode()` |
 
-A lookup returns `null` when the answer holds nothing, and a create
-throws a `parse` error (`subscriptions.create()` returns `null` too):
+## Read models instead of maps
 
-| 0.2.x | 0.3.0 |
-| --- | --- |
-| `subscriptions.get()`, `create()` → map | `PlexMediaSubscription?` |
-| `devices.details()` → map | `PlexTunerDevice?` |
-| `dvrs.get()` → map | `PlexDvr?` |
-| `downloadQueue.get()`, `item()` → map | `PlexDownloadQueue?`, `PlexDownloadQueueItem?` |
-| `liveTv.liveSession()` → map | `PlexMetadata?` |
-| `library.person()` → map | `PlexPerson?` |
-
-The maps the package still returns
-(`autocomplete()`, `sectionCommon()`, `sectionPreferences()`,
-`streamLoudness()` and a few other admin reads) are unchanged.
-
-## Ids and bitrates
-
-| 0.2.x | 0.3.0 |
-| --- | --- |
-| `downloadQueue.items(queueId: '1')`, `remove(queueId: '1', itemId: '2')` | `queueId: 1`, `itemId: 2`: the ids are `int`, as `PlexDownloadQueue.id` is |
-| `playlists.generatorItems(generatorId: '4')`, `reprocessGenerator(generatorId: '4', …)` | `generatorId: generator.id` (an `int`) |
-| `startAudioTranscode(maxBitrateKbps: 128)`, `musicProfileExtra(maxBitrateKbps: 128, …)` | `maxAudioBitrateKbps: 128` |
-| `universalVideoUrl(videoBitrate: 8000, audioBitrate: 256)` | `maxVideoBitrateKbps: 8000, maxAudioBitrateKbps: 256` |
-
-## plex.tv calls and tokens
-
-`account.tokenDetails()` and `connectedUsers()` ask plex.tv now; the
-server routes they called answered nothing useful.
-
-| 0.2.x | 0.3.0 |
-| --- | --- |
-| `account.tokenDetails()` → map of the server | `PlexUser` the server token belongs to |
-| `account.connectedUsers()` → maps of the server | `PlexAccountUser`, with the servers shared |
-
-`connect(url, accessToken: t)` used to replace the only token, so plex.tv
-calls afterwards carried the server's token. The token it replaces is now
-kept as `accountToken` and plex.tv calls send it. Code that relied on the
-old behaviour sets it apart with `setAccountToken()`. `clearSession()`
-also drops the account token and any JWT session.
-
-## New error type
-
-`PlexErrorType.passRequired` is new: a refusal of remote video playback
-for want of a Plex Pass or Remote Watch Pass. It is not an auth error. A
-`switch` over `PlexErrorType` must handle it. `498` (plex.tv's "token
-expired") is an `auth` error.
-
-`PlexException.path` and `message` show `REDACTED` for the value of an
-`X-Plex-Token`, `deviceJWT` or `pin` query parameter. Code that read the
-token back from an exception's path reads it from the client instead.
-
-## Moving to JWT sign-in (optional)
-
-A legacy token keeps working. To move an existing sign-in to the 7-day
-JWT that the client refreshes on its own:
+The methods of `downloadQueue`, `liveTv`, `dvrs`, `devices`, `subscriptions`, `epg`, `updater` and `providers` now return models. So do `library.tags()`, `matches()`, `person()` and `sectionDetails()`, `playlists.generators()`, `server.securityResources()` and `backgroundTasks()`. Replace the key with the field:
 
 ```dart
-final key = await PlexDeviceKey.generate();
-await plex.account.registerJwtKey(key: key, token: legacyToken);
-await plex.useJwt(PlexJwtSession(key: key, onChanged: persist));
+final id = generators.first['id']; // before
+final id = generators.first.id;    // after
 ```
 
-New sign-ins use `createJwtPin()` and `pollJwtPin()` instead of
-`createPin()` and `pollPin()`. See the Client and sign-in topic.
+For a value without a field, read `raw`. From 0.4.0 you have to turn it on.
 
-## Connecting
+`streaming.lyrics()` returns `PlexLyrics` instead of a string: read `.text` for the whole text, or `.lines` for the timed lines.
 
-`bestConnection()` keeps its name and now follows `rankedConnections()`
-(local, remote, relay; HTTPS before HTTP; IPv4 before IPv6), still without
-checking that the connection answers. `connectToResource()` checks:
+These now give `null` when the server has nothing to return: `subscriptions.get()` and `create()`, `devices.details()`, `dvrs.get()`, `downloadQueue.get()` and `item()`, `liveTv.liveSession()` and `library.person()`.
 
-| 0.2.x | 0.3.0 |
-| --- | --- |
-| `plex.connect(server.bestConnection()!.uri, accessToken: server.accessToken)` | `await plex.connectToResource(server)` |
+## Handle the new error
+
+`PlexErrorType.passRequired` means that playback was refused because it needs a Plex Pass or a Remote Watch Pass. A `switch` over `PlexErrorType` needs a case for it.
+
+## Check calls to plex.tv
+
+- `account.tokenDetails()` returns a `PlexUser`, and `account.connectedUsers()` a list of `PlexAccountUser`. Both now ask plex.tv.
+- `connect(accessToken:)` used to replace your only token. Now the client keeps the token it had for plex.tv, as `accountToken`. To use another one, call `setAccountToken()`.
+- `clearSession()` forgets the account token too.
+
+## What behaves differently
+
+- **`bestConnection()` has a fixed order.** Local addresses come first, then remote ones, then the relay. It does not check that the address answers. `await plex.connectToResource(server)` does, and is the better choice.
+- **Error messages show `REDACTED`** in place of your tokens.
+
+If your tests have a class that implements `PlexClient` or one of the sub-APIs, add the new members.
+
+You can also move to the new sign-in, whose token the client renews by itself. This is optional, and the [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) guide explains it.
 
 # Migrating to 0.2.0
 
-0.2.0 replaces Dio with `package:http`, names every id, and returns typed
-models where 0.1 returned maps. Most apps need the first three sections.
+Every app has something to change: ids are now named parameters. The analyzer points out almost all of it.
 
-## The transport is package:http
+## Replace Dio
 
-`PlexClient` takes any `http.Client`, or none for the default `dart:io`
-one. Dio types are gone from the API.
+The package now uses `package:http`. If you never passed a `Dio` and never caught its errors, go on to the next section.
 
-| 0.1.x | 0.2.0 |
-| --- | --- |
-| `PlexClient(credentials: c, dio: myDio)` | `PlexClient(credentials: c, httpClient: myClient)` |
-| Dio's `Response<T>`, `ResponseType`, `CancelToken` | `PlexResponse<T>`, `PlexResponseType`, `PlexCancelToken` |
+| Before | Now |
+| :--- | :--- |
+| `PlexClient(dio: myDio)` | `PlexClient(httpClient: myClient)` |
+| `Response<T>`, `ResponseType`, `CancelToken` | `PlexResponse<T>`, `PlexResponseType`, `PlexCancelToken` |
 | `on DioException`, `PlexException.fromDio` | `on PlexException` |
 | `plex.fetchBytes(url)` | `plex.requestBytes(url)` |
-| `e.isRetriable` | `e.isNetworkFailure`, or `e.isTransient` to include 5xx and 429 |
 
-`res.data` keeps its shape: `plex.get<Map<String, Object?>>(path)` returns
-a `PlexResponse<Map<String, Object?>>`.
+In tests, pass a `MockClient` from `package:http/testing.dart` where you had an `HttpClientAdapter`.
 
-Tests that injected a Dio `HttpClientAdapter` inject an `http.Client`
-instead (`MockClient` from `package:http/testing.dart`, or a `BaseClient`
-subclass) and read `request.url`.
+## Name every id
 
-To cancel what a page started, use a view of the client:
+| Before | Now |
+| :--- | :--- |
+| `library.item(key)` | `library.item(ratingKey: key)` |
+| `library.children(key)` | `library.children(ratingKey: key)` |
+| `playlists.items(id)` | `playlists.items(playlistId: id)` |
+| `playlists.delete(id)` | `playlists.delete(playlistId: id)` |
+| `playback.scrobble(key)` | `playback.scrobble(ratingKey: key)` |
+| `streaming.stopUniversal(session)` | `streaming.stopUniversal(session: session)` |
+| `playQueues.clear(id)` | `playQueues.clear(playQueueId: id)` |
+| `account.pollPin(id)` | `account.pollPin(id: id)` |
+| `preferences.byId(id)` | `preferences.byId(id: id)`, which gives `null` for an unknown id |
 
-```dart
-final token = PlexCancelToken();
-final page = plex.withCancelToken(token);
-final albums = await page.library.children(ratingKey: artistKey);
-token.cancel(); // every pending call of the view fails with isCancelled
-```
+The same goes forevery other method. Only `preferences.set()` and `library.matches()` still take their map without a name.
 
-## Every id is a named parameter
+## Read models instead of maps
 
-Ids were positional in some methods and named in others. All are named.
-
-| 0.1.x | 0.2.0 |
-| --- | --- |
-| `plex.library.item(key)` | `plex.library.item(ratingKey: key)` |
-| `plex.library.children(key)` | `plex.library.children(ratingKey: key)` |
-| `plex.playlists.items(id)`, `delete(id)` | `plex.playlists.items(playlistId: id)`, `delete(playlistId: id)` |
-| `plex.playback.scrobble(key)` | `plex.playback.scrobble(ratingKey: key)` |
-| `plex.streaming.stopUniversal(session)` | `plex.streaming.stopUniversal(session: session)` |
-| `plex.playQueues.clear(id)` | `plex.playQueues.clear(playQueueId: id)` |
-| `plex.account.pollPin(id)` | `plex.account.pollPin(id: id)` |
-
-The analyzer names every call to change. `preferences.set(values)` and
-`library.matches(filters)` keep their positional map.
-
-## Typed answers
-
-| 0.1.x | 0.2.0 |
-| --- | --- |
-| `(await plex.server.identity())['machineIdentifier']` | `(await plex.server.identity()).machineIdentifier` |
-| `server.info()` → map | `PlexServerInfo` |
-| `sessions.history()` → `List<Map>` | `PlexMediaContainer<PlexHistoryEntry>`: `.items`, `.totalSize` |
-| `activities.list()`, `butler.tasks()`, `preferences.all()` → maps | `PlexActivity`, `PlexButlerTask`, `PlexSetting` |
-| `preferences.byId(id)` | `preferences.byId(id: id)`, `null` for an unknown id |
-| `container.raw['Metadata']` | `container.items`: `raw` holds the envelope's other fields |
+| Before | Now |
+| :--- | :--- |
+| `(await server.identity())['machineIdentifier']` | `(await server.identity()).machineIdentifier` |
+| `container.raw['Metadata']` | `container.items` |
 | `metadata.raw['Role']` | `metadata.roles` |
 | `metadata.raw['playlistItemID']` | `metadata.playlistItemId` |
 
-Each model keeps the server's map in `raw`. Maps and lists the API exposes
-are `Object?` instead of `dynamic`: `raw['a']['b']` becomes
-`(raw['a'] as Map<String, Object?>)['b']`.
+`server.info()`, `activities.list()`, `butler.tasks()` and `preferences.all()` return models in the same way. `sessions.history()` gives a `PlexMediaContainer`: go through its `.items`.
 
-## Final classes
+The maps that are left hold `Object?` instead of `dynamic`, so a nested value needs a cast: `(raw['a'] as Map<String, Object?>)['b']`.
 
-Models, `PlexException`, `PlexCredentials`, `PlexFilter`,
-`PlexNotification` and `PlexTranscodeDecision` are `final`: build a model
-with its `fromJson` instead of extending it. `PlexClient` and the sub-APIs
-stay open but gained members (`close`, `withCancelToken`,
-`requestStream`, new methods), so a fake that implements one must add
-them, or use `noSuchMethod`.
+## Send the duration with every report
 
-## Playback reporting and streaming
+`playback.timeline()` throws an `ArgumentError` for a duration of zero or less, because the server never counts such a play. While you do not know the duration yet, send no report.
 
-| 0.1.x | 0.2.0 |
-| --- | --- |
-| `timeline(state: 'playing', …)` | `timeline(playState: PlexPlayState.playing, …)` |
-| `timeline(playQueueItemId: '7', …)` | `timeline(playQueueItemID: 7, …)` |
-| `streaming.universalAudioUrl(…)` | `await streaming.startAudioTranscode(…)`: `.url`, `.decision`, `.session` |
-| `nearestToTrack(excludeParentID: int.parse(key))` | `nearestToTrack(excludeParentRatingKey: key)` |
-| `library.autocomplete(sectionId: s, fieldQuery: q)` | `library.autocomplete(sectionId: s, type: PlexMetadataType.track, fieldQuery: q)` |
-| `PlexDVRsApi` | `PlexDvrsApi` |
+## Add the parameters that are missing
 
-The old forms of the first four, and `PlexDVRsApi`, still work and are
-deprecated.
+| Before | Now |
+| :--- | :--- |
+| `library.autocomplete(sectionId: id, fieldQuery: text)` | Add `type: PlexMetadataType.track` |
+| `playlists.items(playlistId: id, start: 100)` | Add `size: 100`. The same goes for `library.children()` and `allLeaves()` |
 
-## Behavior changes
+## What behaves differently
 
-- `timeline()` throws `ArgumentError` for a duration of zero or less: the
-  server never counts a play reported without its length. Send the real
-  duration, or no report while it is unknown.
-- `playlists.items()`, `library.children()` and `allLeaves()` throw
-  `ArgumentError` for a `start` without a `size`: the server ignores a
-  start alone and answers the whole list.
-- `streaming.stopUniversal()` returns normally when the session is
-  already gone.
-- `scrobble()`, `unscrobble()`, `rate()` and `setFavorite()` are sent as
-  `PUT`.
-- In `request()`, an empty answer without a JSON content type is `null`,
-  not `""`; a `List<int>` body is sent as bytes; query values that are not
-  strings are form-encoded.
-- The wait for the response headers is bounded by `connectTimeout` plus
-  `receiveTimeout`. An injected client brings its own connect timeout.
+- **`streaming.stopUniversal()` does not fail** when the session is already gone.
+- **`request()` gives `null` for an empty answer**, instead of an empty string.
+- **Models are `final`.** Create them with `fromJson` instead of extending them.
+
+If your tests have a class that implements `PlexClient` or one of the sub-APIs, add the new members.
+
+`isRetriable`, `universalAudioUrl()`, `PlexDVRsApi`, `timeline(state:)` and the old parameters of `nearestToTrack()` still work in 0.2 and are gone in 0.3.0. The chapter above has their replacements.
