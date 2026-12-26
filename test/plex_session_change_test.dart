@@ -303,6 +303,16 @@ void main() {
       await alice;
     });
 
+    test('a GET sent with coalesce: false is still renewed: the server '
+        'refused it without doing anything', () async {
+      connection.renewal.renewer = (_) async => 'alice-2';
+      respond = (request, token) =>
+          token == 'alice' ? status(request, 401) : sayWho(request, token);
+      final res = await connection.request<Object>('/me', coalesce: false);
+      expect(res.data, {'user': 'alice-2'});
+      expect(seen, ['alice /me', 'alice-2 /me']);
+    });
+
     test(
       'is not a change of user: other requests are still repeated',
       () async {
