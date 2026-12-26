@@ -115,12 +115,13 @@ void main() {
   late _Pms a;
   late _Pms b;
   late PlexClient plex;
+  late http.Client net;
 
   setUp(() async {
     old = await _Pms.start('old');
     a = await _Pms.start('a');
     b = await _Pms.start('b');
-    final net = _Net();
+    net = _Net();
     plex = PlexClient(credentials: testCredentials, httpClient: net)
       ..connect(old.url, accessToken: 'old-token');
     addTearDown(net.close);
@@ -459,6 +460,31 @@ void main() {
       );
       expect(a.asked.map((r) => r.$2), [null, 'server-token', 'fresh']);
       expectUntouched();
+    });
+
+    test("never with the token of the renewal another user's request "
+        'waits for', () async {
+      old.accepts = 'alice-fresh';
+      a.accepts = 'bob-fresh';
+      final gate = Completer<void>();
+      final renewing = Completer<void>();
+      plex = PlexClient(credentials: testCredentials, httpClient: net)
+        ..connect(old.url, accessToken: 'alice')
+        ..tokenRenewer = (token) async {
+          if (token == 'alice') {
+            renewing.complete();
+            await gate.future;
+          }
+          return '$token-fresh';
+        };
+      final alices = plex.request<Object>('/hers');
+      await renewing.future;
+      final connecting = plex.connectToResource(a.resource(token: 'bob'));
+      Timer(const Duration(milliseconds: 100), gate.complete);
+      await connecting;
+      expect(plex.token, 'bob-fresh');
+      expect(a.asked.map((r) => r.$2), isNot(contains('alice-fresh')));
+      await alices.then<void>((_) {}, onError: (Object _) {});
     });
 
     test('a renewer that never ends does not hold the next server', () async {

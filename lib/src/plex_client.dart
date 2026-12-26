@@ -34,6 +34,7 @@ import 'api/plex_subscriptions_api.dart';
 import 'api/plex_transcoder_api.dart';
 import 'api/plex_ultra_blur_api.dart';
 import 'api/plex_updater_api.dart';
+import 'plex_client_session.dart';
 import 'plex_connecting.dart';
 import 'plex_connection.dart';
 import 'plex_credentials.dart';
@@ -197,7 +198,9 @@ class PlexClient {
   ///
   /// [connectTimeout] bounds the handshake (on the default client) and,
   /// together with [receiveTimeout], the wait for the response headers.
-  /// [receiveTimeout] also bounds every pause in a response body.
+  /// That wait includes sending the body: an upload that takes longer
+  /// fails with a timeout. [receiveTimeout] also bounds every pause in a
+  /// response body.
   ///
   /// [maxConnectionsPerHost] caps the sockets the default client opens to
   /// one server; `null`, the default, sets no cap. About 16 spares a grid
@@ -252,6 +255,7 @@ class PlexClient {
          retryPolicy: retryPolicy,
        ),
        _state = PlexSessionState() {
+    registerConnection(this, _http);
     _http.renewal.renewer = tokenRenewer;
     notifications = PlexNotificationsApi(_http, connector: webSocketConnector);
   }
@@ -259,6 +263,7 @@ class PlexClient {
   PlexClient._scoped(PlexClient parent, PlexCancelToken token)
     : _http = PlexConnection.scoped(parent._http, token),
       _state = parent._state {
+    registerConnection(this, _http);
     notifications = parent.notifications;
   }
 
@@ -363,7 +368,12 @@ class PlexClient {
 
   Future<String?> _renewJwt(String? rejected) async {
     final session = _state.jwt;
-    if (session == null || rejected != session.token?.token) return null;
+    if (session == null || rejected == null) return null;
+    final current = session.token?.token;
+    if (current != rejected) {
+      // A resource fetched before the last refresh still has that token.
+      return session.replaced(rejected) ? current : null;
+    }
     final fresh = await session.refresh(account);
     if (_state.accountToken == rejected) _state.accountToken = fresh.token;
     return fresh.token;
@@ -404,23 +414,29 @@ class PlexClient {
     _connect(connection.uri, accessToken, connection);
   }
 
+  /// [accepted] is the newer token of the same user that the server took
+  /// in place of [accessToken], if any.
   void _connect(
     String baseUrl,
     String? accessToken,
-    PlexServerConnection? connection,
-  ) {
+    PlexServerConnection? connection, {
+    String? accepted,
+  }) {
     checkToken(accessToken);
     _http.baseUrl = PlexServerConnection.bracketIpv6(baseUrl);
     _endConnecting();
     _state.connection = connection;
-    if (accessToken == null) return;
+    final next = accepted ?? accessToken;
     final previous = _http.token;
-    if (_state.accountToken == null &&
-        previous != null &&
-        previous != accessToken) {
+    if (next == null || next == previous) return;
+    if (accessToken == null || accessToken == previous) {
+      _http.renewToken(next);
+      return;
+    }
+    if (_state.accountToken == null && previous != null) {
       _state.accountToken = previous;
     }
-    _http.token = accessToken;
+    _http.token = next;
   }
 
   /// Connect to [resource] (from [PlexAccountApi.fetchResources]) through
@@ -514,8 +530,12 @@ class PlexClient {
           : tried;
       attempt.check();
       _state.connecting = null;
-      _connect(picked.uri, given, picked);
-      if (accepted != tried) _http.token = accepted;
+      _connect(
+        picked.uri,
+        given,
+        picked,
+        accepted: accepted == tried ? null : accepted,
+      );
       return picked;
     } finally {
       if (identical(_state.connecting, attempt)) _state.connecting = null;
@@ -533,11 +553,13 @@ class PlexClient {
   ) async {
     // Stands for the connection the client may move to: the renewal reads
     // the refused token from it and writes the new one there. It sends
-    // nothing itself.
+    // nothing itself. Its renewal is its own, so that it never waits for,
+    // and takes, the token renewed for a request of the client's user.
     final candidate = PlexConnection(credentials: credentials)
       ..baseUrl = picked.uri
       ..token = token;
-    Future<void> tryToken() => _http.renewal.guard(
+    candidate.renewal.renewer = tokenRenewer;
+    Future<void> tryToken() => candidate.renewal.guard(
       candidate,
       null,
       () => http.request<Object>(

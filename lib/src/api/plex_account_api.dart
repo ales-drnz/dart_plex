@@ -170,7 +170,7 @@ class PlexAccountApi
 
   void _replaceToken(String? old, String fresh) {
     if (_state.accountToken == old) _state.accountToken = fresh;
-    if (_http.token == old) _http.token = fresh;
+    if (_http.token == old) _http.renewToken(fresh);
   }
 }
 

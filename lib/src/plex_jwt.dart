@@ -11,6 +11,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/dart.dart';
+import 'package:meta/meta.dart';
 
 import 'api/plex_account_api.dart';
 import 'parsing/plex_json.dart';
@@ -303,6 +304,9 @@ final class PlexJwtSession {
 
   PlexJwt? _token;
 
+  /// The token before the last [updateToken].
+  String? _replaced;
+
   /// Whether [_token] was received in this run (a refresh or
   /// [updateToken]), so that its local receipt time is known.
   bool _received = false;
@@ -379,10 +383,16 @@ final class PlexJwtSession {
 
   /// Replaces the token (after a PIN sign-in, say) and calls [onChanged].
   void updateToken(PlexJwt token) {
+    final old = _token?.token;
+    if (old != token.token) _replaced = old;
     _token = token;
     _received = true;
     onChanged?.call(this);
   }
+
+  /// Whether [token] is the one this session held before its current one.
+  @internal
+  bool replaced(String token) => token == _replaced;
 
   /// Refreshes the token through [account], once even when several
   /// callers ask at the same time.

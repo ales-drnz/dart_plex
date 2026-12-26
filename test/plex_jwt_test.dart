@@ -2,10 +2,13 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/src/plex_session_state.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
@@ -275,6 +278,17 @@ void main() {
       plex = PlexClient(credentials: testCredentials, httpClient: adapter);
     });
 
+    PlexResource resource(String token) => PlexResource.fromJson({
+      'name': 'S',
+      'provides': 'server',
+      'clientIdentifier': 'S',
+      'accessToken': token,
+      'owned': true,
+      'connections': [
+        {'uri': 'http://10.0.0.2:32400', 'protocol': 'http', 'local': true},
+      ],
+    });
+
     test('createJwtPin posts the public JWK with strong: true', () async {
       final pin = await plex.account.createJwtPin(key: key);
       final r = adapter.last!;
@@ -450,6 +464,80 @@ void main() {
       expect(adapter.last!.headers['X-Plex-Token'], fresh);
     });
 
+    test('a refresh made by a plex.tv call is not a change of user: a '
+        'request the server refuses meanwhile is sent again', () async {
+      final old = _jwt({
+        'exp': _epoch(DateTime.now().toUtc().subtract(const Duration(days: 1))),
+      });
+      final asked = Completer<void>();
+      final refuse = Completer<void>();
+      final tokens = <String?>[];
+      final client = PlexClient(
+        credentials: testCredentials,
+        httpClient: MockClient((r) async {
+          http.Response json(Object? body) => http.Response(
+            jsonEncode(body),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+          if (r.url.host == '10.0.0.2') {
+            tokens.add(r.headers['X-Plex-Token']);
+            if (r.headers['X-Plex-Token'] == fresh) return json({'ok': true});
+            asked.complete();
+            await refuse.future;
+            return http.Response('', 401);
+          }
+          return json(switch (r.url.path) {
+            '/api/v2/auth/nonce' => {'nonce': 'x'},
+            '/api/v2/auth/token' => {'auth_token': fresh},
+            _ => {'id': 1, 'username': 'me'},
+          });
+        }),
+      );
+      final session = PlexJwtSession(key: key, token: PlexJwt.parse(fresh));
+      await client.useJwt(session);
+      session.updateToken(PlexJwt.parse(old));
+      client
+        ..setAccountToken(old)
+        ..connect('http://10.0.0.2:32400', accessToken: old);
+
+      final answer = client.request<Object>('/');
+      await asked.future;
+      await client.account.currentUser();
+      refuse.complete();
+
+      expect((await answer).data, {'ok': true});
+      expect(tokens, [old, fresh]);
+    });
+
+    test('connectToResource with a token the session has replaced '
+        'since', () async {
+      final session = PlexJwtSession(key: key, token: PlexJwt.parse(fresh));
+      await plex.useJwt(session);
+      final newer = _jwt({
+        'exp': _epoch(DateTime.now().toUtc().add(const Duration(days: 7))),
+        'n': 5,
+      });
+      // The resource was fetched before the refresh.
+      session.updateToken(PlexJwt.parse(newer));
+      adapter.respond = (r) => switch (r.uri.path) {
+        '/identity' => CannedResponse.json({
+          'MediaContainer': {'machineIdentifier': 'S'},
+        }),
+        _ =>
+          r.headers['X-Plex-Token'] == newer
+              ? CannedResponse.json(const <String, Object?>{})
+              : CannedResponse(401, const []),
+      };
+      await plex.connectToResource(resource(fresh));
+      expect(plex.token, newer);
+      expect(
+        adapter.requests.where((r) => r.uri.host == 'plex.tv'),
+        isEmpty,
+        reason: 'neither a refresh nor the list of devices is needed',
+      );
+    });
+
     test('connectToResource renews a JWT the server refuses', () async {
       final session = PlexJwtSession(key: key, token: PlexJwt.parse(fresh));
       await plex.useJwt(session);
@@ -468,18 +556,7 @@ void main() {
               ? CannedResponse.json(const <String, Object?>{})
               : CannedResponse(401, const []),
       };
-      await plex.connectToResource(
-        PlexResource.fromJson({
-          'name': 'S',
-          'provides': 'server',
-          'clientIdentifier': 'S',
-          'accessToken': fresh,
-          'owned': true,
-          'connections': [
-            {'uri': 'http://10.0.0.2:32400', 'protocol': 'http', 'local': true},
-          ],
-        }),
-      );
+      await plex.connectToResource(resource(fresh));
       expect(plex.baseUrl, 'http://10.0.0.2:32400');
       expect(plex.token, renewed);
       expect(plex.accountToken, renewed);
