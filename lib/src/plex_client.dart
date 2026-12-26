@@ -34,6 +34,7 @@ import 'api/plex_subscriptions_api.dart';
 import 'api/plex_transcoder_api.dart';
 import 'api/plex_ultra_blur_api.dart';
 import 'api/plex_updater_api.dart';
+import 'plex_connecting.dart';
 import 'plex_connection.dart';
 import 'plex_credentials.dart';
 import 'plex_error_type.dart';
@@ -42,6 +43,7 @@ import 'plex_header_value.dart';
 import 'plex_jwt.dart';
 import 'plex_models.dart';
 import 'plex_session_state.dart';
+import 'plex_token_renewal.dart';
 import 'transport/plex_cancel_token.dart';
 import 'transport/plex_response.dart';
 import 'transport/plex_retry_policy.dart';
@@ -371,6 +373,12 @@ class PlexClient {
   ///
   /// [baseUrl] may hold an IPv6 literal in brackets
   /// (`http://[2001:db8::2]:32400`).
+  ///
+  /// A [connectToResource] still in progress ends with
+  /// [PlexErrorType.cancelled]. Throws a [PlexException] of type
+  /// [PlexErrorType.state], and changes nothing, when [baseUrl] is not an
+  /// `http` or `https` URL or [accessToken] cannot be sent (see
+  /// [setToken]).
   void connect(String baseUrl, {String? accessToken}) {
     _connect(baseUrl, accessToken, null);
   }
@@ -388,6 +396,7 @@ class PlexClient {
   ) {
     checkToken(accessToken);
     _http.baseUrl = PlexServerConnection.bracketIpv6(baseUrl);
+    _endConnecting();
     _state.connection = connection;
     if (accessToken == null) return;
     final previous = _http.token;
@@ -413,71 +422,158 @@ class PlexClient {
   /// For an owned server the resource's token can be the account's JWT;
   /// [useJwt] then renews it on the server too.
   ///
-  /// Throws a [PlexException] of type [PlexErrorType.connection] when no
-  /// connection answers, and the server's error when no token works. On
-  /// a failure the client keeps its previous server, connection and
+  /// The client moves to the server only at the end: until then, and
+  /// after a failure, it keeps its previous server, connection and
   /// tokens.
+  ///
+  /// Calls that overlap: one for the server already being connected, with
+  /// the same token, shares that attempt and its result. One for another
+  /// server takes its place, and so do [connect], [connectTo],
+  /// [clearSession], [disconnect] and [close]: the earlier call then ends
+  /// with [PlexErrorType.cancelled], which is safe to ignore.
+  ///
+  /// Throws a [PlexException] of type [PlexErrorType.connection] when no
+  /// connection answers, and the server's error when no token works.
   Future<PlexServerConnection> connectToResource(
     PlexResource resource, {
     Duration timeout = const Duration(seconds: 10),
     Duration? grace = const Duration(milliseconds: 400),
     bool verifyToken = true,
   }) async {
-    final picked = await account.findConnection(
-      resource,
-      timeout: timeout,
-      grace: grace,
-    );
-    if (picked == null) {
-      throw PlexException(
-        'No connection of "${resource.name}" answered within $timeout',
-        type: PlexErrorType.connection,
+    checkToken(resource.accessToken);
+    final caller = _http.scopeToken;
+    if (caller != null && caller.isCancelled) {
+      throw const PlexException(
+        'Request cancelled',
+        type: PlexErrorType.cancelled,
       );
     }
-    final baseUrl = _http.baseUrl;
-    final token = _http.token;
-    final accountToken = _state.accountToken;
-    final connection = _state.connection;
-    connectTo(
-      picked,
-      accessToken: resource.accessToken.isEmpty ? null : resource.accessToken,
+    final running = _state.connecting;
+    // A token renewer that connects must not wait for the attempt that
+    // waits for it.
+    if (running != null &&
+        !PlexTokenRenewal.isRenewing &&
+        running.serves(resource, verifyToken: verifyToken)) {
+      return running.join(caller);
+    }
+    _endConnecting();
+    final started = _state.connecting = PlexConnecting(
+      resource,
+      (attempt) => _reach(attempt, timeout, grace),
+      verifiesToken: verifyToken,
     );
-    if (!verifyToken) return picked;
+    return started.join(caller);
+  }
+
+  /// Ends the [connectToResource] in progress, if any.
+  void _endConnecting() {
+    final running = _state.connecting;
+    _state.connecting = null;
+    running?.token.cancel();
+  }
+
+  /// The work of [connectToResource]: finds a connection, tries the token
+  /// and only then moves the client.
+  Future<PlexServerConnection> _reach(
+    PlexConnecting attempt,
+    Duration timeout,
+    Duration? grace,
+  ) async {
+    final resource = attempt.resource;
+    final http = PlexConnection.scoped(_http, attempt.token);
+    try {
+      final picked = await PlexAccountApi(
+        http,
+        state: _state,
+      ).findConnection(resource, timeout: timeout, grace: grace);
+      if (picked == null) {
+        throw PlexException(
+          'No connection of "${resource.name}" answered within $timeout',
+          type: PlexErrorType.connection,
+        );
+      }
+      final given = resource.accessToken.isEmpty ? null : resource.accessToken;
+      final tried = given ?? _http.token;
+      final accepted = attempt.verifiesToken
+          ? await _acceptedToken(http, picked, resource, tried)
+          : tried;
+      attempt.check();
+      _state.connecting = null;
+      _connect(picked.uri, given, picked);
+      if (accepted != tried) _http.token = accepted;
+      return picked;
+    } finally {
+      if (identical(_state.connecting, attempt)) _state.connecting = null;
+    }
+  }
+
+  /// The token the server at [picked] accepts: [token], what the
+  /// [tokenRenewer] makes of it, or the one plex.tv lists for the server.
+  /// Changes nothing on the client.
+  Future<String?> _acceptedToken(
+    PlexConnection http,
+    PlexServerConnection picked,
+    PlexResource resource,
+    String? token,
+  ) async {
+    // Stands for the connection the client may move to: the renewal reads
+    // the refused token from it and writes the new one there. It sends
+    // nothing itself.
+    final candidate = PlexConnection(credentials: credentials)
+      ..baseUrl = picked.uri
+      ..token = token;
+    Future<void> tryToken() => _http.renewal.guard(
+      candidate,
+      null,
+      () => http.request<Object>(
+        '${candidate.baseUrl}/',
+        absoluteUrl: true,
+        extraHeaders: {'X-Plex-Token': candidate.token ?? ''},
+      ),
+    )();
     try {
       try {
-        await _http.request<Object>('/');
+        await tryToken();
       } on PlexException catch (e) {
         if (e.statusCode != 401) rethrow;
-        final fallback = await account.serverTokenFromDevices(
-          resource.clientIdentifier,
-        );
-        if (fallback == null || fallback == _http.token) rethrow;
-        _http.token = fallback;
-        await _http.request<Object>('/');
+        // With no token of its own the client asks plex.tv with the one
+        // under test.
+        final state = accountToken == null
+            ? (PlexSessionState()..accountToken = candidate.token)
+            : _state;
+        final fallback = await PlexAccountApi(
+          http,
+          state: state,
+        ).serverTokenFromDevices(resource.clientIdentifier);
+        if (fallback == null || fallback == candidate.token) rethrow;
+        checkToken(fallback);
+        candidate.token = fallback;
+        await tryToken();
       }
-    } catch (_) {
-      _http.baseUrl = baseUrl;
-      _http.token = token;
-      _state.accountToken = accountToken;
-      _state.connection = connection;
-      rethrow;
+      return candidate.token;
+    } finally {
+      candidate.close();
     }
-    return picked;
   }
 
   /// Clear the server token, the account token and any JWT session while
   /// keeping the base URL, so the client stays pointed at the same PMS but
   /// unauthenticated.
   ///
+  /// A [connectToResource] still in progress ends with
+  /// [PlexErrorType.cancelled].
+  ///
   /// Mirrors `JellyfinClient.clearSession()`.
   void clearSession() {
+    _endConnecting();
     _http.token = null;
     _state.accountToken = null;
     if (_state.jwt != null) _http.renewal.renewer = null;
     _state.jwt = null;
   }
 
-  /// Drop the tokens and the base URL.
+  /// Drop the tokens and the base URL. A [connectToResource] still in
+  /// progress ends with [PlexErrorType.cancelled].
   void disconnect() {
     clearSession();
     _http.baseUrl = null;
@@ -490,8 +586,11 @@ class PlexClient {
   ///
   /// Also closes the notification WebSocket and event source, if open or
   /// still connecting: their streams end. The closes are not awaited; use
-  /// `notifications.closeWebSocket()` / `closeEventSource()` to wait.
+  /// `notifications.closeWebSocket()` / `closeEventSource()` to wait. A
+  /// [connectToResource] still in progress ends with
+  /// [PlexErrorType.cancelled].
   void close() {
+    _endConnecting();
     unawaited(notifications.closeWebSocket());
     unawaited(notifications.closeEventSource());
     _http.close();

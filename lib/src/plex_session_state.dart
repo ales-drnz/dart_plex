@@ -7,6 +7,7 @@ library;
 
 import 'package:meta/meta.dart';
 
+import 'plex_connecting.dart';
 import 'plex_jwt.dart';
 import 'plex_models.dart';
 
@@ -26,6 +27,9 @@ final class PlexSessionState {
   /// The connection picked by `connectTo` / `connectToResource`; `null`
   /// after a plain `connect(url)`.
   PlexServerConnection? connection;
+
+  /// The `connectToResource` in progress, if any.
+  PlexConnecting? connecting;
 
   /// Device JWTs signed for a JWT pin being polled, by pin id, each with
   /// the time it stops being reused. Here rather than in the account API

@@ -81,11 +81,19 @@ mixin _PlexAccountDiscovery {
   ///
   /// Returns `null` when none answers within [timeout]; when some
   /// answered but a better one was still pending, the best of those.
+  ///
+  /// Throws a [PlexException] of type [PlexErrorType.cancelled] as soon as
+  /// the token of the [PlexClient.withCancelToken] view it is called on is
+  /// cancelled.
   Future<PlexServerConnection?> findConnection(
     PlexResource resource, {
     Duration timeout = const Duration(seconds: 10),
     Duration? grace = const Duration(milliseconds: 400),
   }) async {
+    PlexException cancelled() =>
+        const PlexException('Request cancelled', type: PlexErrorType.cancelled);
+    final caller = _http.scopeToken;
+    if (caller != null && caller.isCancelled) throw cancelled();
     final ranked = resource.rankedConnections();
     if (ranked.isEmpty) return null;
     final cancel = PlexCancelToken();
@@ -129,9 +137,13 @@ mixin _PlexAccountDiscovery {
     final timer = Timer(timeout, () {
       if (!done.isCompleted) done.complete(best(wait: false));
     });
+    final unregister = caller?.register(() {
+      if (!done.isCompleted) done.completeError(cancelled());
+    });
     try {
       return await done.future;
     } finally {
+      unregister?.call();
       timer.cancel();
       graceTimer?.cancel();
       cancel.cancel();
