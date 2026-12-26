@@ -20,6 +20,7 @@ import '../plex_pass.dart' as pass;
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
 import '../transport/plex_response.dart';
+import 'plex_lookup_helpers.dart';
 
 /// Transcode decisions and streaming URLs.
 ///
@@ -415,20 +416,24 @@ class PlexStreamingApi {
   /// Latin-1 rather than throwing, so a mislabelled file stays readable
   /// whichever way round it is mislabelled.
   ///
-  /// Returns null if the stream key is empty or the server has no
-  /// lyrics for the item; otherwise the text read as LRC
-  /// ([PlexLyrics.lines]) and kept whole ([PlexLyrics.text]). Throws
-  /// [PlexException] for transport errors.
+  /// Returns `null` if the stream key is empty, or the server has no such
+  /// stream (404) or answers an empty file; otherwise the text read as LRC
+  /// ([PlexLyrics.lines]) and kept whole ([PlexLyrics.text]). Any other
+  /// failure throws a [PlexException].
   Future<PlexLyrics?> lyrics({required String streamKey}) async {
     if (streamKey.isEmpty) return null;
-    final res = await _http.request<List<int>>(
-      streamKey,
-      responseType: PlexResponseType.bytes,
-      extraHeaders: const {'Accept': '*/*'},
-    );
-    final data = res.data;
-    if (data == null || data.isEmpty) return null;
-    return PlexLyrics.parse(decodeTextBody(data, contentType: res.contentType));
+    return nullOnNotFound(() async {
+      final res = await _http.request<List<int>>(
+        streamKey,
+        responseType: PlexResponseType.bytes,
+        extraHeaders: const {'Accept': '*/*'},
+      );
+      final data = res.data;
+      if (data == null || data.isEmpty) return null;
+      return PlexLyrics.parse(
+        decodeTextBody(data, contentType: res.contentType),
+      );
+    });
   }
 
   /// Throws [PlexErrorType.passRequired] for a decision that says the

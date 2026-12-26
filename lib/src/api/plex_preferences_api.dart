@@ -9,6 +9,7 @@ library;
 import '../models/plex_server_models.dart';
 import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/:/prefs` — server preferences (setting names and values).
 ///
@@ -46,19 +47,13 @@ class PlexPreferencesApi {
     itemsOf('Setting', PlexSetting.fromJson),
   );
 
-  /// `GET /:/prefs/get?id={id}` — fetch a single preference.
-  ///
-  /// Returns the matching `Setting` map (the same shape as an entry
-  /// of [all]), unwrapped from the `MediaContainer`/`Setting`
-  /// envelope. Returns an empty map when the id is unknown.
-  Future<PlexSetting?> byId({required String id}) async {
-    final settings = await _http.requestJson(
-      '/:/prefs/get',
-      queryParameters: {'id': id},
-      itemsOf('Setting', PlexSetting.fromJson),
-    );
-    return settings.isEmpty ? null : settings.first;
-  }
+  /// `GET /:/prefs/get?id={id}` — one preference, as in [all],
+  /// or `null` when the server has none with that id (404).
+  Future<PlexSetting?> byId({required String id}) => _http.requestJsonOrNull(
+    '/:/prefs/get',
+    queryParameters: {'id': id},
+    (json) => itemsOf('Setting', PlexSetting.fromJson)(json).firstOrNull,
+  );
 
   /// `PUT /:/prefs?{name}={value}&...` — set one or more
   /// preferences. The keys in [values] are preference ids; the

@@ -14,6 +14,7 @@ import '../plex_error_type.dart';
 import '../plex_exception.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/downloadQueue/*` — legacy mobile-sync download queue.
 ///
@@ -48,11 +49,12 @@ class PlexDownloadQueueApi {
   }
 
   /// `GET /downloadQueue/{queueId}` — a queue's status, or `null` when the
-  /// answer holds none.
-  Future<PlexDownloadQueue?> get({required int queueId}) => _http.requestJson(
-    '/downloadQueue/$queueId',
-    firstOf('DownloadQueue', PlexDownloadQueue.fromJson),
-  );
+  /// server has no such queue (404).
+  Future<PlexDownloadQueue?> get({required int queueId}) =>
+      _http.requestJsonOrNull(
+        '/downloadQueue/$queueId',
+        firstOf('DownloadQueue', PlexDownloadQueue.fromJson),
+      );
 
   /// `POST /downloadQueue/{queueId}/add?keys={ratingKeysJoinedByComma}` —
   /// queue items for offline sync.
@@ -73,11 +75,11 @@ class PlexDownloadQueueApi {
       );
 
   /// `GET /downloadQueue/{queueId}/items/{itemId}` — one queued item, or
-  /// `null` when the answer holds none.
+  /// `null` when the server has no such queue or item (404).
   Future<PlexDownloadQueueItem?> item({
     required int queueId,
     required int itemId,
-  }) => _http.requestJson(
+  }) => _http.requestJsonOrNull(
     '/downloadQueue/$queueId/items/$itemId',
     firstOf('DownloadQueueItem', PlexDownloadQueueItem.fromJson),
   );

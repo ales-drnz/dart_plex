@@ -185,7 +185,8 @@ class PlexLibraryApi
   // Single item
   // -------------------------------------------------------------------------
 
-  /// Full metadata for one item (`/library/metadata/{ratingKey}`).
+  /// Full metadata for one item (`/library/metadata/{ratingKey}`), or
+  /// `null` when the server has no such item (404).
   ///
   /// [includeMarkers] adds the intro, credits and commercial markers
   /// ([PlexMetadata.markers]) and [includeChapters] the chapters
@@ -194,7 +195,7 @@ class PlexLibraryApi
     required String ratingKey,
     bool includeMarkers = false,
     bool includeChapters = false,
-  }) async => _http.requestJson(
+  }) async => _http.requestJsonOrNull(
     '/library/metadata/${seg(ratingKey)}',
     queryParameters: {
       if (includeMarkers) 'includeMarkers': 1,

@@ -11,6 +11,7 @@ import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/status/sessions` and `/status/sessions/history/*` — "what's
 /// playing on the server right now" and "what was played in the past".
@@ -83,16 +84,18 @@ class PlexSessionsApi {
   /// numeric history identifier (the `historyKey` field is its full key
   /// path); pass it as a [String] or [int] — Plex accepts the numeric id
   /// either way, mirroring how [deleteHistoryEntry] deals in keys. Returns
-  /// the first `Metadata` entry, or `null` when no matching entry exists.
-  Future<Map<String, Object?>?> historyItem({required Object historyId}) async {
-    final res = await _http.request<Map<String, Object?>>(
-      '/status/sessions/history/${seg(historyId)}',
-    );
-    return asObjectList(
-      mediaContainer(res.data)['Metadata'],
-      (m) => m,
-    ).firstOrNull;
-  }
+  /// the first `Metadata` entry, or `null` when the server has no such
+  /// entry (404).
+  Future<Map<String, Object?>?> historyItem({required Object historyId}) =>
+      nullOnNotFound(() async {
+        final res = await _http.request<Map<String, Object?>>(
+          '/status/sessions/history/${seg(historyId)}',
+        );
+        return asObjectList(
+          mediaContainer(res.data)['Metadata'],
+          (m) => m,
+        ).firstOrNull;
+      });
 
   /// Delete a single history entry by its history `key`.
   Future<void> deleteHistoryEntry({required String historyKey}) async {

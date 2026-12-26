@@ -240,9 +240,9 @@ mixin _PlexItemDetails {
   // -------------------------------------------------------------------------
 
   /// `GET /library/people/{personId}` — a person, or `null` when the
-  /// answer holds none.
+  /// server has no such person (404).
   Future<PlexPerson?> person({required String personId}) async =>
-      _http.requestJson(
+      _http.requestJsonOrNull(
         '/library/people/${seg(personId)}',
         (json) => PlexMediaContainer.fromJson(
           json is Map<String, Object?> ? json : const {},

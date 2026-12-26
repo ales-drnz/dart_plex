@@ -10,6 +10,7 @@ import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/livetv/*` — Plex Live TV and DVR.
 ///
@@ -52,9 +53,9 @@ class PlexLiveTvApi {
 
   /// `GET /livetv/sessions/{sessionId}` — a single live session, as the
   /// item being watched (with the tuned channel in its media), or `null`
-  /// when the answer holds none.
+  /// when the server has no such session (404).
   Future<PlexMetadata?> liveSession({required String sessionId}) async =>
-      _http.requestJson(
+      _http.requestJsonOrNull(
         '/livetv/sessions/${seg(sessionId)}',
         (json) => PlexMediaContainer.fromJson(
           json is Map<String, Object?> ? json : const {},

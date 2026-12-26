@@ -10,6 +10,7 @@ import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/livetv/dvrs/*` — Plex DVR backend configuration.
 ///
@@ -26,11 +27,12 @@ class PlexDvrsApi {
   PlexDvrsApi(this._http);
 
   /// `GET /livetv/dvrs/{dvrId}` — one DVR's full configuration, or
-  /// `null` when the answer holds none.
-  Future<PlexDvr?> get({required String dvrId}) async => _http.requestJson(
-    '/livetv/dvrs/${seg(dvrId)}',
-    firstOf('Dvr', PlexDvr.fromJson, altKey: 'DVR'),
-  );
+  /// `null` when the server has no such DVR (404).
+  Future<PlexDvr?> get({required String dvrId}) async =>
+      _http.requestJsonOrNull(
+        '/livetv/dvrs/${seg(dvrId)}',
+        firstOf('Dvr', PlexDvr.fromJson, altKey: 'DVR'),
+      );
 
   /// `DELETE /livetv/dvrs/{dvrId}` — drop a DVR (its recordings
   /// stay on disk).

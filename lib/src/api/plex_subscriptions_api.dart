@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// @docImport '../plex_client.dart';
+/// @docImport '../plex_exception.dart';
 library;
 
 import '../parsing/plex_json.dart';
@@ -10,6 +11,7 @@ import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/media/subscriptions/*` — DVR recording subscriptions.
 ///
@@ -105,12 +107,16 @@ class PlexSubscriptionsApi {
   }
 
   /// `GET /media/subscriptions/{subscriptionId}` — one subscription, or
-  /// `null` when the answer holds none.
+  /// `null` when the server answers that there is none (404).
+  ///
+  /// PMS 1.43.6 answers 401 for an id it does not know, which is thrown as
+  /// an `auth` [PlexException] and does not mean that the token is refused.
+  /// To find out whether a subscription exists, look for it in [list].
   Future<PlexMediaSubscription?> get({
     required String subscriptionId,
     bool includeGrabs = false,
     bool includeStorage = false,
-  }) async => _http.requestJson(
+  }) async => _http.requestJsonOrNull(
     '/media/subscriptions/${seg(subscriptionId)}',
     firstOf('MediaSubscription', PlexMediaSubscription.fromJson),
     queryParameters: {

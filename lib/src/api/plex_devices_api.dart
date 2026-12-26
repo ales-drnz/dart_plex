@@ -10,6 +10,7 @@ import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/media/grabbers/*` — DVR/IPTV grabber device management.
 ///
@@ -61,9 +62,9 @@ class PlexDevicesApi {
   );
 
   /// `GET /media/grabbers/devices/{deviceId}` — one device's details, or
-  /// `null` when the answer holds none.
+  /// `null` when the server has no such device (404).
   Future<PlexTunerDevice?> details({required String deviceId}) async =>
-      _http.requestJson(
+      _http.requestJsonOrNull(
         '/media/grabbers/devices/${seg(deviceId)}',
         firstOf('Device', PlexTunerDevice.fromJson),
       );
