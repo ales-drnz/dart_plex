@@ -7,12 +7,15 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:yaml/yaml.dart';
 
+import 'spec_details.dart';
+
 /// Lightweight watchdog that detects drift between the pinned Plex
 /// OpenAPI spec in `docs/plex-api-spec.yaml` and the upstream copy
 /// in <https://github.com/LukeHagar/plex-api-spec>.
 ///
 /// Used by the `network`-tagged test of
-/// `test/spec_drift_watchdog_test.dart`, which fails on any difference.
+/// `test/spec_drift_watchdog_test.dart`, which fails when the operations differ; parameters
+/// and fields that differ are printed.
 /// Uses a 24h on-disk cache (`test/.spec_cache/`) so repeated runs don't
 /// hammer the network (`force` fetches anyway, and falls back to the
 /// cache only when the fetch fails). With no network and no cache the
@@ -56,6 +59,10 @@ class PlexSpecDriftReport {
 
   /// Formatted lines like `"GET /old/endpoint  (oldOp)"`.
   final List<String> removed;
+
+  /// Parameters, fields and enum values that differ, a line each: news to
+  /// read, not a failure.
+  final List<String> details;
   final bool fromCache;
 
   /// No upstream copy could be read: no network and no cache.
@@ -66,6 +73,7 @@ class PlexSpecDriftReport {
     required this.latestCount,
     required this.added,
     required this.removed,
+    required this.details,
     required this.fromCache,
     this.offline = false,
   });
@@ -79,6 +87,7 @@ class PlexSpecDriftReport {
         '✓ dart_plex spec is up to date '
         '(${fromCache ? 'cached' : 'fetched'}, $pinnedCount ops)',
       );
+      _renderDetails(buf);
       return buf.toString();
     }
     buf
@@ -110,6 +119,7 @@ class PlexSpecDriftReport {
         buf.writeln('      ... and ${removed.length - 20} more');
       }
     }
+    _renderDetails(buf);
     buf
       ..writeln(
         '  → Refresh the pinned spec, review the diff, update wrappers.',
@@ -118,11 +128,28 @@ class PlexSpecDriftReport {
       ..writeln();
     return buf.toString();
   }
+
+  void _renderDetails(StringBuffer buf) {
+    if (details.isEmpty) return;
+    final title =
+        'parameters and fields that differ upstream: ${details.length}';
+    // GitHub shows this line on the page of the run, which stays green.
+    if (Platform.environment['GITHUB_ACTIONS'] == 'true') {
+      buf.writeln('::warning::$title');
+    }
+    buf.writeln('⚠ $title (+ new, - gone, ~ changed)');
+    for (final line in details.take(60)) {
+      buf.writeln('      $line');
+    }
+    if (details.length > 60) {
+      buf.writeln('      ... and ${details.length - 60} more');
+    }
+  }
 }
 
 /// The operations in the pinned spec, read from disk only.
 int pinnedSpecOperationCount() =>
-    _parseEndpoints(File(_pinnedPath).readAsStringSync()).length;
+    _parseEndpoints(loadYaml(File(_pinnedPath).readAsStringSync())).length;
 
 Future<PlexSpecDriftReport> runPlexSpecWatchdog({bool force = false}) async {
   final cacheFile = File('$_cacheDir/plex.cache');
@@ -161,8 +188,10 @@ Future<PlexSpecDriftReport> runPlexSpecWatchdog({bool force = false}) async {
   }
 
   final pinnedRaw = await File(_pinnedPath).readAsString();
-  final pinned = _parseEndpoints(pinnedRaw);
-  final latest = latestRaw == null ? <_Endpoint>{} : _parseEndpoints(latestRaw);
+  final Object? pinnedSpec = loadYaml(pinnedRaw);
+  final Object? latestSpec = latestRaw == null ? null : loadYaml(latestRaw);
+  final pinned = _parseEndpoints(pinnedSpec);
+  final latest = _parseEndpoints(latestSpec);
 
   final pinnedSet = pinned.map((e) => e.signature).toSet();
   final latestSet = latest.map((e) => e.signature).toSet();
@@ -178,6 +207,9 @@ Future<PlexSpecDriftReport> runPlexSpecWatchdog({bool force = false}) async {
         .where((e) => !latestSet.contains(e.signature))
         .map(_formatEndpoint)
         .toList(),
+    details: latestSpec == null
+        ? const []
+        : specDetailChanges(pinnedSpec, latestSpec),
     fromCache: fromCache,
     offline: latestRaw == null,
   );
@@ -197,8 +229,7 @@ bool _isCacheFresh(File stampFile) {
   }
 }
 
-Set<_Endpoint> _parseEndpoints(String raw) {
-  final Object? decoded = loadYaml(raw);
+Set<_Endpoint> _parseEndpoints(Object? decoded) {
   if (decoded is! Map) return const {};
   final paths = decoded['paths'];
   if (paths is! Map) return const {};

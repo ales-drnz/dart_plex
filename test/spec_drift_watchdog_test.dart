@@ -24,6 +24,8 @@ import '_helpers/spec_watchdog.dart';
 ///    `dart test -P network test/spec_drift_watchdog_test.dart`; CI does
 ///    on a schedule, so a red weekly run means the pinned spec is due for
 ///    a refresh.
+///    Parameters, fields and enum values that differ are printed as a
+///    warning and do not fail it.
 ///
 /// Real correctness is enforced by the integration tests in
 /// `test/integration/`, which exercise the library against a real Plex
