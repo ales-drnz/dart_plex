@@ -1,3 +1,46 @@
+# Migrating to 0.5.0
+
+You need to change your code if it looks up one thing and catches `isNotFound` when the server does not have it. The analyzer cannot see this, so search your code for `isNotFound`.
+
+## Check for null instead of catching notFound
+
+When the server does not have what you ask for, a lookup now gives `null`. It used to throw a `PlexException` with `isNotFound`.
+
+```dart
+// Before
+try {
+  final item = await plex.library.item(ratingKey: ratingKey);
+  showDetails(item!);
+} on PlexException catch (e) {
+  if (!e.isNotFound) rethrow;
+  removeFromScreen(ratingKey);
+}
+
+// After
+final item = await plex.library.item(ratingKey: ratingKey);
+if (item == null) {
+  removeFromScreen(ratingKey);
+} else {
+  showDetails(item);
+}
+```
+
+Other errors are still thrown. These are the lookups that changed:
+
+| API | Lookups |
+| :--- | :--- |
+| `library` | `item()`, `person()` |
+| `liveTv` | `liveSession()` |
+| `dvrs` | `get()` |
+| `devices` | `details()` |
+| `downloadQueue` | `get()`, `item()` |
+| `subscriptions` | `get()` |
+| `preferences` | `byId()` |
+| `sessions` | `historyItem()` |
+| `streaming` | `lyrics()` |
+
+For a subscription it does not know, the server answers `401`, so `subscriptions.get()` still throws an `auth` error there.
+
 # Migrating to 0.4.0
 
 You need to change your code if it reads `raw`, or if it still calls a method that 0.3 marked as deprecated. The analyzer points out both.

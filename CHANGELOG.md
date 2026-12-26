@@ -1,3 +1,40 @@
+## [0.5.0] - 26-12-2026
+
+**Breaking**
+- Looking up one thing the server does not have gives `null` instead of a `notFound` error. See [MIGRATION.md](MIGRATION.md).
+
+**Added**
+- `library.items()` reads several items by their keys, in the order you ask for.
+- `playQueues.get()` reads a queue with its total, its version and the selected item. A long queue comes in part.
+- `startAudioTranscode()` takes a `container`, such as `mp4` over HLS.
+- `PlexMetadata` has `guids`, `contentRating`, `audienceRating`, `studio` and `tagline`.
+- `PlexMetadata` has `smart`, `playlistType` and `composite`, the cover of a playlist.
+- `PlexStream` has `index`, `isForced`, `isHearingImpaired`, `width` and `height`, and `PlexMedia` has `videoResolution`.
+- `PlexMetadata` has `duration` and `viewOffset` as a `Duration`.
+- `webSocketConnector` opens the notifications WebSocket your way, for a certificate of your own or a proxy.
+- Responses have `finalUri`, the address that answered after any redirects.
+- `isCertificateError` on the exception tells a refused certificate apart, and the retry policy does not repeat it.
+
+**Changed**
+- `connectToResource()` moves the client only once the new server has accepted the token.
+- Two calls of `connectToResource()` for the same server share one attempt. Choosing another server, `connect()`, `clearSession()`, `disconnect()` or `close()` ends the earlier one with `cancelled`.
+- `PlexServerInfo.musicAnalysis`, which was always `false`, is deprecated. Use `musicAnalysisValue`.
+- A `GET` sent with `coalesce: false` is no longer repeated by the retry policy.
+- Behind a redirect from `http` on port 80 to `https` on port 443 of the same host, reads keep the token, and a write fails with an error that names the new address.
+- `ping()` is true only when the answer names a server.
+
+**Fixed**
+- A device name with an accent, a curly quote or another script no longer makes every request fail.
+- Two filters on the same field are now both sent, and an item must match both.
+- `PlexMarker.id` is no longer `null`, so you can edit and delete a marker.
+- A user refused while another user's token is being renewed no longer gets that user's token.
+- A token that cannot be sent, such as one with a line break, no longer appears in the error.
+- `connectToResource()` works with a resource fetched before the last JWT refresh.
+- Cancelling a view stops `connectToResource()` and `findConnection()` at once.
+- A request that is sent again after another user has signed in no longer returns the new user's data: it fails with its own error.
+- A resumed download that has to start over fails if another user has signed in meanwhile, and never goes on from the bytes of an older version.
+- A user name and password in the server URL no longer appear in exceptions.
+
 ## [0.4.2] - 23-12-2026
 
 - The images of the README and of the guides follow the theme of the page.
@@ -19,7 +56,7 @@
 - `preferences.settings()` reads the server's settings with their categories. It needs Plex Media Server 1.43.6.
 
 **Changed**
-- Models take far less memory without `raw`: 50 pages of 1000 tracks went from 224 MB to 30 MB.
+- Models take about half the memory without `raw`.
 - A page of 100 albums is parsed about seven times faster.
 
 ## [0.3.3] - 14-12-2026
