@@ -172,13 +172,14 @@ Future<void> followRedirect() async {
   const path = '/identity';
   final answer = await plex.get<Object?>(path);
   final landed = '${answer.finalUri}';
-  if (landed.endsWith(path)) {
+  final sameHost = answer.finalUri.host == answer.uri.host;
+  if (sameHost && landed.endsWith(path)) {
     plex.connect(landed.substring(0, landed.length - path.length));
   }
 }
 ```
 
-Without a redirect this connects to the same address again, which costs nothing. If the new address has another host name, ask the user before you connect to it.
+Without a redirect this connects to the same address again, which does no harm. If the new address has another host name, the function leaves the client where it is. Ask the user before you connect there, because the next call sends the token to it.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank.svg" width="100%" alt="A table of twelve ranks. Local addresses have 0 to 3, remote ones 4 to 7, relay ones 8 to 11. In each row https comes before http and IPv4 before IPv6, so local https over IPv4 is 0, the best. The formula of the rank is below."></picture>
 
