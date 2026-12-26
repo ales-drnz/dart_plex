@@ -89,6 +89,9 @@ final class PlexLibrarySection {
       raw: kept(json),
     );
   }
+
+  @override
+  String toString() => 'PlexLibrarySection(${type.name} $id, $title)';
 }
 
 // ---------------------------------------------------------------------------
@@ -253,6 +256,9 @@ final class PlexTag {
       raw: kept(json),
     );
   }
+
+  @override
+  String toString() => 'PlexTag($field ${id ?? '?'}, $title)';
 }
 
 /// Pull the filter field and tag id out of a tag entry's `fastKey` /

@@ -207,4 +207,7 @@ final class PlexMediaContainer<T> {
           : null,
     );
   }
+
+  @override
+  String toString() => 'PlexMediaContainer<$T>(${items.length} of $totalSize)';
 }

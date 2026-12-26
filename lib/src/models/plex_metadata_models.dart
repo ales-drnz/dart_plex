@@ -474,6 +474,9 @@ final class PlexMetadata {
   /// True when [userRating] indicates a favourite (>= 10 on Plex's 0..10
   /// scale).
   bool get isFavorite => (userRating ?? 0) >= 10;
+
+  @override
+  String toString() => 'PlexMetadata(${type.name} $ratingKey, $title)';
 }
 
 /// A span of a video the server marked (`Marker`): an intro or credits to

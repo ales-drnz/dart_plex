@@ -77,4 +77,7 @@ final class PlexHub {
     items: asObjectList(json['Metadata'], PlexMetadata.fromJson),
     raw: kept(json),
   );
+
+  @override
+  String toString() => 'PlexHub($hubIdentifier, $title, ${items.length} items)';
 }

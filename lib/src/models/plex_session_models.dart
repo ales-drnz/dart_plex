@@ -78,6 +78,13 @@ final class PlexSession {
       raw: kept(json),
     );
   }
+
+  /// The session, what it plays and where; not who is watching, nor the
+  /// address of the player.
+  @override
+  String toString() =>
+      'PlexSession(${sessionId ?? '?'}, ${metadata.title}, '
+      '${player?.product ?? '?'} on ${player?.title ?? '?'})';
 }
 
 /// `Player` sub-node of a [PlexSession] — identifies the device that's
