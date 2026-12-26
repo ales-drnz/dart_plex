@@ -35,7 +35,8 @@ final class PlexTokenRenewal {
   /// another token, or none) is left alone: the renewer replaces the
   /// connection's token, not that one. So is a request made by the
   /// renewer itself. A request whose user has changed meanwhile is not
-  /// sent again: the new token is another user's.
+  /// sent again, since the new token is another user's, unless it is the
+  /// very token that [renewer] answers for the refused one.
   Future<T> Function() guard<T>(
     PlexConnection connection,
     Map<String, String>? extraHeaders,
@@ -44,7 +45,7 @@ final class PlexTokenRenewal {
     final explicit =
         extraHeaders?.keys.any((k) => k.toLowerCase() == 'x-plex-token') ??
         false;
-    if (explicit || Zone.current[_inside] == true) return attempt;
+    if (explicit || isRenewing) return attempt;
     var renewed = false;
     final session = connection.session;
     return () async {
@@ -53,10 +54,9 @@ final class PlexTokenRenewal {
         return await attempt();
       } on PlexException catch (e) {
         if (renewed || (e.statusCode != 401 && e.statusCode != 498)) rethrow;
-        if (connection.session != session) rethrow;
         final bool fresh;
         try {
-          fresh = await _renew(connection, sent);
+          fresh = await _renew(connection, sent, session);
         } on Object catch (renewError) {
           // The refusal is what the caller asked about; why it could not
           // be renewed rides along as its cause.
@@ -71,7 +71,7 @@ final class PlexTokenRenewal {
             body: e.body,
           );
         }
-        if (!fresh || connection.session != session) rethrow;
+        if (!fresh) rethrow;
         renewed = true;
         return attempt();
       }
@@ -80,27 +80,55 @@ final class PlexTokenRenewal {
 
   /// Whether this code runs inside a renewer called by [guard]: its
   /// requests are not renewed, and not joined to others in flight.
-  static bool get isRenewing => Zone.current[_inside] == true;
+  static bool get isRenewing => Zone.current[_inside] != null;
 
-  /// Asks [renewer] for a token to replace [rejected]; true when there is
-  /// a different one to retry with. Throws what [renewer] throws.
-  Future<bool> _renew(PlexConnection connection, String? rejected) async {
+  /// The connection whose token the renewer this code runs inside is
+  /// renewing. `null` outside a renewer, once it has answered (what it
+  /// started may still run), and when the user has changed meanwhile.
+  static PlexConnection? get renewing {
+    final run = Zone.current[_inside];
+    return run is _Run && run.running && run.connection.session == run.session
+        ? run.connection
+        : null;
+  }
+
+  /// Asks [renewer] for a token to replace [rejected], refused under
+  /// [session]; true when [connection] holds one to retry with. Throws
+  /// what [renewer] throws.
+  Future<bool> _renew(
+    PlexConnection connection,
+    String? rejected,
+    int session,
+  ) async {
     final renew = renewer;
     if (renew == null) return false;
-    if (connection.token != rejected) return true;
-    var pending = _pending;
-    if (pending == null || _pendingSession != connection.session) {
+    final sameUser = connection.session == session;
+    if (sameUser && connection.token != rejected) return true;
+    var pending = _pendingSession == session ? _pending : null;
+    if (pending == null) {
+      if (!sameUser) return false;
+      final run = _Run(connection, session);
       late final Future<String?> started;
-      started = runZoned(() => renew(rejected), zoneValues: {_inside: true})
+      started = runZoned(() => renew(rejected), zoneValues: {_inside: run})
           .whenComplete(() {
+            run.running = false;
             if (identical(_pending, started)) _pending = null;
           });
       _pending = pending = started;
-      _pendingSession = connection.session;
+      _pendingSession = session;
     }
     final fresh = await pending;
     if (fresh == null || fresh == rejected) return false;
+    if (connection.session != session) return connection.token == fresh;
     if (connection.token == rejected) connection.renewToken(fresh);
     return true;
   }
+}
+
+/// One call of the renewer, for the code that runs inside it.
+final class _Run {
+  final PlexConnection connection;
+  final int session;
+  bool running = true;
+  _Run(this.connection, this.session);
 }

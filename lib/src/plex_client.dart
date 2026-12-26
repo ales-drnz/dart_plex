@@ -314,9 +314,38 @@ class PlexClient {
   /// Throws a [PlexException] of type [PlexErrorType.state] for a token
   /// that cannot be sent, such as one read from a file with its line
   /// break.
+  ///
+  /// Another token counts as another user, since the client cannot tell:
+  /// a request in flight that is then refused fails with its own error
+  /// instead of going out again with the new token. To replace a token of
+  /// the same user, answer the new one from [tokenRenewer]. Calling this
+  /// inside the renewer is a renewal too.
   void setToken(String? value) {
     checkToken(value);
-    _http.token = value;
+    if (value != null && _renewsAttempt) {
+      _state.connecting!.candidate!.renewToken(value);
+      return;
+    }
+    _moveToken(value);
+  }
+
+  /// Sets the token for the server: a newer one of the same user inside
+  /// the renewer of this client, another user's anywhere else.
+  void _moveToken(String? value) {
+    final renewal = PlexTokenRenewal.renewing?.renewal;
+    if (value != null && identical(renewal, _http.renewal)) {
+      _http.renewToken(value);
+    } else {
+      _http.token = value;
+    }
+  }
+
+  /// Whether this code runs inside the [tokenRenewer] that the
+  /// [connectToResource] in progress has called.
+  bool get _renewsAttempt {
+    final renewing = PlexTokenRenewal.renewing;
+    return renewing != null &&
+        identical(renewing, _state.connecting?.candidate);
   }
 
   /// Set the token for plex.tv calls apart from [token] — after
@@ -331,6 +360,11 @@ class PlexClient {
   /// `498` (an expired plex.tv JWT); the request is retried once with the
   /// token it returns, or fails when it returns `null` or throws.
   /// Concurrent refusals share one call.
+  ///
+  /// It may also set the token itself, with [setToken], [connect] or
+  /// [connectToResource], and must return it all the same. A sign-out
+  /// inside it ([clearSession], [disconnect]) is a change of user: the
+  /// refused request is not retried.
   ///
   /// A request that sets `X-Plex-Token` in its `extraHeaders` (another
   /// token, or `''` for none) is not renewed, and neither are the
@@ -424,7 +458,7 @@ class PlexClient {
   }) {
     checkToken(accessToken);
     _http.baseUrl = PlexServerConnection.bracketIpv6(baseUrl);
-    _endConnecting();
+    if (!_renewsAttempt) _endConnecting();
     _state.connection = connection;
     final next = accepted ?? accessToken;
     final previous = _http.token;
@@ -436,7 +470,7 @@ class PlexClient {
     if (_state.accountToken == null && previous != null) {
       _state.accountToken = previous;
     }
-    _http.token = next;
+    _moveToken(next);
   }
 
   /// Connect to [resource] (from [PlexAccountApi.fetchResources]) through
@@ -487,13 +521,21 @@ class PlexClient {
         running.serves(resource, verifyToken: verifyToken, timeout: timeout)) {
       return running.join(caller);
     }
-    _endConnecting();
-    final started = _state.connecting = PlexConnecting(
+    final outer = _renewsAttempt ? _state.connecting : null;
+    if (outer == null) _endConnecting();
+    final started = PlexConnecting(
       resource,
       (attempt) => _reach(attempt, grace),
       verifiesToken: verifyToken,
       timeout: timeout,
     );
+    if (outer == null) {
+      _state.connecting = started;
+    } else {
+      // Called by the renewer of the attempt in progress, which goes on
+      // with the answer: part of it, and ended with it.
+      outer.token.register(started.token.cancel);
+    }
     return started.join(caller);
   }
 
@@ -530,7 +572,7 @@ class PlexClient {
           ? await _acceptedToken(http, attempt, picked, tried)
           : tried;
       attempt.check();
-      _state.connecting = null;
+      if (identical(_state.connecting, attempt)) _state.connecting = null;
       _connect(
         picked.uri,
         given,
@@ -555,7 +597,7 @@ class PlexClient {
     // The connection the client may move to. Its renewal is its own, so
     // that it never waits for, and takes, the token renewed for a request
     // of the client's user.
-    final candidate = PlexConnection.apart(
+    final candidate = attempt.candidate = PlexConnection.apart(
       http,
       attempt.token,
       baseUrl: picked.uri,

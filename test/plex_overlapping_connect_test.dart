@@ -517,6 +517,179 @@ void main() {
     expect(a.count('/'), 0);
   });
 
+  group('a tokenRenewer that acts on the client itself', () {
+    test('setToken() inside it is a renewal: the request goes out '
+        'again', () async {
+      old.accepts = 'new';
+      plex.tokenRenewer = (_) async {
+        await Future<void>.delayed(Duration.zero);
+        plex.setToken('new');
+        return 'new';
+      };
+      expect((await plex.request<Object>('/x')).statusCode, 200);
+      expect(old.asked, [('/x', 'old-token'), ('/x', 'new')]);
+    });
+
+    test('and so is connect() with a token', () async {
+      old.accepts = 'new';
+      plex.tokenRenewer = (_) async {
+        plex.connect(old.url, accessToken: 'new');
+        return 'new';
+      };
+      expect((await plex.request<Object>('/x')).statusCode, 200);
+      expect(plex.accountToken, 'old-token');
+    });
+
+    test('and connectToResource()', () async {
+      old.accepts = 'new';
+      plex.tokenRenewer = (_) async {
+        await plex.connectToResource(old.resource(token: 'new'));
+        return plex.token;
+      };
+      expect((await plex.request<Object>('/x')).statusCode, 200);
+      expect(plex.token, 'new');
+    });
+
+    test('and a token set by code of the app elsewhere, once the renewer '
+        'answers with it', () async {
+      old.accepts = 'new';
+      final asked = Completer<void>();
+      final signedIn = Completer<String>();
+      plex.tokenRenewer = (_) {
+        asked.complete();
+        return signedIn.future;
+      };
+      final first = plex.request<Object>('/x');
+      await asked.future;
+      final second = plex.request<Object>('/y');
+      await pumpEventQueue();
+      plex.setToken('new');
+      // The second one is refused while the renewal is still under way.
+      while (old.count('/y') < 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      signedIn.complete('new');
+      expect((await first).statusCode, 200);
+      expect((await second).statusCode, 200);
+    });
+
+    test('but not when another user has signed in meanwhile', () async {
+      old.accepts = 'alice-new';
+      final asked = Completer<void>();
+      final signedIn = Completer<void>();
+      plex
+        ..setToken('alice')
+        ..tokenRenewer = (_) async {
+          asked.complete();
+          await signedIn.future;
+          return 'alice-new';
+        };
+      final refused = expectLater(
+        plex.request<Object>('/x'),
+        throwsA(
+          isA<PlexException>().having((e) => e.statusCode, 'status', 401),
+        ),
+      );
+      await asked.future;
+      plex.setToken('bob');
+      signedIn.complete();
+      await refused;
+      expect(plex.token, 'bob');
+      expect(old.asked, [('/x', 'alice')]);
+    });
+
+    test('nor a token set in its zone after it has answered', () async {
+      old.accepts = 'new';
+      final later = Completer<void>();
+      final done = Completer<void>();
+      plex.tokenRenewer = (_) async {
+        unawaited(
+          later.future.then((_) {
+            plex.setToken('bob');
+            done.complete();
+          }),
+        );
+        return 'new';
+      };
+      await plex.request<Object>('/x');
+      final gate = Completer<void>();
+      old
+        ..accepts = 'bob'
+        ..rest = gate.future;
+      final refused = expectLater(
+        plex.request<Object>('/y'),
+        throwsA(
+          isA<PlexException>().having((e) => e.statusCode, 'status', 401),
+        ),
+      );
+      while (old.count('/y') < 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      later.complete();
+      await done.future;
+      gate.complete();
+      await refused;
+      expect(old.count('/y'), 1);
+    });
+
+    test('while connectToResource tries a token: setToken()', () async {
+      a.accepts = 'new';
+      plex.tokenRenewer = (_) async {
+        plex.setToken('new');
+        return 'new';
+      };
+      await plex.connectToResource(a.resource(token: 'stale'));
+      expect(plex.baseUrl, a.url);
+      expect(plex.token, 'new');
+      expect(plex.accountToken, 'old-token');
+    });
+
+    test('while connectToResource tries a token: connectToResource() with '
+        'the resource read again', () async {
+      a.accepts = 'new';
+      plex.tokenRenewer = (_) async {
+        await plex.connectToResource(a.resource(token: 'new'));
+        return plex.token;
+      };
+      final picked = await plex.connectToResource(a.resource(token: 'stale'));
+      expect(picked.uri, a.url);
+      expect(plex.baseUrl, a.url);
+      expect(plex.token, 'new');
+    });
+
+    test('a sign-out inside it ends the attempt', () async {
+      a.accepts = 'new';
+      plex.tokenRenewer = (_) async {
+        plex.clearSession();
+        return 'new';
+      };
+      await expectLater(
+        plex.connectToResource(a.resource(token: 'stale')),
+        _cancelled,
+      );
+      expect(plex.token, isNull);
+    });
+  });
+
+  test('a token set from outside is another user: a request in flight '
+      'that is then refused keeps its error', () async {
+    final gate = Completer<void>();
+    old
+      ..accepts = 'new'
+      ..rest = gate.future;
+    plex.tokenRenewer = (_) async => 'new';
+    final refused = expectLater(
+      plex.request<Object>('/x'),
+      throwsA(isA<PlexException>().having((e) => e.statusCode, 'status', 401)),
+    );
+    await old.verifying.future;
+    plex.setToken('new');
+    gate.complete();
+    await refused;
+    expect(old.asked, [('/x', 'old-token')]);
+  });
+
   test('a resource read again with other addresses is not held to the old '
       'ones', () async {
     final gate = Completer<void>();

@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
+import 'plex_connection.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';
 import 'plex_models.dart';
@@ -33,6 +34,9 @@ final class PlexConnecting {
   /// Ends the attempt. Every caller still waiting gets a
   /// [PlexErrorType.cancelled] error at once.
   final PlexCancelToken token = PlexCancelToken();
+
+  /// The connection the token is tried on, once it has got that far.
+  PlexConnection? candidate;
 
   late final Future<PlexServerConnection> _result;
   int _waiting = 0;
