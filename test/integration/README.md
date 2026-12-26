@@ -64,7 +64,7 @@ integration suite below is tagged `integration` and skipped by a plain
 
    ```sh
    dart test -P integration                      # everything, serially
-   dart test -P integration --tags integration   # the integration suites only
+   dart test -P integration test/integration     # the integration suites only
    ```
 
 6. Tear down when done:
@@ -104,5 +104,5 @@ cold start, so they do not run on every push. The `integration` job of
 `.github/workflows/ci.yml` runs them on demand (Actions → CI → Run
 workflow, with "integration" ticked), from the `PLEX_TEST_USERNAME` and
 `PLEX_TEST_PASSWORD` (or `PLEX_TEST_TOKEN`) repository secrets. The spec
-drift watchdog is the lightweight counterpart and runs on every
-`dart test`; it skips when the upstream document cannot be fetched.
+coverage check and the contract test are the lightweight counterparts
+and run on every `dart test`.

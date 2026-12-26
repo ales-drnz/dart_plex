@@ -4,8 +4,13 @@
 #
 #     dart test -P integration
 #
-# and only the integration suites with `dart test -P integration --tags
-# integration`.
+# and only the integration suites with `dart test -P integration
+# test/integration` — by path, because with a preset `--tags` does not
+# narrow the run.
+#
+# `dart test -p chrome`, with `-c dart2js` or `-c dart2wasm`, runs in a
+# headless Chrome every suite that does not say @TestOn('vm').
+# CHROME_EXECUTABLE names the browser when it is not the installed one.
 tags:
   integration:
     skip: 'needs the Docker PMS: run with -P integration'
