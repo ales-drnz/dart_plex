@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// @docImport '../plex_client.dart';
+/// @docImport 'plex_collections_api.dart';
 library;
 
 import '../parsing/plex_parsing.dart';

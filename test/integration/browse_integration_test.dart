@@ -111,6 +111,21 @@ void main() {
         );
         expect(cover, contains('/library/collections/${created.ratingKey}'));
         expect(cover, contains('X-Plex-Token='));
+
+        // delete() removes the collection and keeps what was in it.
+        Future<List<String>> listed() async => [
+          for (final c in await plex.library.sectionCollections(
+            sectionId: musicSection.id,
+          ))
+            c.ratingKey,
+        ];
+        expect(await listed(), contains(created.ratingKey));
+        await plex.collections.delete(collectionId: created.ratingKey);
+        expect(await listed(), isNot(contains(created.ratingKey)));
+        final kept = await plex.library.items(
+          ratingKeys: trackRatingKeys.take(2).toList(),
+        );
+        expect(kept, hasLength(2));
       },
     );
   }, skip: bootstrapSkipReason);

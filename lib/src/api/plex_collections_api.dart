@@ -20,7 +20,7 @@ import '../plex_urls.dart';
 /// (4 operations). Collections are typed metadata items with their
 /// own ratingKey, so the existing [PlexLibraryApi.item] and
 /// [PlexLibraryApi.children] also work on them — this sub-API is
-/// for create / add / remove / reorder.
+/// for create / add / remove / reorder / delete.
 ///
 /// {@category Library}
 class PlexCollectionsApi {
@@ -75,6 +75,19 @@ class PlexCollectionsApi {
       );
     }
     return items.first;
+  }
+
+  /// `DELETE /library/collections/{collectionId}` — delete a collection.
+  /// The items in it stay in the library.
+  ///
+  /// [collectionId] is the collection's [PlexMetadata.ratingKey]. For a key
+  /// that is not a collection's the server deletes nothing and answers 404,
+  /// a `notFound` [PlexException] (verified on PMS 1.43.6).
+  Future<void> delete({required String collectionId}) async {
+    await _http.request<void>(
+      '/library/collections/${seg(collectionId)}',
+      method: 'DELETE',
+    );
   }
 
   /// `GET /library/collections/{collectionId}/items` — items in a

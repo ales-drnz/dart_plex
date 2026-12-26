@@ -129,7 +129,17 @@ mixin _PlexSectionAdmin {
   }
 
   /// `DELETE /library/sections/{sectionId}/collection/{collectionId}`
-  /// — delete a collection from a section.
+  /// — take every item out of a collection. The empty collection stays.
+  ///
+  /// To delete a collection use [PlexCollectionsApi.delete], which takes its
+  /// [PlexMetadata.ratingKey]. The [collectionId] here is another number,
+  /// the collection's [PlexMetadata.index]: PMS 1.43.6 answers 404 for a
+  /// rating key, unless it happens to be the index of another collection,
+  /// which is then emptied.
+  @Deprecated(
+    'It empties the collection and does not delete it. '
+    'Use collections.delete, with the ratingKey of the collection',
+  )
   Future<void> deleteSectionCollection({
     required String sectionId,
     required String collectionId,

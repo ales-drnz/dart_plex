@@ -291,7 +291,7 @@ final collection = await plex.collections.create(
 );
 ```
 
-`addItems`, `removeItem` and `moveItem` change it later. To delete the collection, call `plex.library.deleteSectionCollection`. The items in it stay in the library.
+`addItems`, `removeItem` and `moveItem` change it later. To delete the collection, call `plex.collections.delete` with its `ratingKey`. The items in it stay in the library.
 
 ## Editing and maintenance
 

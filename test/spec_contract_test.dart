@@ -243,6 +243,10 @@ const _extraRoutes = <String, Map<String, List<String>>>{
   // 1.43.2: PUT answers 404 and leaves the item, DELETE answers 200 and
   // removes it. This allows DELETE on this one route and nothing else.
   '/library/collections/{collectionId}/items/{itemId}': {'DELETE': []},
+  // Deletes the collection; 404 for a key that is not a collection's.
+  // Verified on PMS 1.43.6. The document's
+  // /library/sections/{sectionId}/collection/{collectionId} only empties it.
+  '/library/collections/{collectionId}': {'DELETE': []},
 };
 
 /// Arguments that must not be the generic stand-in, per method.

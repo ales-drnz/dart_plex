@@ -245,6 +245,27 @@ void main() {
         expect(adapter.last!.uri.query, isEmpty);
       },
     );
+
+    test(
+      'collections.delete deletes the collection by its rating key',
+      () async {
+        // PMS 1.43.6 answers 404 on this route for a key that is not a
+        // collection's. `/library/sections/{id}/collection/{index}` answers
+        // 200 and only empties the collection.
+        final adapter = CapturingAdapter();
+        final plex = testClient(adapter);
+        await plex.collections.delete(collectionId: '914');
+        expect(adapter.last!.method, 'DELETE');
+        expect(adapter.last!.uri.path, '/library/collections/914');
+        expect(adapter.last!.uri.query, isEmpty);
+
+        await expectLater(
+          plex.collections.delete(collectionId: ''),
+          throwsArgumentError,
+        );
+        expect(adapter.requests, hasLength(1));
+      },
+    );
   });
 
   group('answers', () {
