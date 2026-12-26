@@ -74,7 +74,9 @@ final class PlexStreamedResponse {
   /// Response headers, with lower-case names.
   final Map<String, String> headers;
 
-  /// `Content-Length`, when the server sent one.
+  /// `Content-Length`, when the server sent one. In a browser, for an
+  /// answer the server compressed, it is the compressed length, and
+  /// [stream] delivers more bytes than that.
   final int? contentLength;
 
   /// The URI that was requested, query string included.
