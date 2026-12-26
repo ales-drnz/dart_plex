@@ -8,6 +8,7 @@ library;
 
 import '../parsing/plex_parsing.dart';
 import '../parsing/plex_query.dart';
+import '../plex_client_session.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
@@ -211,7 +212,9 @@ class PlexLibraryApi
   /// An empty list gives an empty list, without a request. An item the
   /// server does not have is left out, so the answer can be shorter than
   /// [ratingKeys]; a key given twice comes back twice. The keys travel in
-  /// groups of 100, one request after the other.
+  /// groups of 100, one request after the other. When the user or the
+  /// server changes between two of them the call stops with an error of
+  /// type [PlexErrorType.state].
   ///
   /// [excludeElements] and [excludeFields] leave child elements (`Media`,
   /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
@@ -226,7 +229,9 @@ class PlexLibraryApi
     final wanted = List.of(ratingKeys);
     final segments = {for (final key in wanted) seg(key)}.toList();
     final found = <String, PlexMetadata>{};
+    final same = SameSession(_http);
     for (var i = 0; i < segments.length; i += group) {
+      same.check();
       final keys = segments.skip(i).take(group).join(',');
       // 404 when the server has none of the group.
       final items = await _http.requestJsonOrNull(
