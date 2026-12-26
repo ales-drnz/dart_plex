@@ -1,0 +1,81 @@
+// Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+// All rights reserved.
+// Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
+
+/// An address with a password in it (`http://user:password@host`): no
+/// error shows the password.
+library;
+
+import 'package:dart_plex/dart_plex.dart';
+import 'package:dart_plex/src/plex_connection.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:test/test.dart';
+
+import '_helpers/capturing_client.dart';
+
+const _credentials = testCredentials;
+
+void main() {
+  PlexConnection connect(MockClientHandler answer) {
+    final connection = PlexConnection(
+      credentials: _credentials,
+      httpClient: MockClient(answer),
+    )..baseUrl = 'https://me:hunter2@media.example/sub';
+    addTearDown(connection.close);
+    return connection;
+  }
+
+  Future<PlexException> failureOf(Future<Object?> call) async {
+    try {
+      await call;
+    } on PlexException catch (e) {
+      return e;
+    }
+    throw StateError('the call succeeded');
+  }
+
+  test('a refused request names the host without the password', () async {
+    final connection = connect((_) async => http.Response('', 500));
+    final e = await failureOf(connection.request<Object>('/a?b=c'));
+    expect(e.path, 'https://REDACTED@media.example/sub/a?b=c');
+    expect('$e', isNot(contains('hunter2')));
+  });
+
+  test('nor does the text of a lost connection', () async {
+    final connection = connect(
+      (request) => throw http.ClientException(
+        'Connection closed, uri=${request.url}',
+        request.url,
+      ),
+    );
+    final e = await failureOf(connection.request<Object>('/a'));
+    expect(e.message, contains('uri=https://REDACTED@media.example/sub/a'));
+    expect('$e', isNot(contains('hunter2')));
+  });
+
+  test('an address with an @ after the host is shown as it is', () async {
+    const e = PlexException('x', path: 'https://media.example/a@b?c=d@e');
+    expect(e.path, 'https://media.example/a@b?c=d@e');
+  });
+
+  for (final url in [
+    'me:hunter2@media.example:8096',
+    'ftp://me:hunter2@media.example',
+    'https://me:hunter2/x@media.example',
+    'http://me:hunter2@',
+  ]) {
+    test('nor does refusing $url as a server URL', () {
+      final connection = connect((_) async => http.Response('', 500));
+      expect(
+        () => connection.baseUrl = url,
+        throwsA(
+          isA<PlexException>()
+              .having((e) => e.type, 'type', PlexErrorType.state)
+              .having((e) => '$e', 'text', isNot(contains('hunter2')))
+              .having((e) => '$e', 'text', contains('REDACTED@')),
+        ),
+      );
+    });
+  }
+}

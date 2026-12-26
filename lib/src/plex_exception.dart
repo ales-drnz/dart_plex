@@ -33,7 +33,8 @@ final class PlexException implements Exception {
   final String? _path;
 
   /// Human-readable description. A secret in a URL it quotes
-  /// (`X-Plex-Token`, `deviceJWT`, `pin`) reads `REDACTED`.
+  /// (`X-Plex-Token`, `deviceJWT`, `pin`, a user name and password before
+  /// the host) reads `REDACTED`.
   String get message => _redact(_message);
 
   /// Semantic category for programmatic handling.
@@ -43,8 +44,8 @@ final class PlexException implements Exception {
   final int? statusCode;
 
   /// URL of the request that triggered the failure, if known, with the
-  /// value of `X-Plex-Token`, `deviceJWT` and `pin` replaced by
-  /// `REDACTED`.
+  /// value of `X-Plex-Token`, `deviceJWT` and `pin`, and a user name and
+  /// password before the host, replaced by `REDACTED`.
   String? get path => _path == null ? null : _redact(_path);
 
   /// The underlying error, if any (the transport's `ClientException`, a
@@ -80,9 +81,14 @@ final class PlexException implements Exception {
        _path = path;
 
   /// [text] with the value of every `X-Plex-Token`, `deviceJWT` and `pin`
-  /// query parameter replaced by `REDACTED`.
-  static String _redact(String text) =>
-      text.replaceAllMapped(_secret, (m) => '${m[1]}REDACTED');
+  /// query parameter, and any user name and password before a host,
+  /// replaced by `REDACTED`.
+  static String _redact(String text) => text
+      .replaceAllMapped(_secret, (m) => '${m[1]}REDACTED')
+      .replaceAll(_userInfo, '://REDACTED@');
+
+  /// The user name and password of a URL (`https://user:password@host`).
+  static final RegExp _userInfo = RegExp(r'://[^/?#\s]*@');
 
   static final RegExp _secret = RegExp(
     r'([?&;](?:x-plex-token|devicejwt|pin)=)[^&#\s]*',
