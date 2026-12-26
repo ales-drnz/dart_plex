@@ -15,6 +15,10 @@ mixin _PlexItemDetails {
 
   /// `POST /library/metadata/{ids}/marker?type=...&startTimeOffset=...&endTimeOffset=...`
   /// — create a marker.
+  ///
+  /// [startTimeOffset] and [endTimeOffset] are milliseconds from the start
+  /// of the item, where [PlexMarker.start] and [PlexMarker.end] are
+  /// [Duration]s.
   Future<void> createMarker({
     required String ids,
     required PlexMarkerType type,
@@ -35,6 +39,7 @@ mixin _PlexItemDetails {
   }
 
   /// `PUT /library/metadata/{ids}/marker/{marker}` — edit a marker.
+  /// The offsets are milliseconds, as in [createMarker].
   Future<void> editMarker({
     required String ids,
     required String marker,

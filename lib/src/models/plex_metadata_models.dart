@@ -88,7 +88,8 @@ final class PlexMetadata {
   /// Track / episode index within its parent.
   final int? index;
 
-  /// Duration, in milliseconds (Plex uses ms, not 100ns ticks).
+  /// Duration, in milliseconds (Plex uses ms, not 100ns ticks); see
+  /// [duration].
   final int? durationMs;
 
   /// User rating, 0..10 (used for favorites — `userRating == 10` means
@@ -101,7 +102,8 @@ final class PlexMetadata {
   /// Number of times the user has played this item to completion.
   final int? viewCount;
 
-  /// Resume position from the last partial playback, in milliseconds.
+  /// Resume position from the last partial playback, in milliseconds; see
+  /// [viewOffset].
   final int? viewOffsetMs;
 
   /// Timestamp of the most recent playback (UTC).
@@ -367,6 +369,17 @@ final class PlexMetadata {
       raw: kept(json),
     );
   }
+
+  /// How long the item plays, or `null` when the server does not say
+  /// ([durationMs]).
+  Duration? get duration => _milliseconds(durationMs);
+
+  /// Where to resume playback, or `null` when there is nothing to resume
+  /// ([viewOffsetMs]).
+  Duration? get viewOffset => _milliseconds(viewOffsetMs);
+
+  static Duration? _milliseconds(int? ms) =>
+      ms == null ? null : Duration(milliseconds: ms);
 
   /// The square background (`backgroundSquare` in [images]), a 1:1 art
   /// for grids and widgets; `null` when the item has none.
