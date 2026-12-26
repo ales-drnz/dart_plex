@@ -41,6 +41,10 @@ final class PlexMedia {
   /// Audio bit depth in bits per sample (16, 24, …).
   final int? bitDepth;
 
+  /// Resolution class of the video (`videoResolution`): `1080`, `4k`,
+  /// `sd`, …, for a badge. [width] and [height] are the exact size.
+  final String? videoResolution;
+
   /// Pixel width for video media.
   final int? width;
 
@@ -68,6 +72,7 @@ final class PlexMedia {
     this.container,
     this.sampleRate,
     this.bitDepth,
+    this.videoResolution,
     this.width,
     this.height,
   });
@@ -83,6 +88,7 @@ final class PlexMedia {
     container: asString(json['container']),
     sampleRate: asInt(json['audioSampleRate']),
     bitDepth: asInt(json['audioBitDepth']) ?? asInt(json['bitDepth']),
+    videoResolution: asString(json['videoResolution']),
     width: asInt(json['width']),
     height: asInt(json['height']),
     parts: asObjectList(json['Part'], PlexPart.fromJson),
@@ -155,6 +161,11 @@ final class PlexStream {
   /// `streamType`: `1` video, `2` audio, `3` subtitle, `4` lyrics.
   final int? streamType;
 
+  /// Position of the stream in the file (`index`), counted from 0 over
+  /// all its streams. `null` for a stream that is a file of its own, such
+  /// as external subtitles.
+  final int? index;
+
   /// Codec short name (e.g. `flac`, `aac`, `h264`).
   final String? codec;
 
@@ -190,6 +201,19 @@ final class PlexStream {
   /// Distinct from [selected]: a stream can be the file default without
   /// being the one currently selected for playback.
   final bool isDefault;
+
+  /// True for forced subtitles (Plex's `forced` flag): those to show even
+  /// when subtitles are off, such as a line in another language.
+  final bool isForced;
+
+  /// True for a stream for the hearing impaired (`hearingImpaired`).
+  final bool isHearingImpaired;
+
+  /// Width of a video stream, in pixels.
+  final int? width;
+
+  /// Height of a video stream, in pixels.
+  final int? height;
 
   /// Track gain in dB (`gain`) — what to apply for track-level
   /// normalisation. Present on analysed audio streams.
@@ -250,6 +274,7 @@ final class PlexStream {
     this.raw,
     this.id,
     this.streamType,
+    this.index,
     this.codec,
     this.channels,
     this.bitrate,
@@ -261,6 +286,10 @@ final class PlexStream {
     this.key,
     this.selected = false,
     this.isDefault = false,
+    this.isForced = false,
+    this.isHearingImpaired = false,
+    this.width,
+    this.height,
     this.gain,
     this.albumGain,
     this.peak,
@@ -280,6 +309,7 @@ final class PlexStream {
   factory PlexStream.fromJson(Map<String, Object?> json) => PlexStream(
     id: asInt(json['id']),
     streamType: asInt(json['streamType']),
+    index: asInt(json['index']),
     codec: asString(json['codec']),
     channels: asInt(json['channels']),
     bitrate: asInt(json['bitrate']),
@@ -291,6 +321,10 @@ final class PlexStream {
     key: asString(json['key']),
     selected: asBool(json['selected']),
     isDefault: asBool(json['default']),
+    isForced: asBool(json['forced']),
+    isHearingImpaired: asBool(json['hearingImpaired']),
+    width: asInt(json['width']),
+    height: asInt(json['height']),
     gain: asDouble(json['gain']),
     albumGain: asDouble(json['albumGain']),
     peak: asDouble(json['peak']),

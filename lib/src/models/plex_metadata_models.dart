@@ -96,8 +96,28 @@ final class PlexMetadata {
   /// "favourite" in the music UI).
   final double? userRating;
 
-  /// Aggregated audience/critic rating, 0..10.
+  /// Critics' rating, 0..10 (`rating`).
   final double? rating;
+
+  /// Audience rating, 0..10 (`audienceRating`), next to the critics' in
+  /// [rating].
+  final double? audienceRating;
+
+  /// Age rating (`contentRating`), as the country of the library writes
+  /// it: `PG-13`, `TV-MA`, `it/T`.
+  final String? contentRating;
+
+  /// The studio of a film or show, the record label of an album
+  /// (`studio`).
+  final String? studio;
+
+  /// The tagline of a film (`tagline`).
+  final String? tagline;
+
+  /// The item's ids in other databases (`Guid`): `imdb://tt0133093`,
+  /// `tmdb://603`, `mbid://…`. They come with the item details, not with
+  /// listings; empty when the item was not matched.
+  final List<String> guids;
 
   /// Number of times the user has played this item to completion.
   final int? viewCount;
@@ -295,6 +315,11 @@ final class PlexMetadata {
     this.smart = false,
     this.playlistType,
     this.composite,
+    this.audienceRating,
+    this.contentRating,
+    this.studio,
+    this.tagline,
+    this.guids = const [],
   });
 
   /// Parses one `<Video>` / `<Track>` / `<Directory>` metadata entry. The
@@ -366,6 +391,11 @@ final class PlexMetadata {
         null => null,
       },
       composite: asString(json['composite']),
+      audienceRating: asDouble(json['audienceRating']),
+      contentRating: asString(json['contentRating']),
+      studio: asString(json['studio']),
+      tagline: asString(json['tagline']),
+      guids: _guids(json['Guid']),
       raw: kept(json),
     );
   }
@@ -377,6 +407,13 @@ final class PlexMetadata {
   /// Where to resume playback, or `null` when there is nothing to resume
   /// ([viewOffsetMs]).
   Duration? get viewOffset => _milliseconds(viewOffsetMs);
+
+  static List<String> _guids(Object? v) => v is! List
+      ? const []
+      : [
+          for (final e in v)
+            if (e case {'id': final String id}) id,
+        ];
 
   static Duration? _milliseconds(int? ms) =>
       ms == null ? null : Duration(milliseconds: ms);
