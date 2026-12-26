@@ -128,6 +128,38 @@ void main() {
     });
   });
 
+  group('the id of a marker', () {
+    test('is read from Attributes, where PMS 1.43.6 puts it', () {
+      final item = PlexMetadata.fromJson(const {
+        'Marker': [
+          {
+            'type': 'bookmark',
+            'startTimeOffset': 1000,
+            'endTimeOffset': 2000,
+            'Attributes': {'id': 7},
+          },
+        ],
+      });
+      expect(item.markers.single.id, 7);
+    });
+
+    test('is read from the marker itself too', () {
+      expect(PlexMarker.fromJson(const {'id': 7}).id, 7);
+      expect(
+        PlexMarker.fromJson(const {
+          'id': 7,
+          'Attributes': {'id': 8},
+        }).id,
+        7,
+      );
+    });
+
+    test('is null when the server sends none', () {
+      expect(PlexMarker.fromJson(const {}).id, isNull);
+      expect(PlexMarker.fromJson(const {'Attributes': {}}).id, isNull);
+    });
+  });
+
   test('the server sends a number for musicAnalysis', () {
     final info = PlexServerInfo.fromJson(
       realFixture('server_info')['MediaContainer']! as Map<String, Object?>,

@@ -484,7 +484,8 @@ final class PlexMetadata {
 ///
 /// {@category Library}
 final class PlexMarker {
-  /// Marker id.
+  /// Marker id: what `PlexLibraryApi.editMarker` and
+  /// `PlexLibraryApi.deleteMarker` take.
   final int? id;
 
   /// What it marks.
@@ -517,7 +518,9 @@ final class PlexMarker {
 
   /// Parses one `Marker`.
   factory PlexMarker.fromJson(Map<String, Object?> json) => PlexMarker(
-    id: asInt(json['id']),
+    // PMS 1.43.6 sends it inside `Attributes`; the API document, beside
+    // the type.
+    id: asInt(json['id'] ?? asObject(json['Attributes'])?['id']),
     type: switch (asString(json['type'])) {
       'credit' => PlexMarkerType.credits,
       final t => PlexMarkerType(t ?? ''),
