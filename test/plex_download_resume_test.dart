@@ -87,6 +87,8 @@ void main() {
         final end = i + 64 * 1024 > body.length ? body.length : i + 64 * 1024;
         res.add(body.sublist(i, end));
         await res.flush();
+        // `/held` never sends the rest: only a cancellation ends the call.
+        if (req.uri.path == '/held' && end >= 128 * 1024) return;
         if (req.uri.path == '/slow') {
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
@@ -281,7 +283,7 @@ void main() {
     test('a cancellation keeps the part', () async {
       final token = PlexCancelToken();
       final download = client.downloadToFile(
-        '/slow',
+        '/held',
         target(),
         absoluteUrl: false,
         resume: true,
