@@ -890,6 +890,8 @@ void main() {
       sub.pause();
       await Future<void>.delayed(const Duration(milliseconds: 300));
       sub.resume();
+      // Long enough for a clock that ran during the pause to give up.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       body.add([2]);
       await body.close();
       await sub.asFuture<void>();
