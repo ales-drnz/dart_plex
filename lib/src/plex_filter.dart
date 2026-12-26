@@ -60,8 +60,8 @@ enum PlexFilterOperator {
 /// 200 with the *unfiltered* result set.
 ///
 /// Pass a list of these to [PlexLibraryApi.allByType] or
-/// [PlexLibraryApi.countByType]. Conditions in the list are ANDed;
-/// several [values] inside one condition are ORed.
+/// [PlexLibraryApi.countByType]. Conditions in the list are ANDed, two on
+/// the same field included; several [values] inside one condition are ORed.
 ///
 /// ```dart
 /// final genres = await plex.library.genres(
@@ -96,8 +96,8 @@ final class PlexFilter {
   /// A comma inside a value is therefore a separator too: PMS 1.43.2
   /// splits on it whether it arrives literal or percent-encoded (`%2C`,
   /// which is how it travels), and no escape for it is known. A text
-  /// filter for `Hello, World` asks for `Hello` or ` World`; filter on a
-  /// part without the comma instead.
+  /// filter for `Hello, World` asks for `Hello` or ` World`; to require
+  /// both, pass one filter for each part.
   ///
   /// The named constructors hold an unmodifiable list. The unnamed one is
   /// `const` and keeps the list it is given.
@@ -217,6 +217,16 @@ final class PlexFilter {
   );
 
   /// Titles containing [text] — `?title={text}`.
+  ///
+  /// A comma in [text] means "or": `Hello, World` finds the titles with
+  /// either word. To require every part, pass one filter for each:
+  ///
+  /// ```dart
+  /// filters: [
+  ///   for (final part in 'Hello, World'.split(','))
+  ///     if (part.trim().isNotEmpty) PlexFilter.titleContains(part.trim()),
+  /// ]
+  /// ```
   factory PlexFilter.titleContains(String text) =>
       PlexFilter.text('title', text);
 

@@ -268,16 +268,38 @@ void main() {
       expect(qp['genre'], '6');
     });
 
-    test(
-      'refuses two conditions that would collide on one parameter',
-      () async {
-        final ctx = _makeApi();
+    test('two conditions on one field repeat its parameter', () async {
+      final ctx = _makeApi();
+      await ctx.api.allByType(
+        sectionId: '3',
+        type: PlexMetadataType.album,
+        filters: [
+          PlexFilter.titleContains('Hello'),
+          PlexFilter.genre(6),
+          PlexFilter.titleContains('World'),
+          PlexFilter.genre(7),
+          PlexFilter.titleContains('Again'),
+        ],
+      );
 
+      final qp = ctx.adapter.lastRequest!.queryParametersAll;
+      expect(qp['title'], ['Hello', 'World', 'Again']);
+      expect(qp['genre'], ['6', '7']);
+    });
+
+    test("refuses a condition on one of the route's own parameters", () async {
+      final ctx = _makeApi();
+      for (final filters in [
+        [PlexFilter.text('type', '9')],
+        [PlexFilter.genre(6), PlexFilter.text('sort', 'year')],
+        [PlexFilter.text('type', '9'), PlexFilter.text('type', '9')],
+      ]) {
         await expectLater(
           ctx.api.allByType(
             sectionId: '3',
             type: PlexMetadataType.album,
-            filters: [PlexFilter.genre(6), PlexFilter.genre(7)],
+            sort: PlexSort.titleSort,
+            filters: filters,
           ),
           throwsA(
             isA<PlexException>().having(
@@ -287,8 +309,9 @@ void main() {
             ),
           ),
         );
-      },
-    );
+      }
+      expect(ctx.adapter.requests, isEmpty);
+    });
 
     test('allows the same field twice under different operators', () async {
       final ctx = _makeApi();

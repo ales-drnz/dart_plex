@@ -59,13 +59,12 @@ class PlexLibraryApi
   ///
   /// [filters] narrows the result set. Each [PlexFilter] travels as its
   /// own query parameter — `[PlexFilter.genre(6), PlexFilter.yearAfter(2009)]`
-  /// sends `?genre=6&year>>=2009` — and the server ANDs them. To match
-  /// any of several values of one field, put them in a single filter
-  /// (see [PlexFilter.tag]).
+  /// sends `?genre=6&year>>=2009` — and the server ANDs them, also
+  /// when two are on the same field. To match any of several values of one
+  /// field, put them in a single filter (see [PlexFilter.tag]).
   ///
-  /// Throws a [PlexException] of type [PlexErrorType.state] when two
-  /// filters collide on the same query parameter, since only one of the
-  /// two could survive into the request.
+  /// Throws a [PlexException] of type [PlexErrorType.state] when a filter
+  /// is named after a parameter this call sends itself, such as `type`.
   ///
   /// [excludeElements] and [excludeFields] leave child elements (`Media`,
   /// `Genre`) and attributes (`summary`) out of the answer, for a lighter

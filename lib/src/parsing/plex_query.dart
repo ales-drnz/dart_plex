@@ -11,20 +11,26 @@ import '../plex_filter.dart';
 
 /// Fold [filters] into [qp], one query parameter per condition.
 ///
-/// Two conditions on the same field *and* operator cannot both be
-/// expressed — one would overwrite the other and the call would come back
-/// wider than asked for — so that is refused loudly instead.
+/// Conditions on the same field *and* operator repeat the parameter, which
+/// PMS reads as "and". A condition named after a parameter [qp] already
+/// holds (`type`, `sort`) is refused: the two would change what the route
+/// itself asks for.
 void applyFilters(Map<String, Object?> qp, List<PlexFilter> filters) {
+  final own = qp.keys.toSet();
+  final conditions = <String, List<String>>{};
   for (final filter in filters) {
     final name = filter.parameterName;
-    if (qp.containsKey(name)) {
+    if (own.contains(name)) {
       throw PlexException(
-        'Two filters both send the "$name" query parameter; only one '
-        'would survive. Combine their values into a single PlexFilter.',
+        'A filter sends the "$name" query parameter, which this call sets '
+        'itself. Use the argument of the method instead.',
         type: PlexErrorType.state,
       );
     }
-    qp[name] = filter.parameterValue;
+    (conditions[name] ??= []).add(filter.parameterValue);
+  }
+  for (final MapEntry(key: name, value: values) in conditions.entries) {
+    qp[name] = values.length == 1 ? values.single : values;
   }
 }
 
