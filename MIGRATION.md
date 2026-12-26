@@ -1,6 +1,6 @@
 # Migrating to 0.5.0
 
-You need to change your code if it looks up one thing and catches `isNotFound`, if it changes server or user while `connectToResource` is still running, or if it renews a token with `setToken`. The analyzer cannot see any of this, so search your code for these three names.
+You need to change your code if it looks up one thing and catches `isNotFound`, if it changes server or user while `connectToResource` is still running, or if it renews a token with `setToken`. The analyzer cannot see any of this, so search your code for these three names. It does see the last change, which is only for tests.
 
 ## Check for null instead of catching notFound
 
@@ -65,6 +65,10 @@ plex.tokenRenewer = (refused) => refreshToken();
 ```
 
 `setToken`, `setAccountToken` and `connect` also throw a `state` error for a token that cannot be sent, such as one that ends with a line break. The error used to come from the first request.
+
+## Add the new members to your test classes
+
+If your tests have a class that implements one of the sub-APIs, add the new members: `delete()` to `collections`, `items()` to `library` and `get()` to `playQueues`. `startAudioTranscode()` of `streaming` has a new parameter, `container`.
 
 # Migrating to 0.4.0
 

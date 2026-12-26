@@ -29,6 +29,17 @@ String? headerValue(String value) {
   return cleaned.isEmpty ? null : cleaned;
 }
 
+/// [id] as it is, or `null` when empty. Throws a [PlexErrorType.state]
+/// [PlexException] when a header cannot carry it.
+String? checkedIdentifier(String id) {
+  if (_isPlain(id)) return id.isEmpty ? null : id;
+  throw const PlexException(
+    'The clientIdentifier holds a character that a header cannot carry. Use '
+    'a UUID that you make once per installation.',
+    type: PlexErrorType.state,
+  );
+}
+
 /// Throws a [PlexErrorType.state] [PlexException] when [token] cannot be
 /// sent as a header (a line break read from a file with it, say). The
 /// message does not hold the token.

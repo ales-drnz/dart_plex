@@ -850,4 +850,145 @@ void main() {
       expect(adapter.requests, hasLength(1));
     });
   });
+
+  group('a change of user while useJwt refreshes', () {
+    final soon = DateTime.now().add(const Duration(days: 7));
+    final fresh = _jwt({'n': 'alice', 'exp': _epoch(soon)});
+    late PlexClient plex;
+    late PlexJwtSession alice;
+    late Completer<void> asked;
+    late Completer<void> answer;
+
+    setUp(() async {
+      asked = Completer();
+      answer = Completer();
+      plex = PlexClient(
+        credentials: testCredentials,
+        httpClient: MockClient((r) async {
+          if (!asked.isCompleted) asked.complete();
+          await answer.future;
+          return http.Response(
+            jsonEncode({'nonce': 'n', 'auth_token': fresh}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      alice = PlexJwtSession(key: await PlexDeviceKey.fromSeed(_hex(_seed1)));
+    });
+    tearDown(() => plex.close());
+
+    Future<void> refreshing(void Function() meanwhile, Matcher ends) async {
+      final done = expectLater(plex.useJwt(alice), ends);
+      await asked.future;
+      meanwhile();
+      answer.complete();
+      await done;
+    }
+
+    final cancelled = throwsA(
+      isA<PlexException>().having((e) => e.isCancelled, 'isCancelled', isTrue),
+    );
+
+    test('a sign-out is not undone', () async {
+      await refreshing(plex.clearSession, cancelled);
+      expect(plex.token, isNull);
+      expect(plex.accountToken, isNull);
+      expect(plex.tokenRenewer, isNull);
+    });
+
+    test('another user stays signed in', () async {
+      plex.setToken('alice-old');
+      await refreshing(() => plex.setToken('bob'), cancelled);
+      expect(plex.token, 'bob');
+      expect(plex.accountToken, 'bob');
+    });
+
+    test('another account stays', () async {
+      plex.setAccountToken('alice-old');
+      await refreshing(() => plex.setAccountToken('bob'), cancelled);
+      expect(plex.accountToken, 'bob');
+    });
+
+    test('another JWT session stays', () async {
+      final token = _jwt({'n': 'bob', 'exp': _epoch(soon)});
+      final bob = PlexJwtSession(key: alice.key, token: PlexJwt.parse(token));
+      final late = expectLater(plex.useJwt(alice), cancelled);
+      await asked.future;
+      await plex.useJwt(bob);
+      answer.complete();
+      await late;
+      expect(plex.accountToken, token);
+    });
+
+    for (final signedIn in [false, true]) {
+      final when = signedIn ? 'over an old token' : 'with nobody signed in';
+
+      test('the last of two sessions wins, $when', () async {
+        if (signedIn) plex.setToken('old');
+        final bob = PlexJwtSession(key: alice.key);
+        final first = expectLater(plex.useJwt(alice), cancelled);
+        final last = plex.useJwt(bob);
+        await asked.future;
+        answer.complete();
+        await first;
+        await last;
+        expect(plex.accountToken, bob.token!.token);
+        // The renewer is that of the last session.
+        expect(plex.tokenRenewer, isNotNull);
+      });
+
+      test('setToken wins, $when', () async {
+        if (signedIn) plex.setToken('old');
+        await refreshing(() => plex.setToken('bob'), cancelled);
+        expect((plex.token, plex.accountToken), ('bob', 'bob'));
+      });
+
+      test('setAccountToken wins, $when', () async {
+        if (signedIn) plex.setToken('old');
+        await refreshing(() => plex.setAccountToken('bob'), cancelled);
+        expect(plex.accountToken, 'bob');
+        expect(plex.token, signedIn ? 'old' : isNull);
+      });
+    }
+
+    test('the same session asked for twice completes twice', () async {
+      final both = Future.wait([plex.useJwt(alice), plex.useJwt(alice)]);
+      await asked.future;
+      answer.complete();
+      await both;
+      expect(plex.accountToken, fresh);
+    });
+
+    test('onChanged may set the new token itself', () async {
+      final session = PlexJwtSession(
+        key: alice.key,
+        onChanged: (s) => plex.setAccountToken(s.token!.token),
+      );
+      final done = plex.useJwt(session);
+      await asked.future;
+      answer.complete();
+      await done;
+      expect(plex.accountToken, fresh);
+    });
+
+    test('a server connected meanwhile is no change of user', () async {
+      await refreshing(
+        () => plex.connect('http://srv.test', accessToken: 'server'),
+        completes,
+      );
+      expect(plex.token, 'server');
+      expect(plex.accountToken, fresh);
+    });
+
+    test('nor is one whose own token takes the place of the old one', () async {
+      plex.setToken('alice-old');
+      await refreshing(
+        () => plex.connect('http://srv.test', accessToken: 'server'),
+        completes,
+      );
+      expect(plex.token, 'server');
+      expect(plex.accountToken, fresh);
+    });
+  });
 }

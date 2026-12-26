@@ -24,6 +24,10 @@ final class PlexSessionState {
   /// The JWT session renewing [accountToken], after `PlexClient.useJwt`.
   PlexJwtSession? jwt;
 
+  /// Changes each time the user signs in or out: the session of the last
+  /// `useJwt`, or an object of its own for any other way.
+  Object signIn = Object();
+
   /// The connection picked by `connectTo` / `connectToResource`; `null`
   /// after a plain `connect(url)`.
   PlexServerConnection? connection;

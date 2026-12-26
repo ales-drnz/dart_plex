@@ -750,7 +750,13 @@ final class PlexConnection {
     final token = cancelToken ?? scopeToken;
     // A host that was not sent the token cannot have refused it.
     final guarded = sendsTokenTo(uri)
-        ? _shared.renewal.guard(this, extraHeaders, attempt)
+        ? _shared.renewal.guard(
+            this,
+            extraHeaders,
+            attempt,
+            cancelToken: token,
+            cancelled: () => _cancelled(uri),
+          )
         : attempt;
     for (var n = 1; ; n++) {
       try {

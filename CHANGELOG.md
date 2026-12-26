@@ -18,14 +18,18 @@
 - `library.deleteSectionCollection()`, which only emptied the collection, and `PlexServerInfo.musicAnalysis`, always `false`, are deprecated.
 - The retry policy no longer repeats a `GET` sent with `coalesce: false`, or a request refused for the certificate.
 - `ping()` is true only when the answer names a server.
+- A `clientIdentifier` with an accent or another script throws a `state` error: use a UUID.
 
 **Fixed**
 - A device name with an accent, a curly quote or another script no longer makes every request fail.
 - Two filters on the same field are now both sent, and an item must match both.
 - `PlexMarker.id` is no longer `null`, so you can edit and delete a marker.
-- A request, a resumed download or a call sent in groups never goes on as another user after a change of user, and fails instead.
+- A request, a download or a call sent in groups never goes on as another user after a change of user, and fails instead.
 - When a proxy redirects from `http` to `https` on the same host, reads keep the token and a refused write names the new address.
-- A resumed download that starts over never goes on from the bytes of an older version.
+- A resumed download starts over when the file has changed, and fails when the server sends only a part of the rest.
+- A failed download no longer leaves its connection open.
+- `useJwt()` no longer signs the old account back in after a sign-out or a change of user.
+- Cancelling a call ends it at once, also while its token is being renewed.
 - Passwords in the server URL, and tokens that cannot be sent, no longer appear in exceptions.
 
 ## [0.4.2] - 23-12-2026

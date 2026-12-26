@@ -61,6 +61,30 @@ void main() {
         await res.close();
         return;
       }
+      if (req.uri.path == '/short') {
+        // A hundred bytes of the rest, and no more.
+        res
+          ..statusCode = 206
+          ..headers.set(
+            'content-range',
+            'bytes $start-${start! + 99}/${body.length}',
+          )
+          ..contentLength = 100
+          ..add(body.sublist(start, start + 100));
+        await res.close();
+        return;
+      }
+      if (req.uri.path == '/endless') {
+        // A range from the first byte, whatever was asked, and a body that
+        // never ends.
+        res
+          ..statusCode = start == null ? 200 : 206
+          ..headers.set('content-range', 'bytes 0-99999999/100000000')
+          ..contentLength = 100000000
+          ..add(body);
+        await res.flush();
+        return;
+      }
       if (start != null) {
         res
           ..statusCode = 206
@@ -296,6 +320,76 @@ void main() {
       expect(part().existsSync(), isTrue);
       expect(File(target()).existsSync(), isFalse);
     });
+
+    test('a range that stops before the end is not the whole file', () async {
+      await File('${target()}.part').writeAsBytes(body.sublist(0, 1000));
+      await File('${target()}.part.validator').writeAsString('"v1"');
+      final totals = <int?>{};
+      await expectLater(
+        client.downloadToFile(
+          '/short',
+          target(),
+          absoluteUrl: false,
+          resume: true,
+          onProgress: (_, total) => totals.add(total),
+        ),
+        throwsA(
+          isA<PlexException>().having(
+            (e) => e.isTransient,
+            'isTransient',
+            isTrue,
+          ),
+        ),
+      );
+      expect(totals, {body.length});
+      expect(File(target()).existsSync(), isFalse);
+      expect(await part().length(), 1100);
+
+      // The next call goes on from there.
+      await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(asked.last['range'], 'bytes=1100-');
+      expect(await File(target()).readAsBytes(), body);
+    });
+
+    for (final (name, prepare) in <(String, void Function())>[
+      (
+        'a range that starts elsewhere',
+        () {
+          File('${target()}.part').writeAsBytesSync(body.sublist(0, 1000));
+          File('${target()}.part.validator').writeAsStringSync('"v1"');
+        },
+      ),
+      (
+        'a file that cannot be written',
+        () => Directory('${target()}.part').createSync(),
+      ),
+    ]) {
+      test('$name leaves no connection open', () async {
+        final one = PlexClient(
+          credentials: testCredentials,
+          maxConnectionsPerHost: 1,
+          connectTimeout: const Duration(seconds: 1),
+          receiveTimeout: const Duration(seconds: 1),
+        )..connect('http://127.0.0.1:${server.port}');
+        addTearDown(one.close);
+        prepare();
+        await expectLater(
+          one.downloadToFile(
+            '/endless',
+            target(),
+            absoluteUrl: false,
+            resume: true,
+          ),
+          throwsA(isA<PlexException>()),
+        );
+        await one.requestBytes('/file', absoluteUrl: false);
+      });
+    }
 
     test('without resume a dropped connection removes its part', () async {
       cutAfter = 100 * 1024;

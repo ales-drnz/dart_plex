@@ -2,6 +2,8 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'plex_error_type.dart';
+import 'plex_exception.dart';
 import 'plex_header_value.dart';
 
 /// Identity of the client app talking to Plex.
@@ -85,8 +87,12 @@ final class PlexCredentials {
   /// straight ones, and a character with no plain form is dropped. A
   /// header with nothing left is not sent. The signed URLs that name the
   /// device in their query carry the full value.
+  ///
+  /// Only [clientIdentifier] is never simplified, since two devices could
+  /// end up with the same one: it throws a [PlexException] of type
+  /// [PlexErrorType.state] instead.
   Map<String, String> toHeaders() => {
-    'X-Plex-Client-Identifier': ?headerValue(clientIdentifier),
+    'X-Plex-Client-Identifier': ?checkedIdentifier(clientIdentifier),
     'X-Plex-Product': ?headerValue(product),
     'X-Plex-Version': ?headerValue(version),
     'X-Plex-Device': ?headerValue(device),

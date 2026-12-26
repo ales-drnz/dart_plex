@@ -40,7 +40,12 @@ extension PlexDownload on PlexClient {
   /// error status from the server removes the part. Only one resumable
   /// download to a [path] at a time. When another user has signed in
   /// meanwhile it does not start over but fails: with the server's `416`,
-  /// or with an error of type [PlexErrorType.state].
+  /// or with an error of type [PlexErrorType.state]. A user who changes
+  /// before the file is asked for ends any download that way.
+  ///
+  /// When the server sends only a part of the rest, a resumed download
+  /// keeps it and fails with [PlexErrorType.connection]: call again to go
+  /// on.
   ///
   /// [onProgress] is called with the bytes of the file so far — a resumed
   /// download starts from the part's size — and the file's size when the
@@ -84,7 +89,16 @@ extension PlexDownload on PlexClient {
       );
     }
     IOSink? sink;
+    PlexStreamedResponse? unread;
     try {
+      // The disk was waited for: this must not go out as the next user.
+      if (sessionOf(this) != session) {
+        throw PlexException(
+          'The user changed before the file was asked for',
+          type: PlexErrorType.state,
+          path: url,
+        );
+      }
       final PlexStreamedResponse res;
       try {
         res = await requestStream(
@@ -120,6 +134,7 @@ extension PlexDownload on PlexClient {
         }
         rethrow;
       }
+      unread = res;
       final now = _validatorOf(res.headers);
       if (offset > 0 &&
           res.statusCode == 206 &&
@@ -174,9 +189,14 @@ extension PlexDownload on PlexClient {
           await validatorFile.writeAsString(next, flush: true);
         }
       }
-      final total = res.contentLength == null
-          ? null
-          : offset + res.contentLength!;
+      // What a range leaves out only its header tells: its length is that
+      // of the piece.
+      final whole = appending
+          ? _rangeTotal(res.headers['content-range'])
+          : null;
+      final total =
+          whole ??
+          (res.contentLength == null ? null : offset + res.contentLength!);
       var received = offset;
       var reported = -1;
       final clock = Stopwatch()..start();
@@ -206,10 +226,18 @@ extension PlexDownload on PlexClient {
       await sink.flush();
       await sink.close();
       if (onProgress != null && reported != received) report();
+      if (whole != null && received != whole) {
+        throw PlexException(
+          'The server sent only a part of the rest: $received bytes of $whole',
+          type: PlexErrorType.connection,
+          path: url,
+        );
+      }
       await part.rename(path);
       await validatorFile?.delete().catchError((Object _) => validatorFile);
       return received;
     } catch (e, st) {
+      if (unread != null) _drop(unread);
       await sink?.close().catchError((Object _) {});
       // A resumable part outlives a dropped connection or a cancellation,
       // not an answer of the server's.
@@ -245,6 +273,25 @@ String? _validatorOf(Map<String, String> headers) {
   if (etag != null && etag.isNotEmpty && !etag.startsWith('W/')) return etag;
   final modified = headers['last-modified'];
   return modified == null || modified.isEmpty ? null : modified;
+}
+
+/// Closes the connection of [response] when its body was never listened
+/// to: left alone, it would stay open and count against the limit.
+void _drop(PlexStreamedResponse response) {
+  try {
+    response.stream.listen(null).cancel().ignore();
+    // A stream does not tell in advance whether it can be listened to.
+    // ignore: avoid_catching_errors
+  } on StateError {
+    // Somebody did listen, and closed it.
+  }
+}
+
+/// The size of the whole file in a `Content-Range: bytes 5-9/10`, or
+/// `null` when the server does not know it (`*`).
+int? _rangeTotal(String? contentRange) {
+  final match = RegExp(r'/(\d+)\s*$').firstMatch(contentRange ?? '');
+  return match == null ? null : int.tryParse(match[1]!);
 }
 
 /// The first byte of a `Content-Range: bytes first-last/size`, or `null`.

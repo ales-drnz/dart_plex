@@ -331,6 +331,8 @@ class PlexClient {
     }
     if (value != _http.token && PlexTokenRenewal.renewing == null) {
       _endConnecting();
+      // With an account token apart, this one is only the server's.
+      if (_state.accountToken == null) _state.signIn = Object();
     }
     _moveToken(value);
   }
@@ -363,6 +365,7 @@ class PlexClient {
     if ((value ?? _http.token) != accountToken &&
         PlexTokenRenewal.renewing == null) {
       _endConnecting();
+      _state.signIn = Object();
     }
     _state.accountToken = value;
   }
@@ -403,13 +406,26 @@ class PlexClient {
   /// A server token from [PlexAccountApi.fetchResources] that is not the
   /// session's JWT is not renewed this way: see [connectToResource].
   ///
-  /// When the first refresh fails, the client is left as it was.
+  /// When the first refresh fails, the client is left as it was. So it is
+  /// when the user signs out or changes before it ends: the call then
+  /// throws a [PlexException] of type [PlexErrorType.cancelled]. A server
+  /// connected meanwhile, with a token of its own, is no change of user.
   ///
   /// Another token than [accountToken] ends a [connectToResource] still
   /// in progress, as [setAccountToken] does.
   Future<void> useJwt(PlexJwtSession session) async {
+    _state.signIn = session;
     final jwt = await session.freshToken(account);
     checkToken(jwt.token);
+    // [PlexJwtSession.onChanged] may have set the new token already.
+    final last = _state.signIn;
+    if (!identical(last, session) &&
+        (last is PlexJwtSession || accountToken != jwt.token)) {
+      throw const PlexException(
+        'The user signed out or changed while the token was refreshed',
+        type: PlexErrorType.cancelled,
+      );
+    }
     if (jwt.token != accountToken && PlexTokenRenewal.renewing == null) {
       _endConnecting();
     }
@@ -661,6 +677,7 @@ class PlexClient {
   ///
   /// Mirrors `JellyfinClient.clearSession()`.
   void clearSession() {
+    _state.signIn = Object();
     _endConnecting();
     _http.token = null;
     _state.accountToken = null;

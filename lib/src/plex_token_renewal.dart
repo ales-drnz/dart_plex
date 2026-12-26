@@ -13,6 +13,7 @@ import 'package:meta/meta.dart';
 import 'plex_client.dart';
 import 'plex_connection.dart';
 import 'plex_exception.dart';
+import 'transport/plex_cancel_token.dart';
 
 /// Retries a request refused with `401` or `498` once, with the token
 /// [renewer] returns. One per connection; its scoped views share it.
@@ -37,11 +38,16 @@ final class PlexTokenRenewal {
   /// renewer itself. A request whose user has changed meanwhile is not
   /// sent again, since the new token is another user's, unless it is the
   /// very token that [renewer] answers for the refused one.
+  ///
+  /// [cancelToken] ends the wait for the renewer with [cancelled]; the
+  /// renewal goes on for the requests that share it.
   Future<T> Function() guard<T>(
     PlexConnection connection,
     Map<String, String>? extraHeaders,
-    Future<T> Function() attempt,
-  ) {
+    Future<T> Function() attempt, {
+    PlexCancelToken? cancelToken,
+    required PlexException Function() cancelled,
+  }) {
     final explicit =
         extraHeaders?.keys.any((k) => k.toLowerCase() == 'x-plex-token') ??
         false;
@@ -56,8 +62,12 @@ final class PlexTokenRenewal {
         if (renewed || (e.statusCode != 401 && e.statusCode != 498)) rethrow;
         final bool fresh;
         try {
-          fresh = await _renew(connection, sent, session);
+          fresh = await _unlessCancelled(
+            _renew(connection, sent, session),
+            cancelToken,
+          );
         } on Object catch (renewError) {
+          if (cancelToken?.isCancelled ?? false) throw cancelled();
           // The refusal is what the caller asked about; why it could not
           // be renewed rides along as its cause.
           throw PlexException(
@@ -71,11 +81,28 @@ final class PlexTokenRenewal {
             body: e.body,
           );
         }
+        if (cancelToken?.isCancelled ?? false) throw cancelled();
         if (!fresh) rethrow;
         renewed = true;
         return attempt();
       }
     };
+  }
+
+  /// [renewal], or `false` as soon as [token] is cancelled.
+  static Future<bool> _unlessCancelled(
+    Future<bool> renewal,
+    PlexCancelToken? token,
+  ) async {
+    if (token == null) return renewal;
+    final cancelled = Completer<bool>();
+    if (token.isCancelled) cancelled.complete(false);
+    final unregister = token.register(() => cancelled.complete(false));
+    try {
+      return await Future.any([renewal, cancelled.future]);
+    } finally {
+      unregister();
+    }
   }
 
   /// Whether this code runs inside a renewer called by [guard]: its

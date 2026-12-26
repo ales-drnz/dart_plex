@@ -10,6 +10,8 @@ library;
 import 'package:dart_plex/dart_plex.dart';
 import 'package:test/test.dart';
 
+import '_helpers/capturing_client.dart';
+
 /// Answers every request with an identity, and reports the
 /// `X-Plex-Device-Name` it came with (`null` when there is none).
 const _server = r'''
@@ -108,7 +110,7 @@ void main() {
   test('every other value is simplified the same way, and one with '
       'nothing left is not sent', () {
     final headers = const PlexCredentials(
-      clientIdentifier: 'id-é',
+      clientIdentifier: 'id-1',
       product: 'Łódź “Player”',
       version: '1.0–beta',
       device: 'Straße',
@@ -121,7 +123,7 @@ void main() {
       marketplace: 'e\u0301tage',
     ).toHeaders();
     expect(headers, {
-      'X-Plex-Client-Identifier': 'id-e',
+      'X-Plex-Client-Identifier': 'id-1',
       'X-Plex-Product': 'Lodz "Player"',
       'X-Plex-Version': '1.0-beta',
       'X-Plex-Device': 'Strasse',
@@ -198,5 +200,24 @@ void main() {
         refused,
       );
     });
+  });
+
+  // Simplified, `Телефон-Анны` and `Телефон-Ивана` would both go as `-`.
+  test('a client identifier that a header cannot carry is refused', () async {
+    for (final id in ['Телефон-Анны', 'id-é', 'id\n']) {
+      final plex = PlexClient(
+        credentials: testCredentials.copyWith(clientIdentifier: id),
+        httpClient: CapturingAdapter(),
+      )..connect('http://srv.test');
+      addTearDown(plex.close);
+      await expectLater(
+        plex.server.identity(),
+        throwsA(
+          isA<PlexException>()
+              .having((e) => e.type, 'type', PlexErrorType.state)
+              .having((e) => e.message, 'message', contains('UUID')),
+        ),
+      );
+    }
   });
 }

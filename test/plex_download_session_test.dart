@@ -115,4 +115,33 @@ void main() {
       expect(await File(path).readAsBytes(), [7, 8, 9, 10]);
     });
   }
+
+  for (final (name, resume) in [
+    ('a download', false),
+    ('a resumed one', true),
+  ]) {
+    test('$name asked for just before a change of user is not sent', () async {
+      final download = client.downloadToFile(
+        '/file',
+        path,
+        absoluteUrl: false,
+        resume: resume,
+      );
+      signIn('bob');
+      await expectLater(
+        download,
+        throwsA(
+          isA<PlexException>().having(
+            (e) => e.type,
+            'type',
+            PlexErrorType.state,
+          ),
+        ),
+      );
+      expect(seen, isEmpty);
+      expect(File(path).existsSync(), isFalse);
+      // The kept part is still there for whoever may continue it.
+      expect(folder.listSync(), hasLength(2));
+    });
+  }
 }
