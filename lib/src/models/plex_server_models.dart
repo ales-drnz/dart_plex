@@ -84,8 +84,17 @@ final class PlexServerInfo {
   /// `nearestToTrack` and lyrics).
   final bool myPlexSubscription;
 
-  /// Whether music analysis (sonic) is available.
+  /// `true` when the server sends `1` for `musicAnalysis`. Every server
+  /// seen sends `2`, so this is `false` there too.
+  @Deprecated('Read musicAnalysisValue, the number the server sends')
   final bool musicAnalysis;
+
+  /// `musicAnalysis` as the server sends it, `null` when it does not.
+  ///
+  /// Plex does not document what the number means. Every server seen sends
+  /// `2`, one without a Plex Pass included, so it does not say that sonic
+  /// analysis is available: for that, look at [myPlexSubscription].
+  final int? musicAnalysisValue;
 
   /// Whether the server can transcode audio.
   final bool transcoderAudio;
@@ -124,6 +133,7 @@ final class PlexServerInfo {
     this.myPlexUsername,
     this.countryCode,
     this.updatedAt,
+    this.musicAnalysisValue,
   });
 
   /// Decodes the `/` `MediaContainer`.
@@ -137,6 +147,7 @@ final class PlexServerInfo {
     myPlexUsername: asString(json['myPlexUsername']),
     myPlexSubscription: asBool(json['myPlexSubscription']),
     musicAnalysis: asBool(json['musicAnalysis']),
+    musicAnalysisValue: asInt(json['musicAnalysis']),
     transcoderAudio: asBool(json['transcoderAudio']),
     transcoderLyrics: asBool(json['transcoderLyrics']),
     allowSync: asBool(json['allowSync']),
