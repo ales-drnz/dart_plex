@@ -288,8 +288,7 @@ void main() {
     final failed = throwsA(
       isA<PlexException>().having((e) => e.statusCode, 'status', 500),
     );
-    await expectLater(a, failed);
-    await expectLater(b, failed);
+    await Future.wait([expectLater(a, failed), expectLater(b, failed)]);
   });
 
   test('typed calls of the client are joined too', () async {
