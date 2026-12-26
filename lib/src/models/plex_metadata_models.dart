@@ -115,8 +115,9 @@ final class PlexMetadata {
   final String? tagline;
 
   /// The item's ids in other databases (`Guid`): `imdb://tt0133093`,
-  /// `tmdb://603`, `mbid://…`. They come with the item details, not with
-  /// listings; empty when the item was not matched.
+  /// `tmdb://603`, `mbid://…`. Only an item read by its key
+  /// (`PlexLibraryApi.item`) has them: in a list this is empty, as it is for
+  /// an item that was not matched.
   final List<String> guids;
 
   /// Number of times the user has played this item to completion.

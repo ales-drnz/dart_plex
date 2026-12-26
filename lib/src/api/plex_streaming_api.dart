@@ -95,8 +95,8 @@ class PlexStreamingApi {
   ///
   /// [container] is the container of the segments, as Plex names it. By
   /// default it is `mpegts` for HLS and `mp4` for DASH; `mp4` with HLS asks
-  /// for MP4 segments. The server decides whether it can: look
-  /// at the decision.
+  /// for fragmented MP4 segments, whose names still end in `.ts` on PMS
+  /// 1.43.6. The server decides whether it can: look at the decision.
   ///
   /// Check [PlexAudioTranscode.decision]: when it is not playable the URL
   /// will not work either.

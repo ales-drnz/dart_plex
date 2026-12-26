@@ -90,11 +90,23 @@ class PlexPlayQueuesApi {
   /// one is selected, how many there are in all, whether it is shuffled
   /// and its version. `null` when the server has no such queue (404).
   ///
-  /// The server can answer a window of a long queue: compare
-  /// [PlexPlayQueue.totalCount] with the number of items. [window] asks for
-  /// that many items on each side of [center], a play queue item id
-  /// ([PlexMetadata.playQueueItemId]); without [center] the selected item
-  /// is the middle.
+  /// A long queue comes in part: compare the number of items with
+  /// [PlexPlayQueue.totalCount]. The server answers the items around
+  /// [center], a play queue item id ([PlexMetadata.playQueueItemId]), or
+  /// around the selected item without it. [window] is how many on each
+  /// side; without it PMS 1.43.6 sends about 20.
+  ///
+  /// To read on, ask again with the id of the last item you have as
+  /// [center], and drop the items you already have. PMS 1.43.6 cuts a
+  /// window of several hundred short, so go in steps of 100:
+  ///
+  /// ```dart
+  /// final next = await plex.playQueues.get(
+  ///   playQueueId: queue.id,
+  ///   center: queue.items.last.playQueueItemId,
+  ///   window: 100,
+  /// );
+  /// ```
   Future<PlexPlayQueue?> get({
     required int playQueueId,
     bool includeChapters = false,
@@ -111,7 +123,8 @@ class PlexPlayQueuesApi {
         PlexPlayQueue.fromJson(json is Map<String, Object?> ? json : const {}),
   );
 
-  /// The items of [get] alone, from the same `GET /playQueues/{id}`. A
+  /// The items of [get] alone, from the same `GET /playQueues/{id}`: of a
+  /// long queue, the part around [center] or the selected item. A
   /// queue the server does not have throws a `notFound` [PlexException].
   Future<List<PlexMetadata>> items({
     required int playQueueId,
