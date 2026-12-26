@@ -9,7 +9,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:test/test.dart';
@@ -21,11 +20,7 @@ import '_helpers/wire_calls.dart';
 const _serverId = '0000000000000000000000000000000000000000';
 
 /// plex.tv answers `/api/v2/devices` with a bare list.
-List<Object?> _devices() =>
-    jsonDecode(
-          File('test/fixtures/real/account_devices.json').readAsStringSync(),
-        )
-        as List<Object?>;
+List<Object?> _devices() => realFixtureList('account_devices');
 
 /// An unsigned JWT with [payload]: plex.tv's tokens are read, not verified.
 String _jwt(Map<String, Object?> payload) {

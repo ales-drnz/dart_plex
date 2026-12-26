@@ -10,13 +10,11 @@
 /// these assert on the request that left the client, not on parsing.
 library;
 
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:dart_plex/dart_plex.dart';
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
+import '_helpers/fixtures.dart';
 
 const _metadataBody = {
   'MediaContainer': {
@@ -370,7 +368,8 @@ void main() {
       expect(adapter.lastRequest!.method, 'PUT');
       await plex.playback.rate(ratingKey: '9', rating: 8);
       expect(adapter.lastRequest!.method, 'PUT');
-      expect(query()['rating'], '8.0');
+      // '8.0', or '8' in JavaScript.
+      expect(double.parse(query()['rating']!), 8);
     });
   });
 
@@ -481,16 +480,8 @@ void main() {
   });
 
   group('notification events (frames captured from PMS 1.43.2)', () {
-    List<PlexEvent> decode(String name) {
-      final json =
-          jsonDecode(
-                File(
-                  'test/fixtures/notifications/$name.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      return PlexNotification.fromJson(json).events;
-    }
+    List<PlexEvent> decode(String name) =>
+        PlexNotification.fromJson(notificationFixture(name)).events;
 
     test('play state', () {
       for (final (name, state) in [
@@ -558,14 +549,7 @@ void main() {
     test('the stream extension flattens frames into events', () async {
       final frames = Stream.fromIterable([
         for (final n in ['playing_playing', 'activity_ended', 'progress'])
-          PlexNotification.fromJson(
-            jsonDecode(
-                  File(
-                    'test/fixtures/notifications/$n.json',
-                  ).readAsStringSync(),
-                )
-                as Map<String, dynamic>,
-          ),
+          PlexNotification.fromJson(notificationFixture(n)),
       ]);
       final events = await frames.events().toList();
       expect(events.map((e) => e.runtimeType), [

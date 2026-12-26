@@ -8,18 +8,13 @@
 /// renames or retypes fails here, offline.
 library;
 
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:dart_plex/dart_plex.dart';
 import 'package:test/test.dart';
 
-Map<String, Object?> _map(String name) =>
-    jsonDecode(File('test/fixtures/real/$name.json').readAsStringSync())
-        as Map<String, Object?>;
+import '_helpers/fixtures.dart';
 
 List<PlexMetadata> _items(String name) => PlexMediaContainer.fromJson(
-  _map(name),
+  realFixture(name),
   'Metadata',
   PlexMetadata.fromJson,
 ).items;
@@ -68,29 +63,29 @@ void main() {
 
   test('genre index, identity, server info, history, butler', () {
     final genres = PlexMediaContainer.fromJson(
-      _map('genre_index'),
+      realFixture('genre_index'),
       'Directory',
       (j) => PlexTag.fromJson(j, field: 'genre'),
     ).items;
     expect(genres.every((g) => g.id != null), isTrue);
     final id = PlexServerIdentity.fromJson(
-      _map('identity')['MediaContainer']! as Map<String, Object?>,
+      realFixture('identity')['MediaContainer']! as Map<String, Object?>,
     );
     expect(id.machineIdentifier, hasLength(40));
     expect(id.claimed, isTrue);
     final info = PlexServerInfo.fromJson(
-      _map('server_info')['MediaContainer']! as Map<String, Object?>,
+      realFixture('server_info')['MediaContainer']! as Map<String, Object?>,
     );
     expect(info.version, startsWith('1.43.'));
     expect(info.transcoderAudio, isTrue);
     final history = PlexMediaContainer.fromJson(
-      _map('history'),
+      realFixture('history'),
       'Metadata',
       PlexHistoryEntry.fromJson,
     );
     expect(history.items.every((e) => e.viewedAt != null), isTrue);
     final butler =
-        (_map('butler')['ButlerTasks']! as Map)['ButlerTask']! as List;
+        (realFixture('butler')['ButlerTasks']! as Map)['ButlerTask']! as List;
     expect(
       butler.map(
         (t) => PlexButlerTask.fromJson(t as Map<String, Object?>).name,

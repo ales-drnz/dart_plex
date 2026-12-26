@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// The version the README shows, against pubspec.yaml.
+@TestOn('vm')
 library;
 
 import 'dart:io';

@@ -2,6 +2,9 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+@TestOn('vm')
+library;
+
 import 'package:test/test.dart';
 
 import '_helpers/spec_coverage.dart';

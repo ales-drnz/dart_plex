@@ -4,13 +4,13 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
+import '_helpers/fixtures.dart';
 
 ({PlexNotificationsApi api, StreamingAdapter adapter}) _makeApi() {
   final adapter = StreamingAdapter();
@@ -241,9 +241,7 @@ void main() {
     // Captured from PMS 1.43.2 during a library scan: the type is the
     // `event:` name, the body has no NotificationContainer and holds one
     // bare entry, and a `ping` event comes every 10 seconds.
-    final capture = File(
-      'test/fixtures/notifications/eventsource_scan.txt',
-    ).readAsStringSync();
+    final capture = fixtureText('notifications/eventsource_scan.txt');
 
     test('the type comes from the event line and pings are dropped', () async {
       final received = await _pump(_makeApi(), [

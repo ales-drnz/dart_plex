@@ -440,18 +440,19 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(pending, hasLength(3));
       token.cancel();
-      for (final call in calls) {
-        await expectLater(
-          call,
-          throwsA(
-            isA<PlexException>().having(
-              (e) => e.type,
-              'type',
-              PlexErrorType.cancelled,
+      await Future.wait([
+        for (final call in calls)
+          expectLater(
+            call,
+            throwsA(
+              isA<PlexException>().having(
+                (e) => e.type,
+                'type',
+                PlexErrorType.cancelled,
+              ),
             ),
           ),
-        );
-      }
+      ]);
     });
 
     test('a view shares the session and leaves the parent alone', () async {
@@ -483,7 +484,7 @@ void main() {
         (json) => Isolate.current.debugName,
       );
       expect(where, isNot(here));
-    });
+    }, testOn: 'vm');
 
     test('below the threshold it parses in place', () async {
       final adapter = CapturingAdapter()
@@ -495,7 +496,7 @@ void main() {
         (json) => Isolate.current.debugName,
       );
       expect(where, here);
-    });
+    }, testOn: 'vm');
 
     test('a parse that throws a TypeError is a parse error', () async {
       final adapter = CapturingAdapter()
@@ -624,7 +625,7 @@ void main() {
       final text = await utf8.decodeStream(res.stream);
       expect((jsonDecode(text) as Map)['Items'], hasLength(200));
     });
-  });
+  }, testOn: 'vm');
 
   group('classification getters (same in both libraries)', () {
     PlexException e(PlexErrorType type, [int? status]) =>
@@ -1045,7 +1046,7 @@ void main() {
         );
       },
     );
-  });
+  }, testOn: 'vm');
 
   group('who gets the token', () {
     late CapturingAdapter adapter;
@@ -1197,7 +1198,7 @@ void main() {
       final e = await failing(StateError('odd'));
       expect(e.type, PlexErrorType.unknown);
     });
-  });
+  }, testOn: 'vm');
 
   group('base URL', () {
     PlexConnection bare() => PlexConnection(

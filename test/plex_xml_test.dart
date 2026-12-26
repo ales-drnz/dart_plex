@@ -7,15 +7,15 @@
 /// account, tokens and hosts replaced.
 library;
 
-import 'dart:io';
-
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/src/parsing/plex_json.dart';
 import 'package:dart_plex/src/parsing/plex_xml.dart';
 import 'package:test/test.dart';
 
+import '_helpers/fixtures.dart';
+
 Map<String, Object?> _fixture(String name) =>
-    plexXmlToJson(File('test/fixtures/xml/$name.xml').readAsStringSync());
+    plexXmlToJson(fixtureText('xml/$name.xml'));
 
 Map<String, Object?> _root(String xml, [String name = 'a']) =>
     plexXmlToJson(xml)[name]! as Map<String, Object?>;
