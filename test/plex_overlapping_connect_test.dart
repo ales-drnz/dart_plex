@@ -23,7 +23,7 @@ import '_helpers/capturing_client.dart';
 /// A server that says it is [id]. `/identity` waits for [identity] and
 /// everything else for [rest]; [accepts] names the only good token.
 class _Pms {
-  final String id;
+  String id;
   final HttpServer _server;
   String? accepts;
   Future<void> identity = Future.value();
@@ -515,6 +515,20 @@ void main() {
     await plex.connectToResource(a.resource(), verifyToken: false);
     expect(plex.token, 'server-token');
     expect(a.count('/'), 0);
+  });
+
+  test('a resource read again with other addresses is not held to the old '
+      'ones', () async {
+    final gate = Completer<void>();
+    a.identity = gate.future;
+    final first = expectLater(plex.connectToResource(a.resource()), _cancelled);
+    // The same machine, at the address where b listens.
+    b.id = 'a';
+    final moved = b.resource();
+    await plex.connectToResource(moved);
+    await first;
+    gate.complete();
+    expect(plex.baseUrl, b.url);
   });
 
   group('an address that redirects from http to https', () {

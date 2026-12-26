@@ -458,8 +458,8 @@ class PlexClient {
   /// tokens.
   ///
   /// Calls that overlap: one for the server already being connected, with
-  /// the same token, shares that attempt and its result. One for another
-  /// server takes its place, and so do [connect], [connectTo],
+  /// the same addresses, token and [timeout], shares that attempt and its
+  /// result. Any other takes its place, and so do [connect], [connectTo],
   /// [clearSession], [disconnect] and [close]: the earlier call then ends
   /// with [PlexErrorType.cancelled], which is safe to ignore.
   ///
@@ -484,14 +484,15 @@ class PlexClient {
     // waits for it.
     if (running != null &&
         !PlexTokenRenewal.isRenewing &&
-        running.serves(resource, verifyToken: verifyToken)) {
+        running.serves(resource, verifyToken: verifyToken, timeout: timeout)) {
       return running.join(caller);
     }
     _endConnecting();
     final started = _state.connecting = PlexConnecting(
       resource,
-      (attempt) => _reach(attempt, timeout, grace),
+      (attempt) => _reach(attempt, grace),
       verifiesToken: verifyToken,
+      timeout: timeout,
     );
     return started.join(caller);
   }
@@ -507,7 +508,6 @@ class PlexClient {
   /// and only then moves the client.
   Future<PlexServerConnection> _reach(
     PlexConnecting attempt,
-    Duration timeout,
     Duration? grace,
   ) async {
     final resource = attempt.resource;
@@ -516,10 +516,11 @@ class PlexClient {
       final picked = await PlexAccountApi(
         http,
         state: _state,
-      ).findConnection(resource, timeout: timeout, grace: grace);
+      ).findConnection(resource, timeout: attempt.timeout, grace: grace);
       if (picked == null) {
         throw PlexException(
-          'No connection of "${resource.name}" answered within $timeout',
+          'No connection of "${resource.name}" answered within '
+          '${attempt.timeout}',
           type: PlexErrorType.connection,
         );
       }

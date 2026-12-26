@@ -27,6 +27,9 @@ final class PlexConnecting {
   /// Whether the token is tried on the server.
   final bool verifiesToken;
 
+  /// How long a connection may take to answer.
+  final Duration timeout;
+
   /// Ends the attempt. Every caller still waiting gets a
   /// [PlexErrorType.cancelled] error at once.
   final PlexCancelToken token = PlexCancelToken();
@@ -40,6 +43,7 @@ final class PlexConnecting {
     this.resource,
     Future<PlexServerConnection> Function(PlexConnecting attempt) connect, {
     required this.verifiesToken,
+    required this.timeout,
   }) {
     _result = connect(this);
     // Every caller listens through its own completer; this keeps an error
@@ -48,14 +52,23 @@ final class PlexConnecting {
   }
 
   /// Whether this attempt does what a call for [other] asks: the same
-  /// server with the same token.
-  bool serves(PlexResource other, {required bool verifyToken}) =>
+  /// server at the same addresses, with the same token and [timeout].
+  bool serves(
+    PlexResource other, {
+    required bool verifyToken,
+    required Duration timeout,
+  }) =>
       !token.isCancelled &&
       verifyToken == verifiesToken &&
+      timeout == this.timeout &&
       (identical(other, resource) ||
           other.clientIdentifier.isNotEmpty &&
               other.clientIdentifier == resource.clientIdentifier &&
-              other.accessToken == resource.accessToken);
+              other.accessToken == resource.accessToken &&
+              _addresses(other) == _addresses(resource));
+
+  static String _addresses(PlexResource resource) =>
+      ([for (final c in resource.connections) c.uri]..sort()).join(' ');
 
   /// Throws the [PlexErrorType.cancelled] error once [token] is cancelled.
   void check() {
