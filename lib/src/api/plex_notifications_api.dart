@@ -20,6 +20,18 @@ import '../plex_exception.dart';
 import '../plex_urls.dart';
 import '../transport/plex_cancel_token.dart';
 
+/// Opens the notifications WebSocket at [uri] in the app's own way; see
+/// the `webSocketConnector` of [PlexClient.new].
+///
+/// [uri] is a `ws` or `wss` URL and carries the token in its query: do
+/// not log it. [connectTimeout] is how long the handshake may take. The
+/// client stops waiting after it in any case; pass it on so that the
+/// attempt itself stops too.
+///
+/// {@category Events and downloads}
+typedef PlexWebSocketConnector =
+    WebSocketChannel Function(Uri uri, Duration connectTimeout);
+
 /// `/:/websockets/notifications` and `/:/eventsource/notifications`
 /// — server-push notifications.
 ///
@@ -54,6 +66,7 @@ class PlexNotificationsApi {
   static final _handshakeStatus = RegExp(r'HTTP status code: (\d{3})\b');
 
   final PlexConnection _http;
+  final PlexWebSocketConnector _open;
 
   WebSocketChannel? _wsChannel;
   StreamController<PlexNotification>? _wsController;
@@ -75,7 +88,13 @@ class PlexNotificationsApi {
   int _malformed = 0;
 
   /// Construct from a [PlexConnection]. Typically obtained via [PlexClient.notifications].
-  PlexNotificationsApi(this._http);
+  ///
+  /// [connector] opens the WebSocket in place of the default.
+  PlexNotificationsApi(this._http, {PlexWebSocketConnector? connector})
+    : _open =
+          connector ??
+          ((uri, timeout) =>
+              connectNotificationsSocket(uri, connectTimeout: timeout));
 
   /// True while a WebSocket is open.
   bool get isWebSocketConnected => _wsChannel != null;
@@ -144,10 +163,7 @@ class PlexNotificationsApi {
     final abort = _wsConnecting = Completer<void>();
     WebSocketChannel? opening;
     try {
-      opening = connectNotificationsSocket(
-        Uri.parse(wsUrl),
-        connectTimeout: connectTimeout,
-      );
+      opening = _open(Uri.parse(wsUrl), connectTimeout);
       await Future.any([opening.ready.timeout(connectTimeout), abort.future]);
     } catch (e, st) {
       if (identical(_wsConnecting, abort)) _wsConnecting = null;
@@ -307,7 +323,7 @@ class PlexNotificationsApi {
         if (!identical(_sseController, controller)) return;
         controller.addError(
           PlexException(
-            'EventSource silent for ${idleTimeout.inSeconds} s: '
+            'EventSource silent for ${_words(idleTimeout)}: '
             'connection taken for dead.',
             type: PlexErrorType.timeout,
           ),
@@ -406,13 +422,19 @@ class PlexNotificationsApi {
     }
   }
 
+  /// [d] for a message: whole seconds as such, anything else in
+  /// milliseconds.
+  static String _words(Duration d) => d.inMilliseconds % 1000 == 0
+      ? '${d.inSeconds} s'
+      : '${d.inMilliseconds} ms';
+
   PlexException _wsOpenError(Object error, StackTrace st, Duration timeout) {
     final cause = error is WebSocketChannelException
         ? error.inner ?? error
         : error;
     if (cause is TimeoutException) {
       return PlexException(
-        'WebSocket handshake timed out after ${timeout.inSeconds} s.',
+        'WebSocket handshake timed out after ${_words(timeout)}.',
         type: PlexErrorType.timeout,
         cause: cause,
         stackTrace: st,

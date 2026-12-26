@@ -12,6 +12,7 @@ import 'dart:isolate';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:test/test.dart';
+import 'package:web_socket_channel/io.dart';
 
 import '_helpers/capturing_client.dart';
 
@@ -192,7 +193,11 @@ void main() {
 
       await expectLater(
         api.connectWebSocket(connectTimeout: timeout),
-        _throwsPlex(PlexErrorType.timeout),
+        throwsA(
+          isA<PlexException>()
+              .having((e) => e.type, 'type', PlexErrorType.timeout)
+              .having((e) => e.message, 'message', contains('after 150 ms')),
+        ),
       );
       expect(api.isWebSocketConnected, isFalse);
       // The failed attempt released the guard: this is a new timeout, not
@@ -222,24 +227,27 @@ void main() {
   });
 
   group('PlexNotificationsApi.connectWebSocket refused', () {
-    test('a 401 is an auth error, the token kept out of the message', () async {
-      final server = await _serve((request) async {
-        request.response.statusCode = HttpStatus.unauthorized;
-        await request.response.close();
-      });
-      final api = _api(server);
+    for (final status in [401, 403]) {
+      test('a $status is an auth error, the token kept out of the '
+          'message', () async {
+        final server = await _serve((request) async {
+          request.response.statusCode = status;
+          await request.response.close();
+        });
+        final api = _api(server);
 
-      await expectLater(
-        api.connectWebSocket(),
-        throwsA(
-          isA<PlexException>()
-              .having((e) => e.type, 'type', PlexErrorType.auth)
-              .having((e) => e.statusCode, 'statusCode', 401)
-              .having((e) => e.message, 'message', isNot(contains(_token))),
-        ),
-      );
-      expect(api.isWebSocketConnected, isFalse);
-    });
+        await expectLater(
+          api.connectWebSocket(),
+          throwsA(
+            isA<PlexException>()
+                .having((e) => e.type, 'type', PlexErrorType.auth)
+                .having((e) => e.statusCode, 'statusCode', status)
+                .having((e) => e.message, 'message', isNot(contains(_token))),
+          ),
+        );
+        expect(api.isWebSocketConnected, isFalse);
+      });
+    }
 
     test('a 500 stays a connection error', () async {
       final server = await _serve((request) async {
@@ -380,6 +388,69 @@ void main() {
       expect(plex.notifications.isWebSocketConnected, isFalse);
       await done.future.timeout(const Duration(seconds: 5));
       await closedByClient.future.timeout(const Duration(seconds: 5));
+    });
+  });
+
+  group('webSocketConnector', () {
+    PlexClient client(HttpServer server, PlexWebSocketConnector connector) {
+      final plex = PlexClient(
+        credentials: testCredentials,
+        webSocketConnector: connector,
+      )..connect('http://127.0.0.1:${server.port}', accessToken: _token);
+      addTearDown(plex.close);
+      return plex;
+    }
+
+    test('opens the socket the way the app wants', () async {
+      final server = await _serve((request) async {
+        // Stands for a proxy that asks for a header of its own.
+        if (request.headers.value('x-proxy-key') != 'open') {
+          request.response.statusCode = 403;
+          await request.response.close();
+          return;
+        }
+        (await _upgrade(request)).add(_playing('1'));
+      });
+      Uri? asked;
+      Duration? limit;
+      final plex = client(server, (uri, connectTimeout) {
+        asked = uri;
+        limit = connectTimeout;
+        return IOWebSocketChannel.connect(
+          uri,
+          headers: {'x-proxy-key': 'open'},
+          connectTimeout: connectTimeout,
+        );
+      });
+      final stream = await plex
+          .withCancelToken(PlexCancelToken())
+          .notifications
+          .connectWebSocket(connectTimeout: const Duration(seconds: 7));
+      expect((await stream.first).type, 'playing');
+      expect(asked!.path, '/:/websockets/notifications');
+      expect(asked!.queryParameters['X-Plex-Token'], _token);
+      expect(limit, const Duration(seconds: 7));
+    });
+
+    test('connectTimeout holds even when the connector ignores it', () async {
+      final server = await _serve((request) {}); // never answers
+      final plex = client(server, (uri, _) => IOWebSocketChannel.connect(uri));
+      await expectLater(
+        plex.notifications.connectWebSocket(
+          connectTimeout: const Duration(milliseconds: 100),
+        ),
+        _throwsPlex(PlexErrorType.timeout),
+      );
+    });
+
+    test('what it throws is a connection error', () async {
+      final server = await _serve((request) {});
+      final plex = client(server, (_, _) => throw StateError('no certificate'));
+      await expectLater(
+        plex.notifications.connectWebSocket(),
+        _throwsPlex(PlexErrorType.connection),
+      );
+      expect(plex.notifications.isWebSocketConnected, isFalse);
     });
   });
 }

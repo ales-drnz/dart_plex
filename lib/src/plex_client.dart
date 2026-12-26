@@ -192,7 +192,8 @@ class PlexClient {
   /// `CupertinoClient` (`package:cupertino_http`) or a `CronetClient`
   /// (`package:cronet_http`) for HTTP/2 and the system proxy, or a
   /// `MockClient` in tests. An injected client is yours to close; the one
-  /// created when you pass none is closed by [close].
+  /// created when you pass none is closed by [close]. The notifications
+  /// WebSocket does not go through it: see [webSocketConnector].
   ///
   /// [connectTimeout] bounds the handshake (on the default client) and,
   /// together with [receiveTimeout], the wait for the response headers.
@@ -216,6 +217,19 @@ class PlexClient {
   ///
   /// [tokenRenewer] is called when a request is refused with `401` or
   /// `498`; see the setter of the same name.
+  ///
+  /// [webSocketConnector] opens the WebSocket of [notifications]. Pass one
+  /// when the default cannot reach the server: a certificate of your own,
+  /// a client certificate, a proxy. With `package:web_socket_channel`, on
+  /// `dart:io`:
+  ///
+  /// ```dart
+  /// webSocketConnector: (uri, connectTimeout) => IOWebSocketChannel.connect(
+  ///   uri,
+  ///   customClient: HttpClient(context: mySecurityContext),
+  ///   connectTimeout: connectTimeout,
+  /// ),
+  /// ```
   PlexClient({
     required PlexCredentials credentials,
     http.Client? httpClient,
@@ -226,6 +240,7 @@ class PlexClient {
     int jsonIsolateThreshold = PlexConnection.defaultJsonIsolateThreshold,
     PlexRetryPolicy retryPolicy = PlexRetryPolicy.none,
     PlexTokenRenewer? tokenRenewer,
+    PlexWebSocketConnector? webSocketConnector,
   }) : _http = PlexConnection(
          credentials: credentials,
          httpClient: httpClient,
@@ -238,7 +253,7 @@ class PlexClient {
        ),
        _state = PlexSessionState() {
     _http.renewal.renewer = tokenRenewer;
-    notifications = PlexNotificationsApi(_http);
+    notifications = PlexNotificationsApi(_http, connector: webSocketConnector);
   }
 
   PlexClient._scoped(PlexClient parent, PlexCancelToken token)
