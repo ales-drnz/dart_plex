@@ -37,6 +37,31 @@ Future<void> hybridMain(StreamChannel<Object?> channel) async {
 }
 ''';
 
+/// The port of a server that answers 401 to every request.
+Future<int> _refusing() async {
+  final channel = spawnHybridCode(r'''
+import 'dart:io';
+import 'package:stream_channel/stream_channel.dart';
+
+Future<void> hybridMain(StreamChannel<Object?> channel) async {
+  final server = await HttpServer.bind('127.0.0.1', 0);
+  channel.sink.add(server.port);
+  server.listen((request) {
+    request.response
+      ..statusCode = request.method == 'OPTIONS' ? 200 : 401
+      ..headers.set('Access-Control-Allow-Origin', '*')
+      ..headers.set('Access-Control-Allow-Headers',
+          request.headers.value('access-control-request-headers') ?? '*')
+      ..close();
+  });
+  await channel.stream.drain<void>();
+  await server.close(force: true);
+}
+''');
+  addTearDown(channel.sink.close);
+  return (await channel.stream.first as num).toInt();
+}
+
 PlexCredentials _credentials(String deviceName, {String? model}) =>
     PlexCredentials(
       clientIdentifier: 'test-uuid',
@@ -153,6 +178,23 @@ void main() {
           key: await PlexDeviceKey.fromSeed(List.filled(32, 1)),
           token: 'SECRET\n',
         ),
+        refused,
+      );
+    });
+
+    test('is refused when the renewer of the app returns it', () async {
+      final port = await _refusing();
+      final client = PlexClient(
+        credentials: _credentials('d'),
+        tokenRenewer: (_) async => 'SECRET\n',
+      )..connect('http://127.0.0.1:$port', accessToken: 'old');
+      addTearDown(client.close);
+      await expectLater(client.request<Object?>('/x'), refused);
+    });
+
+    test('is refused in the extra headers of a request', () async {
+      await expectLater(
+        plex.request<Object?>('/x', extraHeaders: {'x-plex-token': 'SECRET\n'}),
         refused,
       );
     });

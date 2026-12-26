@@ -13,6 +13,7 @@ import 'plex_client.dart';
 import 'plex_credentials.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';
+import 'plex_header_value.dart';
 import 'plex_token_renewal.dart';
 import 'transport/platform_io.dart'
     if (dart.library.js_interop) 'transport/platform_web.dart'
@@ -934,6 +935,9 @@ final class PlexConnection {
       merged.removeWhere((key, _) => key.toLowerCase() == lower);
       if (value.isNotEmpty) merged[name] = value;
     });
+    for (final MapEntry(:key, :value) in merged.entries) {
+      if (key.toLowerCase() == 'x-plex-token') checkToken(value);
+    }
     request.headers.addAll(merged);
     _encodeBody(request, data);
 
