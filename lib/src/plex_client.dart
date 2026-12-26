@@ -580,27 +580,34 @@ class PlexClient {
       }
       final given = resource.accessToken.isEmpty ? null : resource.accessToken;
       final tried = given ?? _http.token;
-      final accepted = attempt.verifiesToken
+      final (:renewed, :fallback) = attempt.verifiesToken
           ? await _acceptedToken(http, attempt, picked, tried)
-          : tried;
+          : (renewed: tried, fallback: null);
       attempt.check();
       if (identical(_state.connecting, attempt)) _state.connecting = null;
       _connect(
         picked.uri,
         given,
         picked,
-        accepted: accepted == tried ? null : accepted,
+        accepted: renewed == tried ? null : renewed,
       );
+      if (fallback != null) {
+        // The refused token is still good for plex.tv, which has just
+        // answered it.
+        _state.accountToken ??= _http.token;
+        _moveToken(fallback);
+      }
       return picked;
     } finally {
       if (identical(_state.connecting, attempt)) _state.connecting = null;
     }
   }
 
-  /// The token the server at [picked] accepts: [token], what the
-  /// [tokenRenewer] makes of it, or the one plex.tv lists for the server.
-  /// Changes nothing on the client.
-  Future<String?> _acceptedToken(
+  /// The token the server at [picked] accepts: [token] or what the
+  /// [tokenRenewer] makes of it, `renewed`; or, when that is refused, the
+  /// one plex.tv lists for the server, `fallback`. Changes nothing on the
+  /// client.
+  Future<({String? renewed, String? fallback})> _acceptedToken(
     PlexConnection http,
     PlexConnecting attempt,
     PlexServerConnection picked,
@@ -628,11 +635,13 @@ class PlexClient {
         http,
         state: state,
       ).serverTokenFromDevices(attempt.resource.clientIdentifier);
-      if (fallback == null || fallback == candidate.token) rethrow;
+      final renewed = candidate.token;
+      if (fallback == null || fallback == renewed) rethrow;
       candidate.token = fallback;
       await candidate.request<Object>('/');
+      return (renewed: renewed, fallback: fallback);
     }
-    return candidate.token;
+    return (renewed: candidate.token, fallback: null);
   }
 
   /// Clear the server token, the account token and any JWT session while

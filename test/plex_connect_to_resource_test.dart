@@ -321,6 +321,28 @@ void main() {
       },
     );
 
+    test('the account token survives the fallback, also when it was the '
+        'one refused', () async {
+      final adapter = CapturingAdapter()
+        ..respond = (r) => switch (r.uri.path) {
+          '/identity' => CannedResponse.json({
+            'MediaContainer': {'machineIdentifier': 'machine-1'},
+          }),
+          '/api/v2/devices' => CannedResponse.json([
+            {'clientIdentifier': 'machine-1', 'token': 'device-token'},
+          ]),
+          _ =>
+            r.headers['X-Plex-Token'] == 'device-token'
+                ? CannedResponse.json(const <String, Object?>{})
+                : CannedResponse(401, const []),
+        };
+      // An owned server, whose token is the account's.
+      final plex = client(adapter)..setToken('server-token');
+      await plex.connectToResource(resource);
+      expect(plex.token, 'device-token');
+      expect(plex.accountToken, 'server-token');
+    });
+
     test('no connection answering is a connection error', () async {
       await expectLater(
         client(_Hosts({})).connectToResource(
