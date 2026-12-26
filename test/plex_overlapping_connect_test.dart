@@ -690,6 +690,58 @@ void main() {
     expect(old.asked, [('/x', 'old-token')]);
   });
 
+  group('a user set while connecting is not overwritten:', () {
+    for (final given in ['A-server', '']) {
+      test('setToken, resource token "$given"', () async {
+        final gate = Completer<void>();
+        a
+          ..accepts = 'A-renewed'
+          ..rest = gate.future;
+        plex.tokenRenewer = (_) async => 'A-renewed';
+        final connecting = expectLater(
+          plex.connectToResource(a.resource(token: given)),
+          _cancelled,
+        );
+        await a.verifying.future;
+        plex.setToken('B-token');
+        await connecting;
+        gate.complete();
+        await pumpEventQueue();
+        expect(plex.token, 'B-token');
+        expect(plex.baseUrl, old.url);
+      });
+    }
+
+    test('setAccountToken', () async {
+      final gate = Completer<void>();
+      a.rest = gate.future;
+      final connecting = expectLater(
+        plex.connectToResource(a.resource()),
+        _cancelled,
+      );
+      await a.verifying.future;
+      plex.setAccountToken('B-account');
+      await connecting;
+      gate.complete();
+      await pumpEventQueue();
+      expect(plex.token, 'old-token');
+      expect(plex.accountToken, 'B-account');
+    });
+
+    test('the same token again changes nothing', () async {
+      final gate = Completer<void>();
+      a.rest = gate.future;
+      final connecting = plex.connectToResource(a.resource());
+      await a.verifying.future;
+      plex
+        ..setToken('old-token')
+        ..setAccountToken('old-token');
+      gate.complete();
+      await connecting;
+      expect(plex.baseUrl, a.url);
+    });
+  });
+
   test('a resource read again with other addresses is not held to the old '
       'ones', () async {
     final gate = Completer<void>();

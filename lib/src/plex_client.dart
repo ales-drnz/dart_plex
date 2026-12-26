@@ -320,11 +320,17 @@ class PlexClient {
   /// instead of going out again with the new token. To replace a token of
   /// the same user, answer the new one from [tokenRenewer]. Calling this
   /// inside the renewer is a renewal too.
+  ///
+  /// A [connectToResource] still in progress ends with
+  /// [PlexErrorType.cancelled]: its token is the previous user's.
   void setToken(String? value) {
     checkToken(value);
     if (value != null && _renewsAttempt) {
       _state.connecting!.candidate!.renewToken(value);
       return;
+    }
+    if (value != _http.token && PlexTokenRenewal.renewing == null) {
+      _endConnecting();
     }
     _moveToken(value);
   }
@@ -350,9 +356,14 @@ class PlexClient {
 
   /// Set the token for plex.tv calls apart from [token] — after
   /// [PlexAccountApi.switchHomeUser], say. `null` goes back to sending
-  /// [token]. Refuses what [setToken] refuses.
+  /// [token]. Refuses what [setToken] refuses, and like it ends a
+  /// [connectToResource] still in progress.
   void setAccountToken(String? value) {
     checkToken(value);
+    if ((value ?? _http.token) != accountToken &&
+        PlexTokenRenewal.renewing == null) {
+      _endConnecting();
+    }
     _state.accountToken = value;
   }
 
@@ -494,8 +505,9 @@ class PlexClient {
   /// Calls that overlap: one for the server already being connected, with
   /// the same addresses, token and [timeout], shares that attempt and its
   /// result. Any other takes its place, and so do [connect], [connectTo],
-  /// [clearSession], [disconnect] and [close]: the earlier call then ends
-  /// with [PlexErrorType.cancelled], which is safe to ignore.
+  /// [setToken] and [setAccountToken] with another token, [clearSession],
+  /// [disconnect] and [close]: the earlier call then ends with
+  /// [PlexErrorType.cancelled], which is safe to ignore.
   ///
   /// Throws a [PlexException] of type [PlexErrorType.connection] when no
   /// connection answers, and the server's error when no token works.
