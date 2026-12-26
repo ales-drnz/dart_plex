@@ -8,6 +8,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_plex/dart_plex.dart';
@@ -48,11 +49,13 @@ void main() {
       if (etag != null) res.headers.set('etag', etag!);
       // `/sloppy` sends the range whatever If-Range says, as PMS does.
       final honoursIfRange = req.uri.path != '/sloppy';
+      // `/shifted` sends a range that starts a byte later than asked.
+      final shift = req.uri.path == '/shifted' ? 1 : 0;
       final start =
           range == null ||
               (honoursIfRange && ifRange != null && ifRange != etag)
           ? null
-          : int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)![1]!);
+          : shift + int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)![1]!);
       if (start != null && start >= body.length) {
         res.statusCode = 416;
         await res.close();
@@ -171,6 +174,68 @@ void main() {
       expect(File(target()).readAsBytesSync(), body);
     });
 
+    test(
+      'a range that starts at another byte is refused, not appended',
+      () async {
+        await interrupted();
+        await expectLater(
+          client.downloadToFile(
+            '/shifted',
+            target(),
+            absoluteUrl: false,
+            resume: true,
+          ),
+          throwsA(
+            isA<PlexException>()
+                .having((e) => e.type, 'type', PlexErrorType.parse)
+                .having((e) => e.message, 'message', contains('102400')),
+          ),
+        );
+        expect(File(target()).existsSync(), isFalse);
+        expect(part().existsSync(), isFalse);
+      },
+    );
+
+    test('a weak ETag is no validator: the part starts over', () async {
+      etag = 'W/"v1"';
+      await interrupted();
+      await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(asked.last, {'range': null, 'if-range': null});
+      expect(File(target()).readAsBytesSync(), body);
+    });
+
+    test('a download that ends right after noting the new version does not '
+        'leave the old part under it', () async {
+      part().writeAsBytesSync(List.filled(1000, 255));
+      File('${target()}.part.validator').writeAsStringSync('"v0"');
+      await IOOverrides.runWithIOOverrides(
+        () => expectLater(
+          client.downloadToFile(
+            '/file',
+            target(),
+            absoluteUrl: false,
+            resume: true,
+          ),
+          throwsA(isA<PlexException>()),
+        ),
+        _FullDisk(),
+      );
+      expect(File('${target()}.part.validator').readAsStringSync(), '"v1"');
+
+      await client.downloadToFile(
+        '/file',
+        target(),
+        absoluteUrl: false,
+        resume: true,
+      );
+      expect(File(target()).readAsBytesSync(), body);
+    });
+
     test('a part kept without a validator starts over', () async {
       etag = null;
       await interrupted();
@@ -266,4 +331,36 @@ void main() {
       expect(seen.last, body.length);
     });
   });
+}
+
+/// A disk that fills up just after the validator is written.
+final class _FullDisk extends IOOverrides {
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return path.endsWith('.validator') ? _LastFile(file) : file;
+  }
+}
+
+final class _LastFile implements File {
+  final File _file;
+  _LastFile(this._file);
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) =>
+      _file.readAsString(encoding: encoding);
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) async {
+    await _file.writeAsString(contents, mode: mode, flush: flush);
+    throw const FileSystemException('No space left on device');
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

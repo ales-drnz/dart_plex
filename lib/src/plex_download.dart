@@ -150,6 +150,9 @@ extension PlexDownload on PlexClient {
         );
       }
       if (!appending) offset = 0;
+      // Before the new version is noted: bytes of the old one must never
+      // sit under it, or a later call would continue them.
+      if (resume && !appending && part.existsSync()) await part.delete();
       if (validatorFile != null) {
         final next = now;
         if (next == null) {
