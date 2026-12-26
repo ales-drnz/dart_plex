@@ -736,6 +736,16 @@ void main() {
       }
     });
 
+    test('a GET sent with coalesce: false is not resent: it may change '
+        'state on the server', () async {
+      final (conn, seen) = flaky([503, 200]);
+      final e = await _caught(conn.request<Object>('/x', coalesce: false));
+      expect(e.statusCode, 503);
+      final (json, seenJson) = flaky([503, 200]);
+      await _caught(json.requestJson<Object?>('/x', (j) => j, coalesce: false));
+      expect([...seen, ...seenJson], ['GET', 'GET']);
+    });
+
     test('network failures are resent too', () async {
       var calls = 0;
       final conn = PlexConnection(
