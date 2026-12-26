@@ -203,7 +203,7 @@ await for (final tracks in pages) {
 
 Each page is requested as you get to it, so leaving the loop stops the requests. `limit` stops after a number of entries.
 
-The default page has 100 rows. To read a whole list, ask for 500: each page costs a trip to the server and back. On a connection with a delay of 100 ms, 5,000 tracks took 6.1 seconds in pages of 100 and 1.8 in pages of 500.
+The default page has 100 rows. To read a whole list, ask for 500: each page costs a trip to the server and back. On a connection with a delay of 100 ms, 3,000 tracks took about 5.5 seconds in pages of 100 and about 2 in pages of 500.
 
 With `prefetch: true` the next page is already on its way while you work on this one. It saves time only if your loop does some work between two pages, such as writing to a database. A loop that only collects the rows gains nothing from it.
 
