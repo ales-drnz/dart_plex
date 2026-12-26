@@ -6,8 +6,9 @@
 /// types, marker types, streaming protocols — as types instead of
 /// strings.
 ///
-/// PMS ignores a value it does not know and answers 200 anyway: a
-/// misspelt `sort=titelSort` comes back in library order, unsorted. A
+/// PMS does not say what is wrong with a value it does not know: on
+/// 1.43.6 a misspelt `sort=titelSort` is a plain 500, and a misspelt
+/// direction (`titleSort:dsc`) answers 200 as if it were not there. A
 /// typed value makes the misspelling a compile error. The open sets
 /// (sort keys, media and marker types) are extension types over the wire
 /// string, so a value this package does not list yet is one constructor
@@ -90,7 +91,12 @@ extension type const PlexSort(String wire) implements String {
   /// `mediaSize` — file size.
   static const mediaSize = PlexSort('mediaSize');
 
-  /// `random` — a shuffled order.
+  /// `random` — a shuffled order, a new one for each request.
+  ///
+  /// The server takes no seed: PMS 1.43.6 accepts `random:42` and shuffles
+  /// again all the same. The pages of a listing sorted this way can
+  /// therefore repeat an item or miss one. To page through a shuffled list,
+  /// use a play queue, or read the keys once and shuffle them in the app.
   static const random = PlexSort('random');
 
   /// `watchlistedAt` — when the item was added to the watchlist

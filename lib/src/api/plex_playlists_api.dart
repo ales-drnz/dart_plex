@@ -26,7 +26,10 @@ class PlexPlaylistsApi {
   /// Construct from a [PlexConnection]. Typically obtained via [PlexClient.playlists].
   PlexPlaylistsApi(this._http);
 
-  /// List playlists (`/playlists`).
+  /// List playlists (`/playlists`), one page of [size] at a time.
+  ///
+  /// It stops at 50 playlists unless [size] says otherwise, and the list
+  /// does not tell whether there are more: [count] gives the total.
   ///
   /// [type] narrows to `'audio' | 'video' | 'photo'` playlists, [smart] to
   /// smart (`true`) or regular (`false`) ones. [filters] narrows on the
