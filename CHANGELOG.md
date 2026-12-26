@@ -2,43 +2,31 @@
 
 **Breaking**
 - Looking up one thing the server does not have gives `null` instead of a `notFound` error. See [MIGRATION.md](MIGRATION.md).
-- `connectToResource()` ends with `cancelled` when your app chooses another server or user before it has finished. See [MIGRATION.md](MIGRATION.md).
-- A request in flight is not sent again after `setToken()`. See [MIGRATION.md](MIGRATION.md).
+- Another server or user ends a `connectToResource()` in progress with `cancelled`, and after `setToken()` a request in flight is not sent again. See [MIGRATION.md](MIGRATION.md).
 
 **Added**
 - `library.items()` reads several items by their keys, in the order you ask for.
 - `collections.delete()` deletes a collection.
-- `playQueues.get()` reads a queue with its total, its version and the selected item. A long queue comes in part.
+- `playQueues.get()` reads a queue around the selected item, with its total and its version.
 - `startAudioTranscode()` takes a `container`, such as `mp4` over HLS.
-- `PlexMetadata` has `guids`, `contentRating`, `audienceRating`, `studio` and `tagline`.
-- `PlexMetadata` has `smart`, `playlistType` and `composite`, the cover of a playlist.
-- `PlexStream` has `index`, `isForced`, `isHearingImpaired`, `width` and `height`, and `PlexMedia` has `videoResolution`.
-- `PlexMetadata` has `duration` and `viewOffset` as a `Duration`.
+- Items and streams have more fields, such as ratings, ids on other sites, forced subtitles, durations and the cover of a playlist.
 - `webSocketConnector` opens the notifications WebSocket your way, for a certificate of your own or a proxy.
-- Responses have `finalUri`, the address that answered after any redirects.
-- `isCertificateError` on the exception tells a refused certificate apart, and the retry policy does not repeat it.
+- Exceptions have `isCertificateError`, for a certificate that is not trusted, and responses have `finalUri`, the address that answered.
 
 **Changed**
-- `connectToResource()` moves the client only once the new server has accepted the token.
-- Two equal calls of `connectToResource()` at the same time share one attempt.
-- A token that cannot be sent, such as one with a line break, is a `state` error that does not show it.
-- `library.deleteSectionCollection()`, which only emptied the collection, is deprecated. Use `collections.delete()`.
-- `PlexServerInfo.musicAnalysis`, which was always `false`, is deprecated. Use `musicAnalysisValue`.
-- A `GET` sent with `coalesce: false` is no longer repeated by the retry policy.
-- Behind a redirect from `http` on port 80 to `https` on port 443 of the same host, reads keep the token, and a write fails with an error that names the new address.
+- `connectToResource()` moves the client only once the new server has accepted the token, and two equal calls share one attempt.
+- `library.deleteSectionCollection()`, which only emptied the collection, and `PlexServerInfo.musicAnalysis`, always `false`, are deprecated.
+- The retry policy no longer repeats a `GET` sent with `coalesce: false`, or a request refused for the certificate.
 - `ping()` is true only when the answer names a server.
 
 **Fixed**
 - A device name with an accent, a curly quote or another script no longer makes every request fail.
 - Two filters on the same field are now both sent, and an item must match both.
 - `PlexMarker.id` is no longer `null`, so you can edit and delete a marker.
-- A user refused while another user's token is being renewed no longer gets that user's token.
-- `connectToResource()` works with a resource fetched before the last JWT refresh.
-- `connectToResource()` keeps the token of the account when it has to use the one plex.tv lists for the server.
-- Cancelling a view stops `connectToResource()` and `findConnection()` at once.
-- A request that is sent again after another user has signed in no longer returns the new user's data: it fails with its own error.
-- A resumed download that has to start over fails if another user has signed in meanwhile, and never goes on from the bytes of an older version.
-- A user name and password in the server URL no longer appear in exceptions.
+- A request, a resumed download or a call sent in groups never goes on as another user after a change of user, and fails instead.
+- When a proxy redirects from `http` to `https` on the same host, reads keep the token and a refused write names the new address.
+- A resumed download that starts over never goes on from the bytes of an older version.
+- Passwords in the server URL, and tokens that cannot be sent, no longer appear in exceptions.
 
 ## [0.4.2] - 23-12-2026
 
