@@ -18,6 +18,8 @@ The browser hides part of what a server says, so three things that you may rely 
 - `e.isCertificateError` is always false. A refused certificate looks like a server that is off.
 - A token refused by the WebSocket of `notifications` gives a `connection` error and not an `auth` one. To know whether the user has to sign in again, call `plex.server.info()`, which needs a token too.
 
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/browser.svg" width="100%" alt="Five failures. Elsewhere a server that is off gives connection, a refused certificate adds isCertificateError, a refused socket token gives auth, and the rules on CORS and on http from an https page do not exist. In a browser all five are a PlexException of type connection."></picture>
+
 ## Redirects
 
 The browser follows redirects by itself, before the package can look at them. The token goes along, even when a redirect leads to another host, so connect only to servers that the user trusts. [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) shows how to connect to the final address.
