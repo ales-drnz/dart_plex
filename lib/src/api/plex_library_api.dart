@@ -14,6 +14,7 @@ import '../plex_filter.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
+import 'plex_lookup_helpers.dart';
 
 part 'plex_library_item_details.dart';
 part 'plex_library_item_editing.dart';
@@ -201,6 +202,45 @@ class PlexLibraryApi
     },
     (json) => itemsOf('Metadata', PlexMetadata.fromJson)(json).firstOrNull,
   );
+
+  /// Full metadata for several items (`/library/metadata/{a},{b},…`), in
+  /// the order of [ratingKeys]: a saved queue, a list of favourites.
+  ///
+  /// An empty list gives an empty list, without a request. An item the
+  /// server does not have is left out, so the answer can be shorter than
+  /// [ratingKeys]; a key given twice comes back twice. The keys travel in
+  /// groups of 100, one request after the other.
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements (`Media`,
+  /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
+  /// page. An item without `Media` has no parts, streams or file details,
+  /// so no stream URL can be built from it.
+  Future<List<PlexMetadata>> items({
+    required List<String> ratingKeys,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
+  }) async {
+    const group = 100;
+    final wanted = List.of(ratingKeys);
+    final segments = {for (final key in wanted) seg(key)}.toList();
+    final found = <String, PlexMetadata>{};
+    for (var i = 0; i < segments.length; i += group) {
+      final keys = segments.skip(i).take(group).join(',');
+      // 404 when the server has none of the group.
+      final items = await _http.requestJsonOrNull(
+        '/library/metadata/$keys',
+        queryParameters: excludeQuery(
+          elements: excludeElements,
+          fields: excludeFields,
+        ),
+        itemsOf('Metadata', PlexMetadata.fromJson),
+      );
+      for (final item in items ?? const <PlexMetadata>[]) {
+        found[item.ratingKey] = item;
+      }
+    }
+    return [for (final key in wanted) ?found[key]];
+  }
 
   /// Children of an item — album tracks, artist albums, season episodes
   /// (`/library/metadata/{ratingKey}/children`).
