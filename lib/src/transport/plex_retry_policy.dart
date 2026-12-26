@@ -22,11 +22,12 @@ import '../plex_exception.dart';
 /// a failure that another attempt can fix: no answer (connection lost,
 /// timeout), `502`, `503`, `504` or `429`. A `500` is not retried: it is
 /// usually the server failing the same way every time. Nor is a `GET` sent
-/// with `coalesce: false`, which may change state on the server, or any
-/// request asked for before another user signed in. A `Retry-After`
-/// header is honoured up to [maxDelay]. The wait between attempts grows
-/// exponentially from [initialDelay] with full jitter, and a cancel token
-/// cancels the wait too.
+/// with `coalesce: false`, which may change state on the server, any
+/// request asked for before another user signed in, or one that failed on
+/// the server's certificate. A `Retry-After` header is honoured up to
+/// [maxDelay]. The wait between attempts grows exponentially from
+/// [initialDelay] with full jitter, and a cancel token cancels the wait
+/// too.
 ///
 /// {@category Errors and paging}
 final class PlexRetryPolicy {
@@ -64,6 +65,7 @@ final class PlexRetryPolicy {
     if (attempt >= maxAttempts) return null;
     final m = method.toUpperCase();
     if (m != 'GET' && m != 'HEAD') return null;
+    if (error.isCertificateError) return null;
     final status = error.statusCode;
     final retriable =
         error.isNetworkFailure ||

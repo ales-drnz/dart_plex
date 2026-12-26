@@ -101,6 +101,18 @@ final class PlexException implements Exception {
   bool get isNetworkFailure =>
       type == PlexErrorType.connection || type == PlexErrorType.timeout;
 
+  /// The device refused the server's certificate: self-signed, expired or
+  /// for another host name. The [type] is still
+  /// [PlexErrorType.connection] and [isTransient] is still `true`, since
+  /// the sign-in page of a public Wi-Fi causes the same error and goes
+  /// away; but the retry policy does not send the request again.
+  ///
+  /// Read from the error of the default `dart:io` client. Always `false`
+  /// in a browser, which does not say why a connection failed, and it can
+  /// be `false` with a client of your own.
+  bool get isCertificateError =>
+      isNetworkFailure && '$cause'.contains('CERTIFICATE_VERIFY_FAILED');
+
   /// A failure that may pass if the same request is sent again later: a
   /// network failure, a 5xx (the server failed or is overloaded), or
   /// `429 Too Many Requests`. Not an auth error, another 4xx, a parse or
