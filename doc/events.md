@@ -79,7 +79,7 @@ final frames = await plex.notifications.connectWebSocket();
 final subscription = frames.events().listen(handle);
 ```
 
-When the server closed the connection itself, `plex.notifications.webSocketCloseCode` and `webSocketCloseReason` say why, if it gave a reason.
+When the stream ended on its own, `plex.notifications.webSocketCloseCode` and `webSocketCloseReason` say why, if the server gave a reason. The code is `1006` when the connection dropped without one.
 
 Both methods accept a `filter`, such as `'playing'`, to receive one kind of event only. The [PlexNotificationsApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexNotificationsApi-class.html) reference has the remaining options.
 

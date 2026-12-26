@@ -102,10 +102,10 @@ class PlexNotificationsApi {
   /// True while an EventSource (SSE) stream is open.
   bool get isEventSourceConnected => _sseController != null;
 
-  /// The close code the server sent when the last WebSocket ended on its
-  /// own (`1005` when its close frame carried none). `null` while
-  /// connected, after [closeWebSocket], and when the connection dropped
-  /// without a close frame.
+  /// The close code of the last WebSocket when it ended on its own: the one
+  /// the server sent, `1005` when its close frame carried none, `1006` when
+  /// the connection dropped without a close frame. `null` while connected
+  /// and after [closeWebSocket].
   int? get webSocketCloseCode => _wsCloseCode;
 
   /// The close reason that came with [webSocketCloseCode], if any.

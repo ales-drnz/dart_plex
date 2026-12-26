@@ -35,6 +35,30 @@ Future<WebSocket> _upgrade(HttpRequest request) async {
   return socket;
 }
 
+/// A port that passes everything on to [server], and a function that cuts
+/// its connections without a word, as a network that goes away does.
+Future<(int port, void Function() cut)> _relay(HttpServer server) async {
+  final relay = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  final sockets = <Socket>[];
+  void cut() {
+    for (final socket in sockets) {
+      socket.destroy();
+    }
+  }
+
+  addTearDown(() async {
+    cut();
+    await relay.close();
+  });
+  relay.listen((near) async {
+    final far = await Socket.connect(InternetAddress.loopbackIPv4, server.port);
+    sockets.addAll([near, far]);
+    near.listen(far.add, onDone: far.destroy, onError: (Object _) {});
+    far.listen(near.add, onDone: near.destroy, onError: (Object _) {});
+  });
+  return (relay.port, cut);
+}
+
 PlexNotificationsApi _api(HttpServer server) => _apiAt(server.port);
 
 PlexNotificationsApi _apiAt(int port) => PlexNotificationsApi(
@@ -317,6 +341,20 @@ void main() {
       expect(api.isWebSocketConnected, isFalse);
       expect(api.webSocketCloseCode, 4001);
       expect(api.webSocketCloseReason, 'server going down');
+    });
+
+    test('a connection that drops ends the stream and leaves 1006', () async {
+      final server = await _serve((request) async {
+        (await _upgrade(request)).add(_playing('1'));
+      });
+      final (port, cut) = await _relay(server);
+      final api = _apiAt(port);
+      await for (final _ in await api.connectWebSocket()) {
+        cut();
+      }
+      expect(api.isWebSocketConnected, isFalse);
+      expect(api.webSocketCloseCode, 1006);
+      expect(api.webSocketCloseReason, anyOf(isNull, isEmpty));
     });
 
     test('closeWebSocket() ends the stream and leaves no code', () async {
