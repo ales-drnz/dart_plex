@@ -4,6 +4,7 @@
 == lib/src/plex_connection.dart ↔ lib/src/jellyfin_connection.dart
 - import 'x_client.dart';
 + import 'x_auth_header.dart';
+- import 'x_header_value.dart';
 - import 'x_token_renewal.dart';
 - import 'transport/platform_io.dart'
 -     if (dart.library.js_interop) 'transport/platform_web.dart'
@@ -11,8 +12,8 @@
 + import 'transport/platform_io.dart'
 +     if (dart.library.js_interop) 'transport/platform_web.dart'
 +     as platform;
--   final XTokenRenewal renewal = XTokenRenewal();
 +   String? userId;
+-   final XTokenRenewal renewal = XTokenRenewal();
 - /// Internal HTTP transport shared by every sub-API. Not exported; the
 - /// public API is [XClient].
 + /// Internal HTTP transport shared by every sub-API. Not exported.
@@ -48,22 +49,32 @@
 +   /// Current access token, or `null` if no session is active.
 -   /// Sets or clears the `X-X-Token` sent on every request.
 +   /// Sets the access token sent in the auth header.
--   /// Renews the token after a `401` or `498` (x.tv JWTs).
--   XTokenRenewal get renewal => _shared.renewal;
+-   /// Moves every time another [token] is set: a request asked for under
+-   /// one session is not sent again under the next.
+-   int get session => _shared.session;
+- 
+-   /// Replaces [token] with a newer one of the same user, which leaves
+-   /// [session] as it is.
+-   void renewToken(String value) => _shared.token = value;
 +   /// Authenticated user id, or `null` if no session is active.
 +   String? get userId => _shared.userId;
+-   /// Renews the token after a `401` or `498` (x.tv JWTs).
+-   XTokenRenewal get renewal => _shared.renewal;
++   /// Sets the authenticated user id.
++   set userId(String? value) {
++     if (value == _shared.userId) return;
++     _shared.userId = value;
++     _shared.session++;
++   }
 -   /// Whether a X base URL and a token are both set.
 -   bool get isAuthenticated => baseUrl != null && token != null;
-+   /// Sets the authenticated user id.
-+   set userId(String? value) => _shared.userId = value;
++   /// `true` when [baseUrl], [token], and [userId] are all set.
++   bool get isAuthenticated =>
++       baseUrl != null && token != null && userId != null;
 -   /// Throw a [XErrorType.state] [XException] if no X base URL has
 -   /// been configured yet.
 -   void requireConnected() {
 -     if (baseUrl == null) {
-+   /// `true` when [baseUrl], [token], and [userId] are all set.
-+   bool get isAuthenticated =>
-+       baseUrl != null && token != null && userId != null;
-+ 
 +   /// Returns the authenticated [userId], or throws a [XException] of
 +   /// type [XErrorType.state] when no session user is set.
 +   ///
@@ -77,34 +88,28 @@
 +     return id;
 -   static const List<String> _tokenHosts = ['x.tv'];
 +   static const List<String> _tokenHosts = [];
--   /// Headers sent to [uri]: the `X-X-*` identity, `Accept:
--   /// application/json` (X answers XML otherwise) and, when
--   /// [sendsTokenTo] says so, the token — never when [withToken] is
--   /// `false`, as after a redirect that lost the credentials.
-+   /// Headers sent to [uri].
+-   /// The headers of every request: the `X-X-*` identity, `Accept:
+-   /// application/json` (X answers XML otherwise) and [token], if any.
++   /// The headers of every request, with [token], if any.
 +   ///
 +   /// Only the `Authorization: MediaBrowser` header carries the session. It
 +   /// embeds `Token="…"`, the sole auth path X 12 honours by default
 +   /// (`EnableLegacyAuthorization` is off, and the `X-Emby-Authorization` /
-+   /// `X-MediaBrowser-Token` headers are rejected). The token is left out
-+   /// unless [sendsTokenTo] says [uri] gets it — and never when [withToken]
-+   /// is `false`, as after a redirect that lost the credentials.
++   /// `X-MediaBrowser-Token` headers are rejected).
 -     ...credentials.toHeaders(),
--     if (withToken && sendsTokenTo(uri)) 'X-X-Token': ?token,
+-     'X-X-Token': ?token,
 +     'Accept': 'application/json',
-+     'Authorization': XAuthHeader.build(
-+       credentials,
-+       token: withToken && sendsTokenTo(uri) ? token : null,
-+     ),
++     'Authorization': XAuthHeader.build(credentials, token: token),
 -   /// itself, and the token goes on only from the server to the server or
 -   /// from x.tv to x.tv (see [keepsCredentialsOnRedirect]). In a browser the
 -   /// redirect is the browser's to follow, and this does not apply.
 +   /// itself, and the token goes on only from the server to the server
 +   /// (see [keepsCredentialsOnRedirect]). In a browser the redirect is the
 +   /// browser's to follow, and this does not apply.
--   /// connected server to itself or from x.tv to x.tv, and never
--   /// from `https` down to `http`.
-+   /// connected server to itself, and never from `https` down to `http`.
+-   /// was asked on the default `http` one, or from x.tv to x.tv, and
+-   /// never from `https` down to `http`.
++   /// was asked on the default `http` one, and never from `https` down to
++   /// `http`.
 -     'x-x-token',
 +     'x-emby-authorization',
 +     'x-emby-token',
@@ -199,6 +204,9 @@
 +   /// caller named. A hop to another origin loses the credentials unless
 -     // An empty extra header removes the header (`X-X-Token: ''`), whatever
 +     // An empty extra header removes the header (`Authorization: ''`), whatever
+-     for (final MapEntry(:key, :value) in merged.entries) {
+-       if (key.toLowerCase() == 'x-x-token') checkToken(value);
+-     }
 -         'XClient.connect() has not been called — no X base URL is set.',
 +         'XClient.connect() has not been called — no base URL is set.',
 -   /// Appends [queryParameters] to [url] the way the 0.1 transport (Dio)
@@ -232,6 +240,64 @@
 + /// final albums = scoped.items.list(includeItemTypes: const [XItemKind.musicAlbum]);
 == lib/src/transport/plex_response.dart ↔ lib/src/transport/jellyfin_response.dart
 == lib/src/transport/plex_retry_policy.dart ↔ lib/src/transport/jellyfin_retry_policy.dart
+== lib/src/transport/raw_json.dart ↔ lib/src/transport/raw_json.dart
 == lib/src/transport/platform_io.dart ↔ lib/src/transport/platform_io.dart
 == lib/src/transport/platform_web.dart ↔ lib/src/transport/platform_web.dart
 == lib/io.dart ↔ lib/io.dart
+== lib/src/notifications/ws_connect_io.dart ↔ lib/src/notifications/ws_connect_io.dart
+- /// No ping interval: X answers only the first ping of a connection, so
+- /// `dart:io` would close a healthy socket on the second.
+- /// (the socket is not left to connect behind the caller's back) and
+- /// `ready` fails with a [TimeoutException].
++ /// and `ready` fails with a [TimeoutException]. A timeout on `ready`
++ /// alone left the TCP connect to an address that never answers running
++ /// for the system's own limit, about two minutes, holding a socket and
++ /// keeping the isolate alive after `close()`. The same opener as
++ /// dart_x's.
+== lib/src/notifications/ws_connect_web.dart ↔ lib/src/notifications/ws_connect_web.dart
+== lib/src/plex_paging.dart ↔ lib/src/jellyfin_paging.dart
+- /// final tracks = XPaging.items(
+- ///   (start, size) => x.library.grandchildren(
+- ///     ratingKey: artistKey,
+- ///     start: start,
+- ///     size: size,
+- ///   ),
++ /// final albums = XPaging.items(
++ ///   (start, size) async => (await jf.items.list(
++ ///     includeItemTypes: const [XItemKind.musicAlbum],
++ ///     fields: XItemsApi.browseFields,
++ ///     enableTotalRecordCount: false,
++ ///     startIndex: start,
++ ///     limit: size,
++ ///   ))
++ ///       .items,
+== lib/src/parsing/plex_text_body.dart ↔ lib/src/api/jellyfin_text_body.dart
+- /// The text of a file X streams as it is on disk. Not exported.
+- /// @docImport '../api/x_streaming_api.dart';
+- library;
+- 
+- /// Decode a whole text body X streamed off disk, picking the codec the
+- /// bytes — and, failing that, the response header — actually call for.
++ /// Decode a whole text body — a subtitle or lyric file the server streams
++ /// off disk — picking the codec the bytes, and failing that the response
++ /// header, call for.
+- /// See [XStreamingApi.lyrics] for why the order is BOM, then declared
+- /// charset, then a strict UTF-8 attempt with a Latin-1 fallback.
++ /// Such a file's encoding is not fixed, so the codec is chosen in this
++ /// order:
++ ///
++ ///  1. A byte-order mark — UTF-8 (`EF BB BF`), UTF-16 LE (`FF FE`) or
++ ///     UTF-16 BE (`FE FF`). The mark outranks the header and is consumed:
++ ///     a leading U+FEFF would push the first cue or `[mm:ss.xx]` off the
++ ///     start of its line.
++ ///  2. The `charset` of [contentType], when it names a codec handled here.
++ ///     An unknown charset, or none, falls through.
++ ///  3. A strict UTF-8 decode, falling back to Latin-1 when it throws.
++ ///     Decoding byte by byte — what `String.fromCharCodes` does — turned
++ ///     every accented character of a UTF-8 file into two (`Perché` →
++ ///     `PerchÃ©`).
++ ///
++ /// A declared `charset=utf-8` the bytes contradict still degrades to
++ /// Latin-1 rather than throwing.
++ ///
++ /// Not exported from the package barrel; the same logic serves `dart_x`.
