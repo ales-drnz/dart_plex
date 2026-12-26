@@ -35,13 +35,23 @@ final class PlexResponse<T> {
   /// The URI that was requested, query string included.
   final Uri uri;
 
+  /// The address that answered: the last one of the redirects followed, or
+  /// [uri] when there was none. Compare its scheme, host and port with the
+  /// server URL to learn that the server has moved, for example from
+  /// `http` to `https`. Like [uri], it can hold a token in its query.
+  ///
+  /// A browser follows redirects by itself and writes the address its own
+  /// way, so it can differ from [uri] in how a character is escaped.
+  final Uri finalUri;
+
   /// Creates a response. Built by the transport; public for tests and fakes.
   const PlexResponse({
     required this.data,
     required this.statusCode,
     required this.headers,
     required this.uri,
-  });
+    Uri? finalUri,
+  }) : finalUri = finalUri ?? uri;
 
   /// The `Content-Type` header, if any.
   String? get contentType => headers['content-type'];
@@ -70,6 +80,15 @@ final class PlexStreamedResponse {
   /// The URI that was requested, query string included.
   final Uri uri;
 
+  /// The address that answered: the last one of the redirects followed, or
+  /// [uri] when there was none. Compare its scheme, host and port with the
+  /// server URL to learn that the server has moved, for example from
+  /// `http` to `https`. Like [uri], it can hold a token in its query.
+  ///
+  /// A browser follows redirects by itself and writes the address its own
+  /// way, so it can differ from [uri] in how a character is escaped.
+  final Uri finalUri;
+
   /// Creates a streamed response. Built by the transport.
   const PlexStreamedResponse({
     required this.stream,
@@ -77,7 +96,8 @@ final class PlexStreamedResponse {
     required this.headers,
     required this.contentLength,
     required this.uri,
-  });
+    Uri? finalUri,
+  }) : finalUri = finalUri ?? uri;
 
   /// The `Content-Type` header, if any.
   String? get contentType => headers['content-type'];

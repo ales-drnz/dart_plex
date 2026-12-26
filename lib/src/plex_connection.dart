@@ -278,8 +278,9 @@ final class PlexConnection {
 
   /// Whether a redirect from [first] to [hop] may carry the credentials
   /// [first] was sent: the same origin always; otherwise only from the
-  /// connected server to itself or from plex.tv to plex.tv, and never
-  /// from `https` down to `http`.
+  /// connected server to itself, its default `https` port included when it
+  /// was asked on the default `http` one, or from plex.tv to plex.tv, and
+  /// never from `https` down to `http`.
   @visibleForTesting
   bool keepsCredentialsOnRedirect(Uri first, Uri hop) {
     if (first.scheme == hop.scheme &&
@@ -288,9 +289,19 @@ final class PlexConnection {
       return true;
     }
     if (first.scheme == 'https' && hop.scheme != 'https') return false;
-    return (_isServer(first) && _isServer(hop)) ||
+    return (_isServer(first) && (_isServer(hop) || _isUpgrade(first, hop))) ||
         (_isTokenHost(first) && _isTokenHost(hop));
   }
+
+  /// Whether [hop] is the host of [first] on the default port of `https`
+  /// instead of the default port of `http`: a reverse proxy that sends
+  /// everyone to the encrypted address.
+  static bool _isUpgrade(Uri first, Uri hop) =>
+      first.isScheme('http') &&
+      first.port == 80 &&
+      hop.isScheme('https') &&
+      hop.port == 443 &&
+      first.host.toLowerCase() == hop.host.toLowerCase();
 
   /// The headers that name a credential: a redirect goes without them
   /// unless [keepsCredentialsOnRedirect].
@@ -367,6 +378,7 @@ final class PlexConnection {
       statusCode: exchange.statusCode,
       headers: exchange.shared ? Map.of(exchange.headers) : exchange.headers,
       uri: exchange.uri,
+      finalUri: exchange.finalUri,
     );
   }
 
@@ -512,6 +524,7 @@ final class PlexConnection {
       headers: res.headers,
       contentLength: gzipped ? null : res.contentLength,
       uri: opened.uri,
+      finalUri: opened.finalUri,
     );
   }
 
@@ -753,13 +766,20 @@ final class PlexConnection {
         res.headers,
       );
     }
-    return _Exchange(opened.uri, res.statusCode, res.headers, bytes, gzipped);
+    return _Exchange(
+      opened.uri,
+      opened.finalUri,
+      res.statusCode,
+      res.headers,
+      bytes,
+      gzipped,
+    );
   }
 
   /// Sends the request and waits for the response headers, following
   /// redirects the way `dart:io` does — a `GET` or `HEAD` on `301`, `302`,
   /// `303`, `307` and `308`, a `POST` on `303` as a `GET`, at most
-  /// [_maxRedirects] — but choosing the headers of every hop itself:
+  /// [_maxRedirects], and an error for any other write — but choosing the headers of every hop itself:
   /// `dart:io` would copy `X-Plex-Token` to whatever host the redirect
   /// names. A hop to another origin loses the credentials unless
   /// [keepsCredentialsOnRedirect]. In a browser the redirect never gets here.
@@ -791,12 +811,10 @@ final class PlexConnection {
       if (platform.followsRedirects) return opened;
       final status = opened.response.statusCode;
       final location = opened.response.headers['location'];
-      final follows = switch (verb) {
-        'GET' || 'HEAD' => const {301, 302, 303, 307, 308}.contains(status),
-        'POST' => status == 303,
-        _ => false,
-      };
-      if (!follows || location == null) return opened;
+      if (location == null ||
+          !const {301, 302, 303, 307, 308}.contains(status)) {
+        return opened;
+      }
       // The body of a redirect is not wanted, and reading it frees the
       // connection for the next hop.
       await _readAll(opened);
@@ -805,6 +823,28 @@ final class PlexConnection {
         next = at.resolve(location);
       } on FormatException catch (e, st) {
         throw _redirectError('Invalid redirect location', uri, status, e, st);
+      }
+      final follows = switch (verb) {
+        'GET' || 'HEAD' => true,
+        'POST' => status == 303,
+        _ => false,
+      };
+      if (!follows) {
+        // Where it leads, but not its query or user info, which can hold
+        // a secret.
+        final target = Uri(
+          scheme: next.scheme,
+          host: next.host,
+          port: next.hasPort ? next.port : null,
+          path: next.path,
+        );
+        throw _redirectError(
+          'HTTP $status: the server redirects this $verb to $target. A '
+          'request that writes is not sent again: connect to the address '
+          'the server names',
+          uri,
+          status,
+        );
       }
       if (next.scheme != 'http' && next.scheme != 'https') {
         throw _redirectError('Redirect to a ${next.scheme} URL', uri, status);
@@ -816,7 +856,8 @@ final class PlexConnection {
         throw _redirectError('Redirect limit exceeded', uri, status);
       }
       visited.add(next);
-      if (!keepsCredentialsOnRedirect(uri, next)) {
+      if (!keepsCredentialsOnRedirect(uri, next) ||
+          !keepsCredentialsOnRedirect(at, next)) {
         // For good: a later hop back to the server does not pick the
         // token up again, since another host chose where it leads. An
         // empty value stays: it says "send none", and names no secret.
@@ -886,7 +927,7 @@ final class PlexConnection {
     request.headers.addAll(merged);
     _encodeBody(request, data);
 
-    final opened = _Opened(uri, abort, token, _shared.receiveTimeout);
+    final opened = _Opened(uri, at, abort, token, _shared.receiveTimeout);
     final headers = Completer<http.StreamedResponse>();
     void lose(PlexException e) {
       if (headers.isCompleted) return;
@@ -1320,7 +1361,17 @@ final class _Opened {
   Duration? receiveTimeout;
   late http.StreamedResponse response;
 
-  _Opened(this.uri, this._abort, this.token, this.receiveTimeout);
+  /// The hop of [uri] this answers.
+  final Uri _at;
+
+  _Opened(this.uri, this._at, this._abort, this.token, this.receiveTimeout);
+
+  /// The address that answered. A client that follows redirects itself, as
+  /// a browser does, names it on the response.
+  Uri get finalUri => switch (response) {
+    http.BaseResponseWithUrl(:final url) => url,
+    _ => _at,
+  };
 
   void abort() {
     if (!_abort.isCompleted) _abort.complete();
@@ -1330,6 +1381,7 @@ final class _Opened {
 /// A finished request with its whole body.
 final class _Exchange {
   final Uri uri;
+  final Uri finalUri;
   final int statusCode;
   final Map<String, String> headers;
 
@@ -1342,6 +1394,7 @@ final class _Exchange {
 
   _Exchange(
     this.uri,
+    this.finalUri,
     this.statusCode,
     this.headers,
     this.bytes,
@@ -1350,8 +1403,15 @@ final class _Exchange {
   });
 
   /// This exchange, marked as handed to more than one caller.
-  _Exchange asShared() =>
-      _Exchange(uri, statusCode, headers, bytes, gzipped, shared: true);
+  _Exchange asShared() => _Exchange(
+    uri,
+    finalUri,
+    statusCode,
+    headers,
+    bytes,
+    gzipped,
+    shared: true,
+  );
 }
 
 /// A GET in flight and the callers waiting for it
