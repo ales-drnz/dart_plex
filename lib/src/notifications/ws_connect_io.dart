@@ -36,5 +36,43 @@ WebSocketChannel connectNotificationsSocket(
       },
     );
   }
-  return IOWebSocketChannel(socket);
+  return _Channel(socket, client);
+}
+
+/// The channel of a socket that [_client] opens. Closing it while the
+/// handshake is still under way also ends the TCP connection.
+class _Channel extends IOWebSocketChannel {
+  final HttpClient _client;
+
+  _Channel(super.webSocket, this._client);
+
+  @override
+  WebSocketSink get sink => _Sink(super.sink, _client);
+}
+
+class _Sink implements WebSocketSink {
+  final WebSocketSink _sink;
+  final HttpClient _client;
+
+  _Sink(this._sink, this._client);
+
+  @override
+  Future<dynamic> close([int? closeCode, String? closeReason]) {
+    // Once the socket is open the client no longer holds it.
+    _client.close(force: true);
+    return _sink.close(closeCode, closeReason);
+  }
+
+  @override
+  void add(dynamic data) => _sink.add(data);
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      _sink.addError(error, stackTrace);
+
+  @override
+  Future<dynamic> addStream(Stream<dynamic> stream) => _sink.addStream(stream);
+
+  @override
+  Future<dynamic> get done => _sink.done;
 }

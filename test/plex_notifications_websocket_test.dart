@@ -35,9 +35,11 @@ Future<WebSocket> _upgrade(HttpRequest request) async {
   return socket;
 }
 
-PlexNotificationsApi _api(HttpServer server) => PlexNotificationsApi(
+PlexNotificationsApi _api(HttpServer server) => _apiAt(server.port);
+
+PlexNotificationsApi _apiAt(int port) => PlexNotificationsApi(
   testConnection(CapturingAdapter())
-    ..baseUrl = 'http://127.0.0.1:${server.port}'
+    ..baseUrl = 'http://127.0.0.1:$port'
     ..token = _token,
 );
 
@@ -184,6 +186,29 @@ void main() {
       // not left open with nobody holding it.
       gate.complete();
       await closedByClient.future.timeout(const Duration(seconds: 5));
+    });
+
+    test('closeWebSocket() drops the TCP connection, not only the '
+        'wait', () async {
+      final accepted = Completer<void>();
+      final dropped = Completer<void>();
+      // Takes the connection and never answers the handshake.
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((socket) {
+        accepted.complete();
+        addTearDown(socket.destroy);
+        socket.listen((_) {}, onDone: dropped.complete, onError: (Object _) {});
+      });
+      final api = _apiAt(server.port);
+      final failed = expectLater(
+        api.connectWebSocket(connectTimeout: const Duration(seconds: 20)),
+        _throwsPlex(PlexErrorType.cancelled),
+      );
+      await accepted.future;
+      await api.closeWebSocket();
+      await failed;
+      await dropped.future.timeout(const Duration(seconds: 2));
     });
 
     test('a handshake that never answers times out', () async {
