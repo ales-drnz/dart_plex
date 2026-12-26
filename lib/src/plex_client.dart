@@ -38,6 +38,7 @@ import 'plex_connection.dart';
 import 'plex_credentials.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';
+import 'plex_header_value.dart';
 import 'plex_jwt.dart';
 import 'plex_models.dart';
 import 'plex_session_state.dart';
@@ -287,14 +288,20 @@ class PlexClient {
   bool get isAuthenticated => _http.isAuthenticated;
 
   /// Update the token sent to the server. The next request will carry it.
+  ///
+  /// Throws a [PlexException] of type [PlexErrorType.state] for a token
+  /// that cannot be sent, such as one read from a file with its line
+  /// break.
   void setToken(String? value) {
+    checkToken(value);
     _http.token = value;
   }
 
   /// Set the token for plex.tv calls apart from [token] — after
   /// [PlexAccountApi.switchHomeUser], say. `null` goes back to sending
-  /// [token].
+  /// [token]. Refuses what [setToken] refuses.
   void setAccountToken(String? value) {
+    checkToken(value);
     _state.accountToken = value;
   }
 
@@ -330,6 +337,7 @@ class PlexClient {
   /// When the first refresh fails, the client is left as it was.
   Future<void> useJwt(PlexJwtSession session) async {
     final jwt = await session.freshToken(account);
+    checkToken(jwt.token);
     _state.jwt = session;
     _state.accountToken = jwt.token;
     _http.token ??= jwt.token;
@@ -378,6 +386,7 @@ class PlexClient {
     String? accessToken,
     PlexServerConnection? connection,
   ) {
+    checkToken(accessToken);
     _http.baseUrl = PlexServerConnection.bracketIpv6(baseUrl);
     _state.connection = connection;
     if (accessToken == null) return;

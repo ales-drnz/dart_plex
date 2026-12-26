@@ -2,6 +2,8 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'plex_header_value.dart';
+
 /// Identity of the client app talking to Plex.
 ///
 /// Every Plex HTTP request — both to `plex.tv` and to a PMS — carries a
@@ -29,7 +31,7 @@ final class PlexCredentials {
   final String device;
 
   /// Friendly device name (e.g. `"Alex's iPhone"`).
-  /// Sent as `X-Plex-Device-Name`.
+  /// Sent as `X-Plex-Device-Name`, in plain ASCII (see [toHeaders]).
   final String deviceName;
 
   /// Platform string (e.g. `'iOS'`, `'macOS'`, `'Android'`, `'Web'`).
@@ -75,22 +77,31 @@ final class PlexCredentials {
     this.marketplace,
   });
 
-  /// Headers to attach to every request — auth token is added by the
+  /// Headers to attach to every request. The auth token is added by the
   /// HTTP layer separately.
+  ///
+  /// A header carries plain ASCII only, so a value with anything else in
+  /// it is simplified: `Nicolò` goes as `Nicolo`, curly quotes become
+  /// straight ones, and a character with no plain form is dropped. A
+  /// header with nothing left is not sent. The signed URLs that name the
+  /// device in their query carry the full value.
   Map<String, String> toHeaders() => {
-    'X-Plex-Client-Identifier': clientIdentifier,
-    'X-Plex-Product': product,
-    'X-Plex-Version': version,
-    'X-Plex-Device': device,
-    'X-Plex-Device-Name': deviceName,
-    'X-Plex-Platform': platform,
+    'X-Plex-Client-Identifier': ?headerValue(clientIdentifier),
+    'X-Plex-Product': ?headerValue(product),
+    'X-Plex-Version': ?headerValue(version),
+    'X-Plex-Device': ?headerValue(device),
+    'X-Plex-Device-Name': ?headerValue(deviceName),
+    'X-Plex-Platform': ?headerValue(platform),
     'Accept': 'application/json',
-    'X-Plex-Platform-Version': ?platformVersion,
-    'X-Plex-Client-Profile-Extra': ?clientProfileExtra,
-    'X-Plex-Model': ?model,
-    'X-Plex-Device-Vendor': ?deviceVendor,
-    'X-Plex-Marketplace': ?marketplace,
+    'X-Plex-Platform-Version': ?_optional(platformVersion),
+    'X-Plex-Client-Profile-Extra': ?_optional(clientProfileExtra),
+    'X-Plex-Model': ?_optional(model),
+    'X-Plex-Device-Vendor': ?_optional(deviceVendor),
+    'X-Plex-Marketplace': ?_optional(marketplace),
   };
+
+  static String? _optional(String? value) =>
+      value == null ? null : headerValue(value);
 
   /// Return a copy with the given fields replaced; preserves [clientIdentifier] unless overridden.
   PlexCredentials copyWith({

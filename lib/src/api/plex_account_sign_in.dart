@@ -224,6 +224,7 @@ mixin _PlexAccountSignIn {
         type: PlexErrorType.state,
       );
     }
+    checkToken(auth);
     await _http.request<void>(
       '$_clients/auth/jwk',
       method: 'POST',

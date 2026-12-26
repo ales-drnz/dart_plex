@@ -16,6 +16,7 @@ import '../parsing/plex_xml.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
+import '../plex_header_value.dart';
 import '../plex_jwt.dart';
 import '../plex_models.dart';
 import '../plex_session_state.dart';
@@ -97,6 +98,7 @@ class PlexAccountApi
     String? token,
   }) async {
     Future<T> send(String? auth) async {
+      checkToken(auth);
       final res = await _http.request<Object>(
         url,
         method: method,
