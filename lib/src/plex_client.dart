@@ -526,7 +526,7 @@ class PlexClient {
       final given = resource.accessToken.isEmpty ? null : resource.accessToken;
       final tried = given ?? _http.token;
       final accepted = attempt.verifiesToken
-          ? await _acceptedToken(http, picked, resource, tried)
+          ? await _acceptedToken(http, attempt, picked, tried)
           : tried;
       attempt.check();
       _state.connecting = null;
@@ -547,50 +547,37 @@ class PlexClient {
   /// Changes nothing on the client.
   Future<String?> _acceptedToken(
     PlexConnection http,
+    PlexConnecting attempt,
     PlexServerConnection picked,
-    PlexResource resource,
     String? token,
   ) async {
-    // Stands for the connection the client may move to: the renewal reads
-    // the refused token from it and writes the new one there. It sends
-    // nothing itself. Its renewal is its own, so that it never waits for,
-    // and takes, the token renewed for a request of the client's user.
-    final candidate = PlexConnection(credentials: credentials)
-      ..baseUrl = picked.uri
-      ..token = token;
-    candidate.renewal.renewer = tokenRenewer;
-    Future<void> tryToken() => candidate.renewal.guard(
-      candidate,
-      null,
-      () => http.request<Object>(
-        '${candidate.baseUrl}/',
-        absoluteUrl: true,
-        extraHeaders: {'X-Plex-Token': candidate.token ?? ''},
-      ),
-    )();
+    // The connection the client may move to. Its renewal is its own, so
+    // that it never waits for, and takes, the token renewed for a request
+    // of the client's user.
+    final candidate = PlexConnection.apart(
+      http,
+      attempt.token,
+      baseUrl: picked.uri,
+      token: token,
+    );
     try {
-      try {
-        await tryToken();
-      } on PlexException catch (e) {
-        if (e.statusCode != 401) rethrow;
-        // With no token of its own the client asks plex.tv with the one
-        // under test.
-        final state = accountToken == null
-            ? (PlexSessionState()..accountToken = candidate.token)
-            : _state;
-        final fallback = await PlexAccountApi(
-          http,
-          state: state,
-        ).serverTokenFromDevices(resource.clientIdentifier);
-        if (fallback == null || fallback == candidate.token) rethrow;
-        checkToken(fallback);
-        candidate.token = fallback;
-        await tryToken();
-      }
-      return candidate.token;
-    } finally {
-      candidate.close();
+      await candidate.request<Object>('/');
+    } on PlexException catch (e) {
+      if (e.statusCode != 401) rethrow;
+      // With no token of its own the client asks plex.tv with the one
+      // under test.
+      final state = accountToken == null
+          ? (PlexSessionState()..accountToken = candidate.token)
+          : _state;
+      final fallback = await PlexAccountApi(
+        http,
+        state: state,
+      ).serverTokenFromDevices(attempt.resource.clientIdentifier);
+      if (fallback == null || fallback == candidate.token) rethrow;
+      candidate.token = fallback;
+      await candidate.request<Object>('/');
     }
+    return candidate.token;
   }
 
   /// Clear the server token, the account token and any JWT session while

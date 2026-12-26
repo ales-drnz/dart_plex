@@ -165,6 +165,32 @@ final class PlexConnection {
       credentials = parent.credentials,
       scopeToken = cancelToken;
 
+  /// A connection to another server through the same HTTP client as
+  /// [parent], with [baseUrl], [token] and [session] of its own: to try a
+  /// server before [parent] moves to it. [cancelToken] cancels its
+  /// requests, and closing it leaves [parent] open.
+  PlexConnection.apart(
+    PlexConnection parent,
+    PlexCancelToken cancelToken, {
+    required String baseUrl,
+    required String? token,
+  }) : _shared = _Shared(
+         client: parent._shared.client,
+         ownsClient: false,
+         connectTimeout: parent._shared.connectTimeout,
+         receiveTimeout: parent._shared.receiveTimeout,
+         jsonIsolateThreshold: parent._shared.jsonIsolateThreshold,
+         inflates: parent._shared.inflates,
+         retryPolicy: parent._shared.retryPolicy,
+         coalescesGets: parent._shared.coalescesGets,
+       ),
+       credentials = parent.credentials,
+       scopeToken = cancelToken {
+    this.baseUrl = baseUrl;
+    this.token = token;
+    renewal.renewer = parent.renewal.renewer;
+  }
+
   /// Effective isolate threshold for this connection. For tests.
   @visibleForTesting
   int get effectiveJsonIsolateThreshold => _shared.jsonIsolateThreshold;

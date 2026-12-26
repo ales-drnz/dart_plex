@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:dart_plex/dart_plex.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
@@ -514,5 +515,50 @@ void main() {
     await plex.connectToResource(a.resource(), verifyToken: false);
     expect(plex.token, 'server-token');
     expect(a.count('/'), 0);
+  });
+
+  group('an address that redirects from http to https', () {
+    for (final (from, to) in [
+      ('http://h:32400', 'https://h:32400'),
+      ('http://h', 'https://h'),
+    ]) {
+      test('$from: the token follows as it does once connected', () async {
+        final asked = <String>[];
+        final client = PlexClient(
+          credentials: testCredentials,
+          httpClient: MockClient((r) async {
+            asked.add('${r.url} ${r.headers['X-Plex-Token']}');
+            if (r.url.isScheme('http')) {
+              return http.Response(
+                '',
+                301,
+                headers: {'location': '$to${r.url.path}'},
+              );
+            }
+            return r.url.path == '/' && r.headers['X-Plex-Token'] != 't'
+                ? http.Response('', 401)
+                : http.Response(
+                    '{"MediaContainer":{"machineIdentifier":"S"}}',
+                    200,
+                  );
+          }),
+        );
+        await client.connectToResource(
+          PlexResource.fromJson({
+            'name': 'S',
+            'clientIdentifier': 'S',
+            'provides': 'server',
+            'accessToken': 't',
+            'owned': true,
+            'connections': [
+              {'uri': from, 'protocol': 'http', 'local': true},
+            ],
+          }),
+        );
+        expect(client.baseUrl, from);
+        await client.request<Object>('/');
+        expect(asked.last, '$to/ t');
+      });
+    }
   });
 }
