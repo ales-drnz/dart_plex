@@ -179,7 +179,7 @@ Future<void> followRedirect() async {
 }
 ```
 
-Without a redirect this connects to the same address again, which does no harm. If the new address has another host name, the function leaves the client where it is. Ask the user before you connect there, because the next call sends the token to it.
+If the new address has another host name, this leaves the client where it is. Ask the user before you connect there, because the next call sends the token to it.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/rank.svg" width="100%" alt="A table of twelve ranks. Local addresses have 0 to 3, remote ones 4 to 7, relay ones 8 to 11. In each row https comes before http and IPv4 before IPv6, so local https over IPv4 is 0, the best. The formula of the rank is below."></picture>
 
@@ -224,7 +224,7 @@ await openServer();
 
 Connecting again is necessary, because the servers come with tokens for the new user. The session you saved is still the one of the person who signed in, so the app goes back to them at the next start.
 
-A call that is already on its way belongs to the user who started it, and its answer can arrive after the change. If it fails, the client does not send it again as the new user, not even with a retry policy: you get the error. Give the calls of each user a token to cancel, so that nothing of the old one reaches the screen:
+The answer to a call can arrive after the change, and still belongs to the user who made it. A call that fails is not sent again as the new user. Give the calls of each user a token to cancel, so that nothing of the old one reaches the screen:
 
 ```dart
 var userToken = PlexCancelToken();
@@ -238,8 +238,6 @@ Future<void> changeUser(String? authToken) async {
 
 final recent = await plex.withCancelToken(userToken).library.recentlyAdded();
 ```
-
-[Errors and paging](https://pub.dev/documentation/dart_plex/latest/topics/Errors%20and%20paging-topic.html) says more about cancelling.
 
 ### The watchlist
 
@@ -274,79 +272,11 @@ You can change these when you create the client. The other options worth knowing
 
 ### Using your own HTTP client
 
-The package sends its requests through `package:http`, so you can pass any client that works with it. On phones, the native ones from `cronet_http` and `cupertino_http` add HTTP/2 and follow the proxy settings of the system. The options that concern connections, `maxConnectionsPerHost` among them, then belong to your client.
+The package sends its requests through `package:http`, so you can pass any client that works with it. On phones, the native ones from `cronet_http` and `cupertino_http` add HTTP/2 and follow the proxy settings of the system. The options that concern connections, `maxConnectionsPerHost` among them, then belong to your client. [Raw requests](https://pub.dev/documentation/dart_plex/latest/topics/Raw%20requests-topic.html) shows how to trust a certificate of your own and how to test your app without a server.
 
 ```dart
 final plex = PlexClient(credentials: credentials, httpClient: myHttpClient);
 ```
-
-### A certificate of your own
-
-A server with a certificate that you signed yourself is refused by default, and the exception answers true to `isCertificateError`. Tell the client which certificate to trust. The WebSocket of `notifications` does not go through `httpClient`, so it needs the same certificate in `webSocketConnector`:
-
-```dart
-import 'dart:io';
-import 'package:http/io_client.dart';
-import 'package:web_socket_channel/io.dart';
-
-final context = SecurityContext(withTrustedRoots: true)
-  ..setTrustedCertificatesBytes(certificate);
-
-final plex = PlexClient(
-  credentials: credentials,
-  httpClient: IOClient(HttpClient(context: context)),
-  webSocketConnector: (uri, connectTimeout) => IOWebSocketChannel.connect(
-    uri,
-    customClient: HttpClient(context: context),
-    connectTimeout: connectTimeout,
-  ),
-);
-```
-
-`certificate` holds the bytes of a PEM file that comes with your app or that the user has chosen. The same two parameters serve for a client certificate or a proxy. The address passed to `webSocketConnector` contains the token, so do not log it. The event source is an ordinary request and already uses your `httpClient`.
-
-## Testing your app
-
-Your own code can be tested without a server. `MockClient`, from `package:http`, answers in its place:
-
-```dart
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:test/test.dart';
-
-void main() {
-  test('lists the libraries', () async {
-    final plex = PlexClient(
-      credentials: credentials,
-      httpClient: MockClient((request) async {
-        if (request.url.path != '/library/sections') {
-          return http.Response('', 404);
-        }
-        return http.Response(
-          jsonEncode({
-            'MediaContainer': {
-              'Directory': [
-                {'key': '1', 'type': 'artist', 'title': 'Music'},
-              ],
-            },
-          }),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      }),
-    );
-    plex.connect('http://server.test', accessToken: 'token');
-
-    final sections = await plex.library.sections();
-    expect(sections.single.title, 'Music');
-  });
-}
-```
-
-The client reads the answer as if it came from the network, so write the JSON as the server does. To see what your app does when the server is off, throw `http.ClientException('offline')` in the function: the call then fails with `isNetworkFailure`.
-
-A `MockClient` accepts whatever your app sends. A header with a character that a real connection refuses passes in the test, so try the headers you add yourself against a real server once. The WebSocket does not go through it either.
 
 ## Closing the client
 

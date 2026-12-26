@@ -1,4 +1,4 @@
-Plex has more endpoints than this package has methods. When you need one that is missing, you can send the request yourself and still use the same client. This page shows how, and how to read a value that the server sends but the models leave out.
+Plex has more endpoints than this package has methods. When you need one that is missing, you can send the request yourself and still use the same client. This page shows how, and how to read a value that the server sends but the models leave out. At the end you find how to trust a certificate of your own and how to test your app without a server.
 
 ## Sending a request
 
@@ -90,6 +90,74 @@ final track = await plex.library.item(ratingKey: ratingKey);
 print(track?.raw?['musicAnalysis']);
 ```
 
-It is off by default because of memory: a page of tracks then takes about seven times as much. Set it once when the app starts, since it applies to all clients and only to what is read afterwards. While it is off, `raw` is `null`.
+It is off by default because of memory: a page of tracks then takes more than twice as much. Set it once when the app starts, since it applies to all clients and only to what is read afterwards. While it is off, `raw` is `null`.
 
 Events and `PlexTranscodeDecision` are exceptions, and always have their `raw`.
+
+## Trusting a certificate of your own
+
+A server with a certificate that you signed yourself is refused by default, and the exception answers true to `isCertificateError`. Tell the client which certificate to trust. The WebSocket of `notifications` does not go through `httpClient`, so it needs the same certificate in `webSocketConnector`:
+
+```dart
+import 'dart:io';
+import 'package:http/io_client.dart';
+import 'package:web_socket_channel/io.dart';
+
+final context = SecurityContext(withTrustedRoots: true)
+  ..setTrustedCertificatesBytes(certificate);
+
+final plex = PlexClient(
+  credentials: credentials,
+  httpClient: IOClient(HttpClient(context: context)),
+  webSocketConnector: (uri, connectTimeout) => IOWebSocketChannel.connect(
+    uri,
+    customClient: HttpClient(context: context),
+    connectTimeout: connectTimeout,
+  ),
+);
+```
+
+`certificate` holds the bytes of a PEM file that comes with your app or that the user has chosen. The same two parameters serve for a client certificate or a proxy. The address passed to `webSocketConnector` contains the token, so do not log it. The event source is an ordinary request and already uses your `httpClient`.
+
+## Testing your app
+
+Your code can be tested without a server. `MockClient`, from `package:http`, answers in its place:
+
+```dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('lists the libraries', () async {
+    final plex = PlexClient(
+      credentials: credentials,
+      httpClient: MockClient((request) async {
+        if (request.url.path != '/library/sections') {
+          return http.Response('', 404);
+        }
+        return http.Response(
+          jsonEncode({
+            'MediaContainer': {
+              'Directory': [
+                {'key': '1', 'type': 'artist', 'title': 'Music'},
+              ],
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    plex.connect('http://server.test', accessToken: 'token');
+
+    final sections = await plex.library.sections();
+    expect(sections.single.title, 'Music');
+  });
+}
+```
+
+Write the JSON as the server does. To see what your app does when the server is off, throw `http.ClientException('offline')` in the function.
+
+A `MockClient` accepts any header, even one that a real connection refuses, so try the headers you add yourself against a real server once. The WebSocket does not go through it.

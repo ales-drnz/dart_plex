@@ -46,7 +46,7 @@ try {
 }
 ```
 
-`isTransient` is true here as well, because the sign-in page of a public Wi-Fi causes the same error and goes away. So in a loop that keeps trying, look at `isCertificateError` first. The error is recognised with the default client. With an HTTP client of your own it can be `false`, and in a browser it always is. [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) shows how to accept a certificate of your own.
+`isTransient` is true here as well, because the sign-in page of a public Wi-Fi causes the same error and goes away. So in a loop that keeps trying, look at `isCertificateError` first. The error is recognised with the default client. With an HTTP client of your own it can be `false`, and in a browser it always is. [Raw requests](https://pub.dev/documentation/dart_plex/latest/topics/Raw%20requests-topic.html) shows how to accept a certificate of your own.
 
 ### When something does not exist
 
