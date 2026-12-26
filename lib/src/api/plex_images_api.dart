@@ -30,7 +30,8 @@ class PlexImagesApi {
   ///
   /// [sourcePath] is the relative artwork path you saw in metadata —
   /// typically `/library/metadata/{ratingKey}/thumb/{timestamp}` (just
-  /// pass `PlexMetadata.thumb` verbatim).
+  /// pass `PlexMetadata.thumb` verbatim). A playlist has
+  /// `PlexMetadata.composite` instead.
   ///
   /// `width` / `height` cap the output dimensions; 500 × 500 by default,
   /// what most music apps cache. The bytes depend on the artwork as much

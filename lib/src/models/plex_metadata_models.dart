@@ -213,6 +213,19 @@ final class PlexMetadata {
   /// move and remove calls take.
   final int? playQueueItemId;
 
+  /// Whether the server fills the playlist or collection from a saved
+  /// search (`smart`): its items cannot be added, removed or moved by hand.
+  /// `false` when the server does not say.
+  final bool smart;
+
+  /// What a playlist holds (`playlistType`): audio, video or photo.
+  final PlexMediaType? playlistType;
+
+  /// Path of the cover the server composes from the items (`composite`),
+  /// relative to the server root. A playlist usually has this and no
+  /// [thumb]; it goes to `PlexImagesApi.transcodeUrl` the same way.
+  final String? composite;
+
   /// Full raw map — keep around for fields not lifted onto strongly
   /// typed properties yet.
   ///
@@ -277,6 +290,9 @@ final class PlexMetadata {
     this.markers = const [],
     this.chapters = const [],
     this.images = const [],
+    this.smart = false,
+    this.playlistType,
+    this.composite,
   });
 
   /// Parses one `<Video>` / `<Track>` / `<Directory>` metadata entry. The
@@ -342,6 +358,12 @@ final class PlexMetadata {
       markers: asObjectList(json['Marker'], PlexMarker.fromJson),
       chapters: asObjectList(json['Chapter'], PlexChapter.fromJson),
       images: asObjectList(json['Image'], PlexImage.fromJson),
+      smart: asBool(json['smart']),
+      playlistType: switch (asString(json['playlistType'])) {
+        final type? => PlexMediaType(type),
+        null => null,
+      },
+      composite: asString(json['composite']),
       raw: kept(json),
     );
   }
