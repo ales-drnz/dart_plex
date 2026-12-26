@@ -343,6 +343,31 @@ void main() {
       expect(plex.accountToken, 'server-token');
     });
 
+    test(
+      'a devices token that is refused too leaves the renewed one',
+      () async {
+        final adapter = CapturingAdapter()
+          ..respond = (r) => switch (r.uri.path) {
+            '/identity' => CannedResponse.json({
+              'MediaContainer': {'machineIdentifier': 'machine-1'},
+            }),
+            '/api/v2/devices' => CannedResponse.json([
+              {'clientIdentifier': 'machine-1', 'token': 'device-token'},
+            ]),
+            _ =>
+              r.headers['X-Plex-Token'] == 'newer'
+                  ? CannedResponse.json(const <String, Object?>{})
+                  : CannedResponse(401, const []),
+          };
+        final plex = client(adapter)
+          ..setToken('server-token')
+          ..tokenRenewer = (rejected) async =>
+              rejected == 'device-token' ? 'newer' : null;
+        await plex.connectToResource(resource);
+        expect(plex.token, 'newer');
+      },
+    );
+
     test('no connection answering is a connection error', () async {
       await expectLater(
         client(_Hosts({})).connectToResource(

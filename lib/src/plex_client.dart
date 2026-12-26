@@ -373,7 +373,9 @@ class PlexClient {
   /// Concurrent refusals share one call.
   ///
   /// It may also set the token itself, with [setToken], [connect] or
-  /// [connectToResource], and must return it all the same. A sign-out
+  /// [connectToResource], and must return it all the same. Only returning
+  /// it is safer: when the user has changed meanwhile, a token returned is
+  /// dropped, while one that is set replaces the new user's. A sign-out
   /// inside it ([clearSession], [disconnect]) is a change of user: the
   /// refused request is not retried.
   ///
@@ -408,7 +410,9 @@ class PlexClient {
   Future<void> useJwt(PlexJwtSession session) async {
     final jwt = await session.freshToken(account);
     checkToken(jwt.token);
-    if (jwt.token != accountToken) _endConnecting();
+    if (jwt.token != accountToken && PlexTokenRenewal.renewing == null) {
+      _endConnecting();
+    }
     _state.jwt = session;
     _state.accountToken = jwt.token;
     _http.token ??= jwt.token;
@@ -643,7 +647,7 @@ class PlexClient {
       if (fallback == null || fallback == renewed) rethrow;
       candidate.token = fallback;
       await candidate.request<Object>('/');
-      return (renewed: renewed, fallback: fallback);
+      return (renewed: renewed, fallback: candidate.token);
     }
     return (renewed: candidate.token, fallback: null);
   }

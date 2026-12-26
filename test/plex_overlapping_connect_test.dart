@@ -554,6 +554,53 @@ void main() {
       expect(plex.token, 'new');
     });
 
+    test('and useJwt(), while connectToResource() waits for it', () async {
+      final jwt = PlexJwt.parse('e30.eyJleHAiOjQxMDI0NDQ4MDB9.c2ln');
+      final session = PlexJwtSession(
+        key: await PlexDeviceKey.generate(),
+        token: jwt,
+      );
+      a.accepts = jwt.token;
+      plex.tokenRenewer = (_) async {
+        await plex.useJwt(session);
+        return jwt.token;
+      };
+      await plex.connectToResource(a.resource());
+      expect(plex.baseUrl, a.url);
+      expect(plex.token, jwt.token);
+    });
+
+    test('a connection started inside it ends with the one that waits for '
+        'it', () async {
+      final gate = Completer<void>();
+      a.accepts = 'new';
+      b.identity = gate.future;
+      final inner = Completer<Object?>();
+      plex.tokenRenewer = (_) async {
+        final nested = plex.connectToResource(b.resource());
+        nested.then(inner.complete, onError: inner.complete).ignore();
+        await nested;
+        return 'new';
+      };
+      final outer = expectLater(
+        plex.connectToResource(a.resource()),
+        _cancelled,
+      );
+      await a.verifying.future;
+      while (b.count('/identity') == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      plex.disconnect();
+      await outer;
+      expect(
+        await inner.future,
+        isA<PlexException>().having((e) => e.isCancelled, 'cancelled', true),
+      );
+      gate.complete();
+      await pumpEventQueue();
+      expect(plex.baseUrl, isNull);
+    });
+
     test('and a token set by code of the app elsewhere, once the renewer '
         'answers with it', () async {
       old.accepts = 'new';
