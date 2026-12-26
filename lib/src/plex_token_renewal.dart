@@ -21,7 +21,9 @@ final class PlexTokenRenewal {
   /// Gets the refused token and returns the one to retry with, or `null`.
   PlexTokenRenewer? renewer;
 
+  /// The renewal under way, and the [PlexConnection.session] it is for.
   Future<String?>? _pending;
+  int? _pendingSession;
 
   /// Marks the zone [renewer] runs in: its own requests are never renewed,
   /// so a refusal there cannot wait on the renewal it is part of.
@@ -32,7 +34,8 @@ final class PlexTokenRenewal {
   /// A request that names `X-Plex-Token` in [extraHeaders] (to send
   /// another token, or none) is left alone: the renewer replaces the
   /// connection's token, not that one. So is a request made by the
-  /// renewer itself.
+  /// renewer itself. A request whose user has changed meanwhile is not
+  /// sent again: the new token is another user's.
   Future<T> Function() guard<T>(
     PlexConnection connection,
     Map<String, String>? extraHeaders,
@@ -43,12 +46,14 @@ final class PlexTokenRenewal {
         false;
     if (explicit || Zone.current[_inside] == true) return attempt;
     var renewed = false;
+    final session = connection.session;
     return () async {
       final sent = connection.token;
       try {
         return await attempt();
       } on PlexException catch (e) {
         if (renewed || (e.statusCode != 401 && e.statusCode != 498)) rethrow;
+        if (connection.session != session) rethrow;
         final bool fresh;
         try {
           fresh = await _renew(connection, sent);
@@ -66,7 +71,7 @@ final class PlexTokenRenewal {
             body: e.body,
           );
         }
-        if (!fresh) rethrow;
+        if (!fresh || connection.session != session) rethrow;
         renewed = true;
         return attempt();
       }
@@ -83,12 +88,19 @@ final class PlexTokenRenewal {
     final renew = renewer;
     if (renew == null) return false;
     if (connection.token != rejected) return true;
-    final fresh = await (_pending ??= runZoned(
-      () => renew(rejected),
-      zoneValues: {_inside: true},
-    ).whenComplete(() => _pending = null));
+    var pending = _pending;
+    if (pending == null || _pendingSession != connection.session) {
+      late final Future<String?> started;
+      started = runZoned(() => renew(rejected), zoneValues: {_inside: true})
+          .whenComplete(() {
+            if (identical(_pending, started)) _pending = null;
+          });
+      _pending = pending = started;
+      _pendingSession = connection.session;
+    }
+    final fresh = await pending;
     if (fresh == null || fresh == rejected) return false;
-    if (connection.token == rejected) connection.token = fresh;
+    if (connection.token == rejected) connection.renewToken(fresh);
     return true;
   }
 }

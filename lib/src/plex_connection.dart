@@ -46,6 +46,11 @@ final class _Shared {
   final Map<String, _InFlight> inFlight = {};
   String? baseUrl;
   String? token;
+
+  /// Counts the changes of user. A request that has to be sent again is
+  /// not, when this moved since it was asked for: it would come back with
+  /// the answer meant for another user.
+  int session = 0;
   final PlexTokenRenewal renewal = PlexTokenRenewal();
   bool closed = false;
 
@@ -196,7 +201,19 @@ final class PlexConnection {
   String? get token => _shared.token;
 
   /// Sets or clears the `X-Plex-Token` sent on every request.
-  set token(String? value) => _shared.token = value;
+  set token(String? value) {
+    if (value == _shared.token) return;
+    _shared.token = value;
+    _shared.session++;
+  }
+
+  /// Moves every time another [token] is set: a request asked for under
+  /// one session is not sent again under the next.
+  int get session => _shared.session;
+
+  /// Replaces [token] with a newer one of the same user, which leaves
+  /// [session] as it is.
+  void renewToken(String value) => _shared.token = value;
 
   /// Renews the token after a `401` or `498` (plex.tv JWTs).
   PlexTokenRenewal get renewal => _shared.renewal;
@@ -227,13 +244,11 @@ final class PlexConnection {
   /// subdomains.
   static const List<String> _tokenHosts = ['plex.tv'];
 
-  /// Headers sent to [uri]: the `X-Plex-*` identity, `Accept:
-  /// application/json` (PMS answers XML otherwise) and, when
-  /// [sendsTokenTo] says so, the token — never when [withToken] is
-  /// `false`, as after a redirect that lost the credentials.
-  Map<String, String> _headersFor(Uri uri, {bool withToken = true}) => {
+  /// The headers of every request: the `X-Plex-*` identity, `Accept:
+  /// application/json` (PMS answers XML otherwise) and [token], if any.
+  Map<String, String> _headersWith(String? token) => {
     ...credentials.toHeaders(),
-    if (withToken && sendsTokenTo(uri)) 'X-Plex-Token': ?token,
+    'X-Plex-Token': ?token,
   };
 
   /// Whether a request to [uri] carries the token: only the connected
@@ -607,10 +622,13 @@ final class PlexConnection {
   }
 
   /// What makes two GETs the same request: the URL, the headers a caller
-  /// added and the token the request will carry.
+  /// added, the token the request will carry and the session it is asked
+  /// for in, since one from an earlier session is not sent again.
   String _flightKey(Uri uri, Map<String, String>? extraHeaders) {
     final buffer = StringBuffer()
       ..write(uri)
+      ..write('\n')
+      ..write(_shared.session)
       ..write('\n')
       ..write(sendsTokenTo(uri) ? _shared.token ?? '' : '');
     if (extraHeaders != null && extraHeaders.isNotEmpty) {
@@ -657,7 +675,8 @@ final class PlexConnection {
     }
   }
 
-  /// Runs [attempt] under the client's [PlexRetryPolicy].
+  /// Runs [attempt] under the client's [PlexRetryPolicy], and never again
+  /// once the user has changed: the error of the last attempt is thrown.
   Future<T> _retrying<T>(
     String method,
     Uri uri,
@@ -665,6 +684,7 @@ final class PlexConnection {
     Map<String, String>? extraHeaders,
     Future<T> Function() attempt,
   ) async {
+    final session = _shared.session;
     final token = cancelToken ?? scopeToken;
     // A host that was not sent the token cannot have refused it.
     final guarded = sendsTokenTo(uri)
@@ -679,7 +699,7 @@ final class PlexConnection {
           attempt: n,
           method: method,
         );
-        if (wait == null) rethrow;
+        if (wait == null || _shared.session != session) rethrow;
         if (token != null && token.isCancelled) rethrow;
         final waited = Completer<void>();
         final timer = Timer(wait, waited.complete);
@@ -692,6 +712,7 @@ final class PlexConnection {
         if (token != null && token.isCancelled) {
           throw _cancelled(uri);
         }
+        if (_shared.session != session) rethrow;
       }
     }
   }
@@ -743,7 +764,9 @@ final class PlexConnection {
     var verb = method;
     var body = data;
     var extra = extraHeaders;
-    var withToken = true;
+    // Read once: a hop after a change of user goes on as the user who
+    // asked.
+    var sessionToken = sendsTokenTo(uri) ? _shared.token : null;
     final visited = <Uri>[];
     for (;;) {
       final opened = await _send(
@@ -752,7 +775,7 @@ final class PlexConnection {
         method: verb,
         data: body,
         extraHeaders: extra,
-        withToken: withToken,
+        sessionToken: sessionToken,
         cancelToken: cancelToken,
       );
       if (platform.followsRedirects) return opened;
@@ -787,7 +810,7 @@ final class PlexConnection {
         // For good: a later hop back to the server does not pick the
         // token up again, since another host chose where it leads. An
         // empty value stays: it says "send none", and names no secret.
-        withToken = false;
+        sessionToken = null;
         extra = {
           for (final MapEntry(:key, :value) in (extra ?? const {}).entries)
             if (value.isEmpty ||
@@ -823,7 +846,7 @@ final class PlexConnection {
     required String method,
     required Object? data,
     required Map<String, String>? extraHeaders,
-    required bool withToken,
+    required String? sessionToken,
     required PlexCancelToken? cancelToken,
   }) async {
     _checkOpen();
@@ -842,7 +865,7 @@ final class PlexConnection {
     // An empty extra header removes the header (`X-Plex-Token: ''`), whatever
     // the case of its name: HTTP header names are case-insensitive.
     final merged = <String, String>{
-      ..._headersFor(at, withToken: withToken),
+      ..._headersWith(sessionToken),
       if (_shared.inflates) 'Accept-Encoding': 'gzip',
     };
     extraHeaders?.forEach((name, value) {
