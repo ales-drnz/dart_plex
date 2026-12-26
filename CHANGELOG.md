@@ -2,9 +2,12 @@
 
 **Breaking**
 - Looking up one thing the server does not have gives `null` instead of a `notFound` error. See [MIGRATION.md](MIGRATION.md).
+- `connectToResource()` ends with `cancelled` when your app chooses another server or user before it has finished. See [MIGRATION.md](MIGRATION.md).
+- A request in flight is not sent again after `setToken()`. See [MIGRATION.md](MIGRATION.md).
 
 **Added**
 - `library.items()` reads several items by their keys, in the order you ask for.
+- `collections.delete()` deletes a collection.
 - `playQueues.get()` reads a queue with its total, its version and the selected item. A long queue comes in part.
 - `startAudioTranscode()` takes a `container`, such as `mp4` over HLS.
 - `PlexMetadata` has `guids`, `contentRating`, `audienceRating`, `studio` and `tagline`.
@@ -17,7 +20,9 @@
 
 **Changed**
 - `connectToResource()` moves the client only once the new server has accepted the token.
-- Two calls of `connectToResource()` for the same server share one attempt. Choosing another server, `connect()`, `clearSession()`, `disconnect()` or `close()` ends the earlier one with `cancelled`.
+- Two equal calls of `connectToResource()` at the same time share one attempt.
+- A token that cannot be sent, such as one with a line break, is a `state` error that does not show it.
+- `library.deleteSectionCollection()`, which only emptied the collection, is deprecated. Use `collections.delete()`.
 - `PlexServerInfo.musicAnalysis`, which was always `false`, is deprecated. Use `musicAnalysisValue`.
 - A `GET` sent with `coalesce: false` is no longer repeated by the retry policy.
 - Behind a redirect from `http` on port 80 to `https` on port 443 of the same host, reads keep the token, and a write fails with an error that names the new address.
@@ -28,8 +33,8 @@
 - Two filters on the same field are now both sent, and an item must match both.
 - `PlexMarker.id` is no longer `null`, so you can edit and delete a marker.
 - A user refused while another user's token is being renewed no longer gets that user's token.
-- A token that cannot be sent, such as one with a line break, no longer appears in the error.
 - `connectToResource()` works with a resource fetched before the last JWT refresh.
+- `connectToResource()` keeps the token of the account when it has to use the one plex.tv lists for the server.
 - Cancelling a view stops `connectToResource()` and `findConnection()` at once.
 - A request that is sent again after another user has signed in no longer returns the new user's data: it fails with its own error.
 - A resumed download that has to start over fails if another user has signed in meanwhile, and never goes on from the bytes of an older version.

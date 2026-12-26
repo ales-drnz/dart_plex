@@ -43,6 +43,32 @@
 +     XConnection parent,
 +     XCancelToken cancelToken,
 +   ) : _shared = parent._shared,
+-   /// A connection to another server through the same HTTP client as
+-   /// [parent], with [baseUrl], [token] and [session] of its own: to try a
+-   /// server before [parent] moves to it. [cancelToken] cancels its
+-   /// requests, and closing it leaves [parent] open.
+-   XConnection.apart(
+-     XConnection parent,
+-     XCancelToken cancelToken, {
+-     required String baseUrl,
+-     required String? token,
+-   }) : _shared = _Shared(
+-          client: parent._shared.client,
+-          ownsClient: false,
+-          connectTimeout: parent._shared.connectTimeout,
+-          receiveTimeout: parent._shared.receiveTimeout,
+-          jsonIsolateThreshold: parent._shared.jsonIsolateThreshold,
+-          inflates: parent._shared.inflates,
+-          retryPolicy: parent._shared.retryPolicy,
+-          coalescesGets: parent._shared.coalescesGets,
+-        ),
+-        credentials = parent.credentials,
+-        scopeToken = cancelToken {
+-     this.baseUrl = baseUrl;
+-     this.token = token;
+-     renewal.renewer = parent.renewal.renewer;
+-   }
+- 
 -   /// X base URL without a trailing slash, or `null` if not connected.
 +   /// Server root URL without a trailing slash, or `null` if not connected.
 -   /// Current `X-X-Token`, or `null` if not authenticated.

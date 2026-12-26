@@ -1,6 +1,6 @@
 # Migrating to 0.5.0
 
-You need to change your code if it looks up one thing and catches `isNotFound` when the server does not have it. The analyzer cannot see this, so search your code for `isNotFound`.
+You need to change your code if it looks up one thing and catches `isNotFound`, if it changes server or user while `connectToResource` is still running, or if it renews a token with `setToken`. The analyzer cannot see any of this, so search your code for these three names.
 
 ## Check for null instead of catching notFound
 
@@ -40,6 +40,31 @@ Other errors are still thrown. These are the lookups that changed:
 | `streaming` | `lyrics()` |
 
 For a subscription it does not know, the server answers `401`, so `subscriptions.get()` still throws an `auth` error there.
+
+## Ignore the connection you replaced
+
+Before, two calls of `connectToResource` ran side by side, and the client could end up on the server the user had left. Now the last choice wins. An attempt that is still running ends with `isCancelled` when your app connects to another server, changes the token or signs out:
+
+```dart
+try {
+  await plex.connectToResource(server);
+} on PlexException catch (e) {
+  if (e.isCancelled) return; // another server was chosen meanwhile
+  showError(e.message);
+}
+```
+
+`baseUrl`, `token` and `connection` now change when the new server has accepted the token. Until then, and if the connection fails, the client stays on the server it had.
+
+## Renew tokens with tokenRenewer
+
+After `setToken` with another value, a request that is already on its way is not sent again, because the client cannot tell a newer token from another user. If the server refuses it, you get the `auth` error. To replace a token that has expired, return the new one from `tokenRenewer`, and the request goes out again with it:
+
+```dart
+plex.tokenRenewer = (refused) => refreshToken();
+```
+
+`setToken`, `setAccountToken` and `connect` also throw a `state` error for a token that cannot be sent, such as one that ends with a line break. The error used to come from the first request.
 
 # Migrating to 0.4.0
 
