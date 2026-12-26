@@ -29,6 +29,9 @@ class _Pms {
   Future<void> identity = Future.value();
   Future<void> rest = Future.value();
 
+  /// What an answer to one path waits for besides.
+  final Map<String, Future<void>> held = {};
+
   /// Path and token of every request, oldest first.
   final List<(String, String?)> asked = [];
 
@@ -50,8 +53,9 @@ class _Pms {
     asked.add((request.uri.path, token));
     final open = request.uri.path == '/identity';
     if (!open && !verifying.isCompleted) verifying.complete();
-    await (open ? identity : rest);
     final ok = open || accepts == null || token == accepts;
+    await (open ? identity : rest);
+    if (!ok) await held[request.uri.path];
     request.response
       ..statusCode = ok ? 200 : 401
       ..headers.contentType = ContentType.json
@@ -740,6 +744,25 @@ void main() {
       await connecting;
       expect(plex.baseUrl, a.url);
     });
+  });
+
+  test('a renewal while reconnecting is not a change of user: a request in '
+      'flight goes out again with the new token', () async {
+    final slow = Completer<void>();
+    a.accepts = 'stale';
+    await plex.connectToResource(a.resource(token: 'stale'));
+    a
+      ..accepts = 'fresh'
+      ..held['/slow'] = slow.future;
+    plex.tokenRenewer = (_) async => 'fresh';
+    final answer = plex.request<Object>('/slow');
+    while (a.count('/slow') < 1) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    await plex.connectToResource(a.resource(token: 'stale'));
+    expect(plex.token, 'fresh');
+    slow.complete();
+    expect((await answer).statusCode, 200);
   });
 
   test('a resource read again with other addresses is not held to the old '
