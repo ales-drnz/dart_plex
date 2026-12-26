@@ -732,6 +732,26 @@ void main() {
       expect(plex.accountToken, 'B-account');
     });
 
+    test('useJwt', () async {
+      final gate = Completer<void>();
+      a.rest = gate.future;
+      final connecting = expectLater(
+        plex.connectToResource(a.resource()),
+        _cancelled,
+      );
+      await a.verifying.future;
+      // Header, claims with an expiry in 2100, signature.
+      final jwt = PlexJwt.parse('e30.eyJleHAiOjQxMDI0NDQ4MDB9.c2ln');
+      await plex.useJwt(
+        PlexJwtSession(key: await PlexDeviceKey.generate(), token: jwt),
+      );
+      await connecting;
+      gate.complete();
+      await pumpEventQueue();
+      expect(plex.token, 'old-token');
+      expect(plex.accountToken, jwt.token);
+    });
+
     test('the same token again changes nothing', () async {
       final gate = Completer<void>();
       a.rest = gate.future;

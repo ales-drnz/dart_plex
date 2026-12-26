@@ -402,9 +402,13 @@ class PlexClient {
   /// session's JWT is not renewed this way: see [connectToResource].
   ///
   /// When the first refresh fails, the client is left as it was.
+  ///
+  /// Another token than [accountToken] ends a [connectToResource] still
+  /// in progress, as [setAccountToken] does.
   Future<void> useJwt(PlexJwtSession session) async {
     final jwt = await session.freshToken(account);
     checkToken(jwt.token);
+    if (jwt.token != accountToken) _endConnecting();
     _state.jwt = session;
     _state.accountToken = jwt.token;
     _http.token ??= jwt.token;
@@ -505,9 +509,9 @@ class PlexClient {
   /// Calls that overlap: one for the server already being connected, with
   /// the same addresses, token and [timeout], shares that attempt and its
   /// result. Any other takes its place, and so do [connect], [connectTo],
-  /// [setToken] and [setAccountToken] with another token, [clearSession],
-  /// [disconnect] and [close]: the earlier call then ends with
-  /// [PlexErrorType.cancelled], which is safe to ignore.
+  /// [setToken], [setAccountToken] and [useJwt] with another token,
+  /// [clearSession], [disconnect] and [close]: the earlier call then ends
+  /// with [PlexErrorType.cancelled], which is safe to ignore.
   ///
   /// Throws a [PlexException] of type [PlexErrorType.connection] when no
   /// connection answers, and the server's error when no token works.
