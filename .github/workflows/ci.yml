@@ -67,6 +67,60 @@ jobs:
       # job below.
       - run: dart test
 
+  test-web:
+    name: Test (Chrome, ${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: dart2js
+            target: js
+          - compiler: dart2wasm
+            target: wasm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+      - run: dart pub get
+      # The web build of the library (transport/platform_web.dart, no
+      # isolates). A suite that needs files, sockets or mirrors says
+      # @TestOn('vm') and is left out.
+      - run: dart test -p chrome -c ${{ matrix.compiler }} -j 4
+      # The example must compile for the web too.
+      - run: dart compile ${{ matrix.target }} example/dart_plex_example.dart -o "$RUNNER_TEMP/example.${{ matrix.target }}"
+
+  downgrade:
+    name: Lowest dependency versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+        with:
+          sdk: '3.10.0'
+      # The package's own dependencies at the lowest versions the
+      # resolver allows, on the lowest SDK. Not a bare `dart pub
+      # downgrade`: that also takes the test runner's dependencies back
+      # to versions that no longer compile.
+      - run: dart pub get
+      - run: dart pub downgrade cryptography http meta web_socket_channel
+      - run: dart analyze --fatal-infos
+      - run: dart test
+
+  docs:
+    name: API docs and pana
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+      - run: dart pub get
+      # Every doc reference and topic link resolves.
+      - run: dart doc --dry-run
+      # The pub.dev score: fails when a point is lost. pana converts the
+      # pubspec screenshot with the webp tools.
+      - run: sudo apt-get update && sudo apt-get install -y webp
+      - run: dart pub global activate pana
+      - run: dart pub global run pana --no-warning --exit-code-threshold 0 .
+
   spec-drift:
     name: Upstream spec drift
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -79,24 +133,8 @@ jobs:
       # pinned docs/plex-api-spec.yaml lacks or the other way round
       # (dart_test.yaml, the network tag): a red weekly run means the
       # pinned spec is due for a refresh.
+      # Parameters and fields that differ only leave a warning on the run.
       - run: dart test -P network test/spec_drift_watchdog_test.dart
-
-  docs-and-web:
-    name: API docs, web build and pana
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
-      - run: dart pub get
-      # Every doc reference and topic link resolves.
-      - run: dart doc --dry-run
-      # The main library stays free of dart:io: it compiles for the web.
-      - run: dart compile js example/dart_plex_example.dart -o "$RUNNER_TEMP/example.js"
-      # The pub.dev score: fails when a point is lost. pana converts the
-      # pubspec screenshot with the webp tools.
-      - run: sudo apt-get update && sudo apt-get install -y webp
-      - run: dart pub global activate pana
-      - run: dart pub global run pana --no-warning --exit-code-threshold 0 .
 
   publish:
     name: Publish dry run
@@ -179,7 +217,8 @@ jobs:
       # Brings up the stack with docker compose
       # (test/integration/docker-compose.yml) and readies the server.
       - run: dart run test/integration/bootstrap.dart
-      - run: dart test -P integration --tags integration
+      # By path: with a preset, `--tags` does not narrow the run.
+      - run: dart test -P integration test/integration
       - name: Server log on failure
         if: failure()
         run: docker logs dart-plex-test 2>&1 | tail -200
