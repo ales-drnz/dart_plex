@@ -146,6 +146,23 @@ The same track can be in a queue twice. That is why you remove or move an entry 
 
 When you play from a queue, add that id to your reports as `playQueueItemID`, so the server knows which entry is playing.
 
+### Reading a long queue
+
+`playQueues.get()` returns the queue with its state: `selectedItemId` is the entry that is playing and `totalCount` the number of entries. It is `null` when the server no longer has the queue. A long queue comes in part, with about 20 entries on each side of the current one. To read on, ask for those around the last entry you have:
+
+```dart
+final part = await plex.playQueues.get(playQueueId: queue.id);
+if (part == null) return;
+
+final next = await plex.playQueues.get(
+  playQueueId: queue.id,
+  center: part.items.last.playQueueItemId,
+  window: 100,
+);
+```
+
+The answer contains entries that you already have, so skip them by their `playQueueItemId`. Keep to steps of 100, because the server cuts larger ones short.
+
 ### Shuffling and clearing
 
 `shuffle` mixes the queue and `unshuffle` brings back the original order. `reset` makes the first entry the current one again, and `clear` empties the queue without deleting it.

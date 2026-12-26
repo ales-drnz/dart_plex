@@ -8,7 +8,7 @@ if (!await plex.server.ping()) {
 }
 ```
 
-`ping` does not need a token, so it tells you about the server and not about the user. If it returns `true` and your other calls still fail, the token is the thing to look at.
+`ping` does not need a token, so it tells you about the server and not about the user. It is `false` too when some other service answers at that address. If it returns `true` and your other calls still fail, the token is the thing to look at.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/ping.svg" width="100%" alt="server.ping() sends GET /identity and has three outcomes: true when the server answered, false when it is unreachable, timed out or gave another answer, and an exception when the call was cancelled or the client is not connected yet."></picture>
 

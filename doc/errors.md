@@ -30,11 +30,38 @@ try {
 
 Calls that play or convert a video can fail in one more way. When `isPassRequired` is true, the server wants a Plex Pass to play away from home. The user is signed in correctly, so explain this instead of asking for the password.
 
-### When nothing is found
+### When the certificate is refused
 
-Methods that look up one thing by its id, such as `library.item()`, throw an error with `isNotFound` when the server does not know it. They can also return `null`, if the server answers with nothing inside. Lists that have no entries come back empty.
+A server with a certificate that is self-signed, expired or made for another name gives a network failure, like a server that is off. `isCertificateError` tells the two apart:
 
-An argument that makes no sense, such as an empty id, throws an `ArgumentError` before anything is sent. That is a mistake in the code, so do not catch it.
+```dart
+try {
+  await plex.library.sections();
+} on PlexException catch (e) {
+  if (e.isCertificateError) {
+    showError('The certificate of this server is not trusted');
+  } else if (e.isNetworkFailure) {
+    showError('The server does not answer');
+  }
+}
+```
+
+`isTransient` is true here as well, because the sign-in page of a public Wi-Fi causes the same error and goes away. So in a loop that keeps trying, look at `isCertificateError` first. The error is recognised with the default client. With an HTTP client of your own it can be `false`, and in a browser it always is. [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) shows how to accept a certificate of your own.
+
+### When something does not exist
+
+A method that looks up one thing returns `null` when the server does not have it, so you do not need to catch anything:
+
+```dart
+final album = await plex.library.item(ratingKey: ratingKey);
+if (album == null) showError('This album is no longer on the server');
+```
+
+Everywhere else a missing item is an exception with `isNotFound`. Lists that have no entries come back empty.
+
+`subscriptions.get()` is a special case. For an id that it does not know, Plex answers 401, and you get an error with `isAuthError` though the token is good. Look for the recording rule in `subscriptions.list()` instead.
+
+An argument that makes no sense, such as an empty id, throws an `ArgumentError` before anything is sent. That is a mistake in the code, so do not catch it. A token with a character that cannot be sent, such as a line break from a text field, gives an error of type `state`.
 
 ## When the token is refused
 
@@ -107,7 +134,7 @@ A request that fails is then sent up to three times, with a short wait in betwee
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/retry.svg" width="100%" alt="Three attempts of 100 ms on an axis in milliseconds: two fail, the third works, with waits of up to 300 and 600 ms between them. Below, the longest wait for each retry, doubled from 0.3 s up to 5 s, and which failures are sent again or not."></picture>
 
-Only requests that read are repeated. If a call that changes something gets no answer, the server may have done it all the same, and sending it again could add a track twice.
+Only requests that read are repeated. If a call that changes something gets no answer, the server may have done it all the same, and sending it again could add a track twice. Three more requests are sent only once: a `GET` with `coalesce: false`, which may change something, one that was asked for before another user signed in, and one that failed on the certificate of the server.
 
 `maxAttempts` changes the number of attempts, the first one included, and `maxDelay` the longest wait. When the server says how long to wait, the client follows it, up to `maxDelay`.
 
@@ -165,7 +192,7 @@ final pages = PlexPaging.pages(
     );
     return page.items;
   },
-  pageSize: 200,
+  pageSize: 500,
   prefetch: true,
 );
 
@@ -174,7 +201,11 @@ await for (final tracks in pages) {
 }
 ```
 
-Each page is requested as you get to it, so leaving the loop stops the requests. With `prefetch`, the next page is already on its way while you work on the current one. The default page size is 100, and `limit` stops after a number of entries.
+Each page is requested as you get to it, so leaving the loop stops the requests. `limit` stops after a number of entries.
+
+The default page has 100 rows. To read a whole list, ask for 500: each page costs a trip to the server and back. On a connection with a delay of 100 ms, 5,000 tracks took 6.1 seconds in pages of 100 and 1.8 in pages of 500.
+
+With `prefetch: true` the next page is already on its way while you work on this one. It saves time only if your loop does some work between two pages, such as writing to a database. A loop that only collects the rows gains nothing from it.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging.svg" width="100%" alt="Three requests for 230 rows: start 0 and start 100 bring 100 rows each, start 200 brings 30, the last page. Below, on an axis in ms, three fetches of 100 and three works of 150 end at 750 ms, or at 550 ms with prefetch: true."></picture>
 

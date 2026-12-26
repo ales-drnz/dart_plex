@@ -31,7 +31,7 @@ await plex.put<void>(
 );
 ```
 
-If two parts of your app send the same GET at the same time, the client sends it once and gives both the answer. Some endpoints of Plex do something on the server even though they are called with GET. For those, pass `coalesce: false` to `request`, so that each call is really sent.
+If two parts of your app send the same GET at the same time, the client sends it once and gives both the answer. Some endpoints of Plex do something on the server even though they are called with GET. For those, pass `coalesce: false` to `request`, so that each call is really sent. A retry policy does not repeat them.
 
 ## Downloading bytes
 

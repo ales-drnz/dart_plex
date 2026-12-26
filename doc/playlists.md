@@ -10,7 +10,7 @@ final playlists = await plex.playlists.list(
 );
 ```
 
-The type can also be `video` or `photo`. Without it you get all three. The list has at most 50 playlists unless you ask for more, and `start` reads the next page.
+The type can also be `video` or `photo`. Without it you get all three. The list has at most 50 playlists unless you ask for more, and `start` reads the next page. `playlists.count()` tells you how many there are in all.
 
 If the user has many, let the server search by title:
 
@@ -21,7 +21,18 @@ final mixes = await plex.playlists.list(
 );
 ```
 
-The filters are the same as for the [library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html). `count` takes them too, and returns only the number.
+The filters are the same as for the [library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html). `count` takes them too.
+
+### Showing the cover
+
+A playlist usually has no `thumb`. Its cover is in `composite`, a picture that the server makes from the covers of its tracks:
+
+```dart
+final path = playlist.composite;
+final cover = path == null
+    ? null
+    : plex.images.transcodeUrl(sourcePath: path, width: 300, height: 300);
+```
 
 ## Reading the tracks
 
@@ -98,7 +109,7 @@ await plex.playlists.delete(playlistId: playlist.ratingKey);
 
 ## Smart playlists
 
-A smart playlist has no fixed list of tracks. It has a rule, such as "added in the last month", and the server works out the content. You read and play it like any other, but you cannot add, remove or move its tracks.
+A smart playlist has no fixed list of tracks. It has a rule, such as "added in the last month", and the server works out the content. You read and play it like any other, but you cannot add, remove or move its tracks. `playlist.smart` tells you which kind you have.
 
 Ask for one kind at a time if your app treats them differently, for example to show the playlists that a track can be added to:
 

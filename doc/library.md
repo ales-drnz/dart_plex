@@ -69,6 +69,8 @@ final mostPlayed = PlexSort.viewCount.desc;
 final shuffled = PlexSort.random;
 ```
 
+`PlexSort.random` makes a new order for each request, so two pages of it can repeat an item or miss one. To page through a shuffled list, use a [play queue](https://pub.dev/documentation/dart_plex/latest/topics/Playback%20and%20play%20queues-topic.html).
+
 ### Recently added
 
 ```dart
@@ -120,17 +122,25 @@ Lists leave out some details to stay small. When the user opens an item, or when
 ```dart
 try {
   final full = await plex.library.item(ratingKey: track.ratingKey);
-  if (full != null) showDetails(full);
-} on PlexException catch (e) {
-  if (e.isNotFound) {
+  if (full == null) {
     removeFromScreen(track); // it was deleted from the server
   } else {
-    showError(e.message);
+    showDetails(full);
   }
+} on PlexException catch (e) {
+  showError(e.message);
 }
 ```
 
 `full.media` lists the versions of the item, with codec, bitrate and sample rate. Each version has one or more `parts`, which are the files, and each part has its `streams`. `full.audioStream` is a shortcut to the audio stream that is selected. [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html) shows how to play an item, and the [PlexMetadata](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexMetadata-class.html) reference lists every field.
+
+For a whole queue that your app has saved, `library.items()` reads any number of items and keeps your order:
+
+```dart
+final queue = await plex.library.items(ratingKeys: savedKeys);
+```
+
+An item that is gone is left out, so the answer can be shorter than your list.
 
 ### Intros, credits and chapters
 
@@ -166,7 +176,15 @@ final page = await plex.library.allByType(
 
 There are ready-made filters for the title, the year, the user's rating and what has been played, and more for movies, such as resolution, HDR and languages. The [PlexFilter](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexFilter-class.html) reference has them all.
 
-Each filter becomes one parameter of the request, so you cannot use the same one twice in a list. To match any of several values, put them in one filter: `PlexFilter.tag('genre', [6, 8])`.
+An item has to match every filter, even when two are on the same field. To match any of several values, put them in one filter:
+
+```dart
+final jazzOrBlues = [PlexFilter.tag('genre', [6, 8])];
+final jazzAndBlues = [
+  PlexFilter.tag('genre', [6]),
+  PlexFilter.tag('genre', [8]),
+];
+```
 
 ### Filtering by genre, mood or style
 

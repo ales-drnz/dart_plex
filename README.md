@@ -215,7 +215,7 @@ Answers of 50 KB or more are decoded and turned into objects on a background iso
 
 - No playback and no cache: the client returns URLs and typed answers.
 - Live TV has not been tested with a real tuner.
-- The file helpers in `io.dart` are not there on the web.
+- The file helpers in `io.dart` are not there on the web. See [In a browser](https://pub.dev/documentation/dart_plex/latest/topics/In%20a%20browser-topic.html).
 
 ---
 
@@ -234,6 +234,7 @@ The guides:
 - [Live TV](https://pub.dev/documentation/dart_plex/latest/topics/Live%20TV-topic.html): live sessions, DVRs, recording rules, tuners and the guide
 - [Errors and paging](https://pub.dev/documentation/dart_plex/latest/topics/Errors%20and%20paging-topic.html): typed errors, cancellation, retries and paging
 - [Events and downloads](https://pub.dev/documentation/dart_plex/latest/topics/Events%20and%20downloads-topic.html): notifications, typed events, downloads and download queues
+- [In a browser](https://pub.dev/documentation/dart_plex/latest/topics/In%20a%20browser-topic.html): CORS, errors, redirects and saving files on the web
 - [Raw requests](https://pub.dev/documentation/dart_plex/latest/topics/Raw%20requests-topic.html): `request()`, `requestBytes()` and `requestStream()`
 
 And also:

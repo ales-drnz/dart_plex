@@ -51,7 +51,8 @@ Future<void> follow() async {
         handle(event);
       }
     } on PlexException catch (e) {
-      if (!e.isTransient) rethrow; // the token was refused, for example
+      // The token was refused, or the certificate is not trusted.
+      if (e.isCertificateError || !e.isTransient) rethrow;
     }
     await Future<void>.delayed(const Duration(seconds: 5));
   }
@@ -77,6 +78,8 @@ If a WebSocket suits you better, only the first line changes. The connection is 
 final frames = await plex.notifications.connectWebSocket();
 final subscription = frames.events().listen(handle);
 ```
+
+When the server closed the connection itself, `plex.notifications.webSocketCloseCode` and `webSocketCloseReason` say why, if it gave a reason.
 
 Both methods accept a `filter`, such as `'playing'`, to receive one kind of event only. The [PlexNotificationsApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexNotificationsApi-class.html) reference has the remaining options.
 

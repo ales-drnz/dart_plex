@@ -33,6 +33,8 @@ late String ratingKey, sessionId, machineId, consumerId;
 late String serverId, savedServerId;
 late bool sessionIsGone;
 late Directory musicFolder, movieFolder;
+late List<String> savedKeys;
+late List<int> certificate;
 
 /// The app's own objects and functions, of any type.
 late dynamic askPin,

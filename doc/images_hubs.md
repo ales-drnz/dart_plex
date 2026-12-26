@@ -43,7 +43,7 @@ The version changes when somebody replaces the cover, so your app downloads the 
 
 ### Other pictures
 
-Many items also have a wide background in `art`. Some have a square one in `squareArt`, and a `logo`, which is the title drawn on a transparent background. All of them can be `null`, and you load them in the same way as a cover.
+Many items also have a wide background in `art`. Some have a square one in `squareArt`, and a `logo`, which is the title drawn on a transparent background. All of them can be `null`, and you load them in the same way as a cover. Playlists have theirs in `composite`.
 
 For a blurred, rotated or tinted image, use [plex.transcoder.imageUrl](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexTranscoderApi/imageUrl.html), which has the complete set of options.
 
