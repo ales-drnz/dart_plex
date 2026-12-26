@@ -39,6 +39,12 @@ const _pairs = {
   'lib/src/transport/platform_io.dart': 'lib/src/transport/platform_io.dart',
   'lib/src/transport/platform_web.dart': 'lib/src/transport/platform_web.dart',
   'lib/io.dart': 'lib/io.dart',
+  'lib/src/notifications/ws_connect_io.dart':
+      'lib/src/notifications/ws_connect_io.dart',
+  'lib/src/notifications/ws_connect_web.dart':
+      'lib/src/notifications/ws_connect_web.dart',
+  'lib/src/plex_paging.dart': 'lib/src/jellyfin_paging.dart',
+  'lib/src/parsing/plex_text_body.dart': 'lib/src/api/jellyfin_text_body.dart',
 };
 
 String _normalise(String source) => source
