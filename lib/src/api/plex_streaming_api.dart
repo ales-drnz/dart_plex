@@ -92,6 +92,11 @@ class PlexStreamingApi {
   /// music: [PlexStreamingProtocol.http] throws an [ArgumentError]. Keep
   /// [session] for [pingUniversal] and [stopUniversal].
   ///
+  /// [container] is the container of the segments, as Plex names it. By
+  /// default it is `mpegts` for HLS and `mp4` for DASH; `mp4` with HLS asks
+  /// for fragmented MP4 segments. The server decides whether it can: look
+  /// at the decision.
+  ///
   /// Check [PlexAudioTranscode.decision]: when it is not playable the URL
   /// will not work either.
   ///
@@ -109,9 +114,10 @@ class PlexStreamingApi {
     int mediaIndex = 0,
     int partIndex = 0,
     String? clientProfileName = 'Generic',
+    String? container,
   }) async {
     _http.requireConnected();
-    final container = switch (protocol) {
+    final protocolContainer = switch (protocol) {
       PlexStreamingProtocol.hls => 'mpegts',
       PlexStreamingProtocol.dash => 'mp4',
       PlexStreamingProtocol.http => throw ArgumentError.value(
@@ -140,7 +146,7 @@ class PlexStreamingApi {
       'X-Plex-Client-Profile-Name': ?clientProfileName,
       'X-Plex-Client-Profile-Extra': musicProfileExtra(
         protocol: protocol.wire,
-        container: container,
+        container: container ?? protocolContainer,
         audioCodec: audioCodec,
         maxAudioBitrateKbps: maxAudioBitrateKbps,
       ),

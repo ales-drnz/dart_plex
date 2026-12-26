@@ -71,6 +71,31 @@ void main() {
       });
     }
 
+    for (final (protocol, container, sent) in [
+      (PlexStreamingProtocol.hls, null, 'mpegts'),
+      (PlexStreamingProtocol.dash, null, 'mp4'),
+      (PlexStreamingProtocol.hls, 'mp4', 'mp4'),
+    ]) {
+      test('startAudioTranscode over ${protocol.wire} with container '
+          '$container asks for $sent', () async {
+        final adapter = CapturingAdapter(_ok);
+        final t = await testClient(adapter).streaming.startAudioTranscode(
+          ratingKey: '1',
+          session: 's',
+          protocol: protocol,
+          container: container,
+        );
+        final profile = contains(
+          'protocol=${protocol.wire}&container=$sent&audioCodec=aac',
+        );
+        const name = 'X-Plex-Client-Profile-Extra';
+        expect(adapter.last!.queryParameters[name], profile);
+        final url = Uri.parse(t.url);
+        expect(url.queryParameters[name], profile);
+        expect(url.path, endsWith('start.${protocol.extension}'));
+      });
+    }
+
     test('startAudioTranscode refuses HTTP', () {
       final plex = testClient(CapturingAdapter(_ok));
       expect(
