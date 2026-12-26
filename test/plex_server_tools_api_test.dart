@@ -226,6 +226,19 @@ void main() {
       expect(await plex.server.ping(), isFalse);
     });
 
+    test('ping is false for another service that answers JSON', () async {
+      for (final body in <Object?>[
+        {'hello': 'router'},
+        {
+          'MediaContainer': {'machineIdentifier': ''},
+        },
+        const <Object?>[],
+      ]) {
+        adapter.respond = (_) => CannedResponse.json(body);
+        expect(await plex.server.ping(), isFalse, reason: '$body');
+      }
+    });
+
     test('ping is false when the server cannot be reached', () async {
       final unreachable = testClient(
         MockClient((r) async => throw http.ClientException('refused', r.url)),

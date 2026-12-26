@@ -37,17 +37,17 @@ class PlexServerApi {
     (json) => PlexServerInfo.fromJson(mediaContainer(json)),
   );
 
-  /// `true` when the server replies to `/identity`, `false` when it
-  /// cannot be reached, times out or answers something else. Use
-  /// [identity] directly to inspect errors.
+  /// `true` when a server replies to `/identity` with its machine
+  /// identifier, `false` when it cannot be reached, times out, or
+  /// something else answers there, such as another service on the same
+  /// port. Use [identity] directly to inspect errors.
   ///
   /// Not every failure is an answer about the server: a cancelled call
   /// and a `state` [PlexException] (no [PlexClient.connect] yet, a closed
   /// client) are rethrown.
   Future<bool> ping() async {
     try {
-      await identity();
-      return true;
+      return (await identity()).machineIdentifier.isNotEmpty;
     } on PlexException catch (e) {
       if (e.isCancelled || e.type == PlexErrorType.state) rethrow;
       return false;
