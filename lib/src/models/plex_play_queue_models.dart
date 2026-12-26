@@ -17,10 +17,10 @@ import 'plex_metadata_models.dart';
 /// Wraps the response of `POST /playQueues` (and friends).
 ///
 /// Plex puts the queue identity on the MediaContainer envelope itself —
-/// `playQueueID`, `playQueueSelectedItemID`, `playQueueShuffled`,
-/// `playQueueVersion` — and the items in the `Metadata` array. This
+/// `playQueueID`, `playQueueSelectedItemID`, `playQueueTotalCount`,
+/// `playQueueShuffled`, `playQueueVersion` — and the items in the `Metadata` array. This
 /// DTO surfaces both so callers can pass [id] straight back to
-/// `PlexPlayQueuesApi.items`, `PlexPlayQueuesApi.addItems`, …
+/// `PlexPlayQueuesApi.get`, `PlexPlayQueuesApi.addItems`, …
 ///
 /// {@category Playback and play queues}
 final class PlexPlayQueue {
@@ -33,15 +33,25 @@ final class PlexPlayQueue {
   /// a multi-item URI: Plex picks one as the starting point.
   final int? selectedItemId;
 
-  /// `playQueueShuffled` — whether the queue was created with shuffle
-  /// already on.
+  /// `playQueueSelectedItemOffset` — how many entries come before the
+  /// selected one, from the start of the queue. [items] can be a window of
+  /// the queue, so this is not always an index into it.
+  final int? selectedItemOffset;
+
+  /// `playQueueTotalCount` — how many entries the whole queue has, while
+  /// [items] can be a window of it. `null` when the server sends none, as
+  /// PMS 1.43.6 does for an empty queue.
+  final int? totalCount;
+
+  /// `playQueueShuffled` — whether the queue is shuffled.
   final bool shuffled;
 
   /// `playQueueVersion` — monotonically increasing version number,
   /// bumped on every queue mutation. Useful for optimistic concurrency.
   final int? version;
 
-  /// Initial queue contents (the `Metadata` array of the response).
+  /// The entries of the answer (`Metadata`): the whole queue, or the
+  /// window of it the server sent.
   final List<PlexMetadata> items;
 
   /// Raw MediaContainer envelope, for fields not promoted above.
@@ -56,6 +66,8 @@ final class PlexPlayQueue {
     required this.items,
     this.raw,
     this.selectedItemId,
+    this.selectedItemOffset,
+    this.totalCount,
     this.version,
   });
 
@@ -74,6 +86,8 @@ final class PlexPlayQueue {
     return PlexPlayQueue(
       id: asInt(container['playQueueID']) ?? 0,
       selectedItemId: asInt(container['playQueueSelectedItemID']),
+      selectedItemOffset: asInt(container['playQueueSelectedItemOffset']),
+      totalCount: asInt(container['playQueueTotalCount']),
       shuffled: asBool(container['playQueueShuffled']),
       version: asInt(container['playQueueVersion']),
       items: asObjectList(metadata, PlexMetadata.fromJson),

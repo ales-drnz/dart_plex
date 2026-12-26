@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// @docImport '../plex_client.dart';
+/// @docImport '../plex_exception.dart';
 /// @docImport 'plex_server_api.dart';
 library;
 
@@ -10,6 +11,7 @@ import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_vocabulary.dart';
+import 'plex_lookup_helpers.dart';
 
 /// `/playQueues/*` — Plex's canonical playback queue model.
 ///
@@ -52,7 +54,7 @@ class PlexPlayQueuesApi {
   /// fixed-length queue.
   ///
   /// Returns a [PlexPlayQueue] carrying the server-assigned queue id
-  /// (needed by every subsequent call: [items], [addItems],
+  /// (needed by every subsequent call: [get], [addItems],
   /// [removeItem], …) plus the queue's initial contents.
   Future<PlexPlayQueue> create({
     required PlexMediaType type,
@@ -84,7 +86,33 @@ class PlexPlayQueuesApi {
     return PlexPlayQueue.fromJson(res.data ?? const {});
   }
 
-  /// `GET /playQueues/{id}` — retrieve the current queue contents.
+  /// `GET /playQueues/{id}` — the queue as it is now: its items, which
+  /// one is selected, how many there are in all, whether it is shuffled
+  /// and its version. `null` when the server has no such queue (404).
+  ///
+  /// The server can answer a window of a long queue: compare
+  /// [PlexPlayQueue.totalCount] with the number of items. [window] asks for
+  /// that many items on each side of [center], a play queue item id
+  /// ([PlexMetadata.playQueueItemId]); without [center] the selected item
+  /// is the middle.
+  Future<PlexPlayQueue?> get({
+    required int playQueueId,
+    bool includeChapters = false,
+    int? center,
+    int? window,
+  }) => _http.requestJsonOrNull(
+    '/playQueues/$playQueueId',
+    queryParameters: {
+      'includeChapters': includeChapters ? 1 : 0,
+      'center': ?center,
+      'window': ?window,
+    },
+    (json) =>
+        PlexPlayQueue.fromJson(json is Map<String, Object?> ? json : const {}),
+  );
+
+  /// The items of [get] alone, from the same `GET /playQueues/{id}`. A
+  /// queue the server does not have throws a `notFound` [PlexException].
   Future<List<PlexMetadata>> items({
     required int playQueueId,
     bool includeChapters = false,
