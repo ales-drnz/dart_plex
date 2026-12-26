@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'plex_client.dart';
+import 'plex_client_session.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';
 import 'transport/plex_cancel_token.dart';
@@ -37,7 +38,9 @@ extension PlexDownload on PlexClient {
   /// whole file, a range of another version, or a part kept
   /// without the server's `ETag` or `Last-Modified`, starts it over. An
   /// error status from the server removes the part. Only one resumable
-  /// download to a [path] at a time.
+  /// download to a [path] at a time. When another user has signed in
+  /// meanwhile it does not start over but fails: with the server's `416`,
+  /// or with an error of type [PlexErrorType.state].
   ///
   /// [onProgress] is called with the bytes of the file so far — a resumed
   /// download starts from the part's size — and the file's size when the
@@ -55,6 +58,7 @@ extension PlexDownload on PlexClient {
     Duration? progressInterval,
     bool resume = false,
   }) async {
+    final session = sessionOf(this);
     final File part;
     final File? validatorFile = resume ? File('$path.part.validator') : null;
     var offset = 0;
@@ -102,6 +106,7 @@ extension PlexDownload on PlexClient {
         if (offset > 0 && e.statusCode == 416) {
           await part.delete().catchError((Object _) => part);
           await validatorFile?.delete().catchError((Object _) => validatorFile);
+          if (sessionOf(this) != session) rethrow;
           return await downloadToFile(
             url,
             path,
@@ -125,6 +130,14 @@ extension PlexDownload on PlexClient {
         await res.stream.listen(null).cancel();
         await part.delete().catchError((Object _) => part);
         await validatorFile?.delete().catchError((Object _) => validatorFile);
+        if (sessionOf(this) != session) {
+          throw PlexException(
+            'The file changed on the server, and the user changed before it '
+            'could be asked for again',
+            type: PlexErrorType.state,
+            path: url,
+          );
+        }
         return await downloadToFile(
           url,
           path,
