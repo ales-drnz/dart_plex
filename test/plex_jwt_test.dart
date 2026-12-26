@@ -865,6 +865,7 @@ void main() {
       plex = PlexClient(
         credentials: testCredentials,
         httpClient: MockClient((r) async {
+          if (r.url.host == 'server.test') return http.Response('', 401);
           if (!asked.isCompleted) asked.complete();
           await answer.future;
           return http.Response(
@@ -951,6 +952,41 @@ void main() {
         expect(plex.token, signedIn ? 'old' : isNull);
       });
     }
+
+    for (final account in [false, true]) {
+      final how = account ? 'setAccountToken' : 'setToken';
+
+      test('going back to the user of before with $how wins', () async {
+        plex.setToken('bob');
+        final back = account ? plex.setAccountToken : plex.setToken;
+        await refreshing(() => back('bob'), cancelled);
+        expect(plex.accountToken, 'bob');
+      });
+    }
+
+    test(
+      'useJwt inside a renewer does not end the one the app waits for',
+      () async {
+        plex.connect('http://server.test', accessToken: 'old');
+        final bob = PlexJwtSession(key: alice.key);
+        final last = plex.useJwt(bob);
+        await asked.future;
+        final inside = Completer<void>();
+        plex.tokenRenewer = (_) async {
+          await plex.useJwt(alice).whenComplete(inside.complete);
+          return plex.accountToken;
+        };
+        final request = plex.server.identity().then<void>(
+          (_) {},
+          onError: (Object _) {},
+        );
+        answer.complete();
+        await inside.future;
+        await last;
+        await request;
+        expect(plex.accountToken, bob.token!.token);
+      },
+    );
 
     test('the same session asked for twice completes twice', () async {
       final both = Future.wait([plex.useJwt(alice), plex.useJwt(alice)]);

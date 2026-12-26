@@ -329,8 +329,8 @@ class PlexClient {
       _state.connecting!.candidate!.renewToken(value);
       return;
     }
-    if (value != _http.token && PlexTokenRenewal.renewing == null) {
-      _endConnecting();
+    if (PlexTokenRenewal.renewing == null) {
+      if (value != _http.token) _endConnecting();
       // With an account token apart, this one is only the server's.
       if (_state.accountToken == null) _state.signIn = Object();
     }
@@ -362,9 +362,8 @@ class PlexClient {
   /// [connectToResource] still in progress.
   void setAccountToken(String? value) {
     checkToken(value);
-    if ((value ?? _http.token) != accountToken &&
-        PlexTokenRenewal.renewing == null) {
-      _endConnecting();
+    if (PlexTokenRenewal.renewing == null) {
+      if ((value ?? _http.token) != accountToken) _endConnecting();
       _state.signIn = Object();
     }
     _state.accountToken = value;
@@ -414,12 +413,14 @@ class PlexClient {
   /// Another token than [accountToken] ends a [connectToResource] still
   /// in progress, as [setAccountToken] does.
   Future<void> useJwt(PlexJwtSession session) async {
-    _state.signIn = session;
+    // Inside a renewer it is the same user, not a new sign-in.
+    if (PlexTokenRenewal.renewing == null) _state.signIn = session;
+    final signIn = _state.signIn;
     final jwt = await session.freshToken(account);
     checkToken(jwt.token);
     // [PlexJwtSession.onChanged] may have set the new token already.
     final last = _state.signIn;
-    if (!identical(last, session) &&
+    if (!identical(last, signIn) &&
         (last is PlexJwtSession || accountToken != jwt.token)) {
       throw const PlexException(
         'The user signed out or changed while the token was refreshed',
