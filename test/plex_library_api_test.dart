@@ -167,6 +167,7 @@ void main() {
       expect(adapter.last!.uri.query, isEmpty);
       await plex.library.sectionSorts(sectionId: '../1');
       expect(adapter.last!.uri.path, '/library/sections/..%2F1/sorts');
+      // ignore: deprecated_member_use_from_same_package
       await plex.library.deleteSectionCollection(
         sectionId: '1',
         collectionId: '5/../6',

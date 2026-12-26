@@ -150,6 +150,7 @@ void main() {
       ),
       (
         'deleteSectionCollection',
+        // ignore: deprecated_member_use_from_same_package
         (p) => p.library.deleteSectionCollection(
           sectionId: '1',
           collectionId: '9',
