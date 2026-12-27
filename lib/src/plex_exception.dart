@@ -90,8 +90,9 @@ final class PlexException implements Exception {
   /// The user name and password of a URL (`https://user:password@host`).
   /// A password with a `/`, `?` or `#` in it does not end where a URL's
   /// would; a port (`host:32400/`) is no password.
+  /// The lengths have a limit, so a long text costs no more than its length.
   static final RegExp _userInfo = RegExp(
-    r'://(?:[^/?#\s]*|[^/?#\s@:]*:(?!\d+[/?#])[^\s@]*)@',
+    r'://(?:[^/?#\s]*|[^/?#\s@:\[]{0,256}:(?!\d+[/?#])[^\s@]{0,256})@',
   );
 
   static final RegExp _secret = RegExp(
