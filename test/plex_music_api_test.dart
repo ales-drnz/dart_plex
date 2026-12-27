@@ -470,6 +470,23 @@ void main() {
       expect(track.grandparentGuid, 'local://1');
     });
 
+    test('PlexArtwork.versionOf of a badly encoded path is null', () {
+      for (final path in ['/x/%E0%A4%A/thumb/17', '/x/thumb/%E0', '/x/%E0']) {
+        expect(PlexArtwork.versionOf(path), isNull);
+      }
+      final track = PlexMetadata.fromJson(const {
+        'ratingKey': '1',
+        'thumb': '/x/%E0%A4%A/thumb/17',
+        'art': '/x/%E0%A4%A/thumb/17',
+        'parentThumb': '/x/%E0%A4%A/thumb/17',
+        'grandparentThumb': '/x/%E0%A4%A/thumb/17',
+      });
+      expect(track.thumbVersion, isNull);
+      expect(track.artVersion, isNull);
+      expect(track.parentThumbVersion, isNull);
+      expect(track.grandparentThumbVersion, isNull);
+    });
+
     test('PlexArtwork.versionOf ignores paths without a version', () {
       expect(PlexArtwork.versionOf(null), isNull);
       expect(PlexArtwork.versionOf('/library/metadata/2/thumb'), isNull);

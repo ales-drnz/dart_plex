@@ -629,12 +629,18 @@ abstract final class PlexArtwork {
   /// The version is a Unix timestamp that changes with the image, so it
   /// belongs in any cache key for that image. Paths that are not
   /// `…/thumb/{n}`, `…/art/{n}`, `…/banner/{n}` or `…/theme/{n}` (an
-  /// absolute URL from an agent, a `composite` path) give `null`.
+  /// absolute URL from an agent, a `composite` path) give `null`, and so does
+  /// one that is badly encoded.
   static String? versionOf(String? path) {
     if (path == null) return null;
     final uri = Uri.tryParse(path);
     if (uri == null) return null;
-    final segments = uri.pathSegments;
+    final List<String> segments;
+    try {
+      segments = uri.pathSegments;
+    } on FormatException {
+      return null; // `%E0`: no UTF-8 once decoded.
+    }
     if (segments.length < 2) return null;
     final kind = segments[segments.length - 2];
     final version = segments.last;
