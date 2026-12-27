@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
+import '_helpers/timers.dart';
 
 const _credentials = testCredentials;
 
@@ -326,15 +327,15 @@ void main() {
       final conn = _connection(
         _FnClient((r) async {
           final chunks = Stream<List<int>>.periodic(
-            const Duration(milliseconds: 10),
+            const Duration(milliseconds: 25),
             (i) => [i],
-          ).take(8);
+          ).take(12);
           return http.StreamedResponse(chunks, 200);
         }),
-        receiveTimeout: const Duration(milliseconds: 40),
+        receiveTimeout: const Duration(milliseconds: 250),
       );
       final res = await conn.requestBytes('/x', absoluteUrl: false);
-      expect(res.data, hasLength(8));
+      expect(res.data, hasLength(12));
     });
 
     test('use after close is a state error', () async {
@@ -1245,5 +1246,142 @@ void main() {
       _connection(client).close();
       expect(client.closed, isFalse);
     });
+  });
+
+  group('what a call leaves behind', () {
+    test(
+      'close() closes the client of its own, with its idle sockets',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((r) => r.response.close());
+        final conn = PlexConnection(credentials: _credentials)
+          ..baseUrl = 'http://127.0.0.1:${server.port}';
+        await conn.request<void>('/x');
+        expect(server.connectionsInfo().total, 1);
+
+        conn.close();
+        for (var i = 0; i < 200 && server.connectionsInfo().total > 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(server.connectionsInfo().total, 0);
+      },
+      testOn: 'vm',
+    );
+
+    test('a stream nobody reads any more is taken back from the server, and '
+        'no timer stays', () async {
+      final body = StreamController<List<int>>();
+      addTearDown(body.close);
+      late final Future<void> aborted;
+      final conn = _connection(
+        _FnClient((r) async {
+          aborted = (r as http.Abortable).abortTrigger!;
+          return http.StreamedResponse(body.stream, 200);
+        }),
+      );
+      final timers = <Timer>[];
+      await notingTimers(() async {
+        final res = await conn.requestStream('/x', absoluteUrl: false);
+        final sub = res.stream.listen(null);
+        body.add([1]);
+        await Future<void>.delayed(Duration.zero);
+        expect(timers.where((t) => t.isActive), isNotEmpty);
+        await sub.cancel();
+      }, set: timers);
+      await aborted.timeout(const Duration(seconds: 5));
+      expect(body.hasListener, isFalse);
+      expect(timers.where((t) => t.isActive), isEmpty);
+    });
+
+    test(
+      'by default the answer may take 45 s, and a silence in it 30 s',
+      () async {
+        final conn = PlexConnection(
+          credentials: _credentials,
+          httpClient: CapturingAdapter(),
+        )..baseUrl = 'https://server.example.test';
+        final asked = <Duration>[];
+        await notingTimers(() => conn.request<Object?>('/x'), asked: asked);
+        expect(asked, contains(const Duration(seconds: 45)));
+        expect(
+          asked,
+          contains(
+            allOf(
+              greaterThan(const Duration(seconds: 25)),
+              lessThanOrEqualTo(const Duration(seconds: 30)),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('a body read to its end leaves no timer', () async {
+      final conn = _connection(CapturingAdapter());
+      final timers = <Timer>[];
+      await notingTimers(() => conn.request<Object?>('/x'), set: timers);
+      expect(timers, isNotEmpty);
+      expect(timers.where((t) => t.isActive), isEmpty);
+    });
+  });
+
+  group('bodies by their type', () {
+    test(
+      'bytes that are not UTF-8 do not hide the status or the text',
+      () async {
+        final adapter = CapturingAdapter();
+        final conn = _connection(adapter);
+        final latin = latin1.encode('città');
+        adapter.respond = (_) =>
+            CannedResponse(500, latin, contentType: 'text/plain');
+        expect((await _caught(conn.request<void>('/x'))).statusCode, 500);
+        adapter.respond = (_) =>
+            CannedResponse(200, latin, contentType: 'text/plain');
+        final res = await conn.request<String>(
+          '/x',
+          responseType: PlexResponseType.plain,
+        );
+        expect(res.data, 'citt\uFFFD');
+      },
+    );
+
+    test(
+      'an injected client is not asked for gzip: it may not inflate',
+      () async {
+        final adapter = CapturingAdapter();
+        await _connection(adapter).request<void>('/x');
+        expect(
+          adapter.last!.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('accept-encoding')),
+        );
+      },
+    );
+
+    test('any JSON media type is decoded, whatever its parameters', () async {
+      final adapter = CapturingAdapter();
+      final conn = _connection(adapter);
+      for (final type in [
+        'application/json',
+        'text/json',
+        'application/problem+json; charset=utf-8',
+      ]) {
+        adapter.respond = (_) =>
+            CannedResponse(200, utf8.encode('{"a":1}'), contentType: type);
+        final res = await conn.request<Object?>('/x');
+        expect(res.data, {'a': 1}, reason: type);
+      }
+    });
+
+    test(
+      'one that cannot be sent is a state error, and nothing goes out',
+      () async {
+        final adapter = CapturingAdapter();
+        final e = await _caught(
+          _connection(adapter).request<void>('/x', method: 'POST', data: 1),
+        );
+        expect(e.type, PlexErrorType.state);
+        expect(adapter.requests, isEmpty);
+      },
+    );
   });
 }

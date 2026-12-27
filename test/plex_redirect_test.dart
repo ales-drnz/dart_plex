@@ -186,6 +186,22 @@ void main() {
       expect(hop.value('x-plex-language'), 'it');
     });
 
+    for (final name in [
+      'X-Plex-Token',
+      'Authorization',
+      'Proxy-Authorization',
+      'Cookie',
+    ]) {
+      test('$name, named in the extra headers, stays behind', () async {
+        await client.request<Object>(
+          redirect(302, thirdUrl('/landed')),
+          extraHeaders: {name: 'secret'},
+        );
+        expect(atPms.single.headers.value(name), 'secret');
+        expect(atThird.single.headers.value(name), isNull);
+      });
+    }
+
     test('a request sent without the token stays without it', () async {
       await client.request<Object>(
         redirect(302, thirdUrl('/landed')),
@@ -329,6 +345,25 @@ void main() {
         );
       }
     });
+
+    test(
+      'the error names where it leads, port included, not its query',
+      () async {
+        final e = await client
+            .request<Object>(
+              redirect(307, thirdUrl('/landed?secret=hunter2')),
+              method: 'POST',
+            )
+            .then<PlexException?>(
+              (_) => null,
+              onError: (Object e) => e as PlexException,
+            );
+        final third = Uri.parse(thirdUrl('/landed'));
+        expect(e!.message, contains('$third'));
+        expect(third.hasPort, isTrue);
+        expect(e.message, isNot(contains('hunter2')));
+      },
+    );
 
     for (final method in ['POST', 'PUT', 'DELETE']) {
       test('$method is not replayed on a 302 or a 307', () async {

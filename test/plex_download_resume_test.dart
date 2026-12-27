@@ -171,6 +171,94 @@ void main() {
       expect(File('${target()}.part.validator').existsSync(), isFalse);
     });
 
+    test('it asks for the bytes of the file, not of a gzip body, and makes '
+        'the folder', () async {
+      String? encoding;
+      final plain = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => plain.close(force: true));
+      plain.listen((req) async {
+        encoding = req.headers.value('accept-encoding');
+        await req.response.close();
+      });
+      final path = '${dir.path}/new/folder/track.flac';
+      await client.downloadToFile(
+        'http://127.0.0.1:${plain.port}/file',
+        path,
+        resume: true,
+      );
+      expect(encoding, 'identity');
+      expect(File(path).existsSync(), isTrue);
+    });
+
+    test(
+      'a 416 to a call that asked for the whole file is its error',
+      () async {
+        var calls = 0;
+        final refusing = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => refusing.close(force: true));
+        refusing.listen((req) async {
+          // Answers in the end, so a call that kept asking would show.
+          req.response.statusCode = ++calls > 3 ? 200 : 416;
+          await req.response.close();
+        });
+        await expectLater(
+          client.downloadToFile(
+            'http://127.0.0.1:${refusing.port}/file',
+            target(),
+            resume: true,
+          ),
+          throwsA(
+            isA<PlexException>().having((e) => e.statusCode, 'statusCode', 416),
+          ),
+        );
+        expect(calls, 1);
+      },
+    );
+
+    for (final refusal in [416, 206]) {
+      test('starting over after a $refusal is the same call: its query, its '
+          'progress and a part to resume', () async {
+        final queries = <String>[];
+        final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => other.close(force: true));
+        other.listen((req) async {
+          queries.add(req.uri.query);
+          final res = req.response..headers.set('etag', '"new"');
+          if (req.headers.value('range') != null) {
+            res
+              ..statusCode = refusal
+              ..headers.set('content-range', 'bytes 3-9/10');
+            await res.close();
+            return;
+          }
+          // Ten bytes promised, four sent.
+          res.contentLength = 10;
+          final socket = await res.detachSocket();
+          socket.add([1, 2, 3, 4]);
+          await socket.flush();
+          socket.destroy();
+        });
+        part().writeAsBytesSync([9, 9, 9]);
+        File('${part().path}.validator').writeAsStringSync('"old"');
+
+        final seen = <int>[];
+        await expectLater(
+          client.downloadToFile(
+            'http://127.0.0.1:${other.port}/file',
+            target(),
+            queryParameters: {'part': 1},
+            resume: true,
+            onProgress: (received, _) => seen.add(received),
+          ),
+          throwsA(isA<PlexException>()),
+        );
+        expect(queries, ['part=1', 'part=1']);
+        expect(seen, [4]);
+        expect(part().readAsBytesSync(), [1, 2, 3, 4]);
+        expect(File('${part().path}.validator').readAsStringSync(), '"new"');
+      });
+    }
+
     test('a file changed on the server meanwhile is sent whole', () async {
       await interrupted();
       etag = '"v2"';
