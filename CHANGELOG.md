@@ -1,3 +1,29 @@
+## [0.5.1] - 27-12-2026
+
+**Added**
+- `PlexPaging` takes `atOnce`, which asks for two or three pages together and reads a whole library sooner.
+- `PlexClient` takes a `baseUrl` and an `accessToken`, for an app that has saved them.
+- `PlexLibrarySection` has `isMusic`, `isMovies`, `isTvShows` and `isPhotos`.
+- An event printed in a log says what happened.
+
+**Changed**
+- A `401` for a request without a token says that the client has no token.
+- An HTML page that comes with an error is only in `body`, no longer in `message`.
+- After `close()`, `connectWebSocket()` and `connectEventSource()` throw a `state` error.
+- After a timeout the idle connections close, so a change of network costs one wait instead of several.
+
+**Fixed**
+- `playlists.create()` without items creates an empty playlist, where the server refused it.
+- `playlists.create()` and `addItems()` take any number of items, and send more than 2,000 in groups.
+- `connectToResource()` tries a server that has no token of its own with the account token, not with the one of the server before.
+- A request that waits for a retry or for a new token no longer goes back to the old server when the client has changed server, and fails instead.
+- A download cancelled when its last bytes have already arrived ends as cancelled.
+- A download fails when the server sends only a part, or a compressed body, that was not asked for.
+- With an HTTP client of your own that wraps the body, a cancelled request no longer leaves an uncaught error or never ends.
+- `requestStream()` with `stallTimeout: false` no longer waits forever for the text of an error.
+- The artwork versions of an item, such as `thumbVersion`, are `null` for a badly encoded path instead of throwing.
+- A password in the server URL no longer appears in exceptions when it contains a `/` or a `#`.
+
 ## [0.5.0] - 26-12-2026
 
 **Breaking**
