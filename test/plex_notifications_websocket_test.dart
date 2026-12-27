@@ -454,6 +454,30 @@ void main() {
     });
   });
 
+  group('after PlexClient.close()', () {
+    final refused = _throwsPlex(PlexErrorType.state);
+
+    test('neither the WebSocket nor the event source opens', () async {
+      var asked = 0;
+      final server = await _serve((request) async {
+        asked++;
+        await _upgrade(request);
+      });
+      // Closed through a view, which shares everything with its client.
+      for (final view in [false, true]) {
+        final plex = PlexClient(credentials: testCredentials)
+          ..connect('http://127.0.0.1:${server.port}', accessToken: _token);
+        (view ? plex.withCancelToken(PlexCancelToken()) : plex).close();
+
+        await expectLater(plex.notifications.connectWebSocket(), refused);
+        expect(plex.notifications.connectEventSource, refused);
+        expect(plex.notifications.isWebSocketConnected, isFalse);
+        expect(plex.notifications.isEventSourceConnected, isFalse);
+      }
+      expect(asked, 0);
+    });
+  });
+
   group('webSocketConnector', () {
     PlexClient client(HttpServer server, PlexWebSocketConnector connector) {
       final plex = PlexClient(

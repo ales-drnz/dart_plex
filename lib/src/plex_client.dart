@@ -699,7 +699,7 @@ class PlexClient {
   /// [PlexErrorType.state]. Does nothing to an injected `httpClient`.
   ///
   /// Also closes the notification WebSocket and event source, if open or
-  /// still connecting: their streams end. The closes are not awaited; use
+  /// still connecting: their streams end, and neither opens again. The closes are not awaited; use
   /// `notifications.closeWebSocket()` / `closeEventSource()` to wait. A
   /// [connectToResource] still in progress ends with
   /// [PlexErrorType.cancelled].

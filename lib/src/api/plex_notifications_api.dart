@@ -36,9 +36,9 @@ typedef PlexWebSocketConnector =
 /// — server-push notifications.
 ///
 /// Plex exposes the same notification stream over two transports.
-/// Use [connectWebSocket] for full-duplex (no extra polling
-/// overhead) or [connectEventSource] when WebSockets are blocked by
-/// an intermediate proxy.
+/// Prefer [connectEventSource], which notices a connection that died
+/// without a word; a WebSocket ([connectWebSocket]) can stay open and mute
+/// for a long time.
 ///
 /// The notification frames carry server state changes: playback
 /// progress, library scan progress, transcoder sessions, settings
@@ -53,10 +53,9 @@ typedef PlexWebSocketConnector =
 /// server went away, the event source stayed silent — open a new one.
 /// [PlexClient.close] closes both.
 ///
-/// Only the event source notices a connection that died without a word
-/// (its `idleTimeout`). The WebSocket cannot: PMS pings the client, which
-/// the socket answers unseen, but answers only the first ping a client
-/// sends, so there is nothing to time.
+/// The event source times the silence (its `idleTimeout`). The WebSocket
+/// cannot: PMS pings the client, which the socket answers unseen, but
+/// answers only the first ping a client sends, so there is nothing to time.
 ///
 /// {@category Events and downloads}
 class PlexNotificationsApi {
@@ -127,8 +126,8 @@ class PlexNotificationsApi {
   /// [PlexErrorType.auth] if the server refused the token,
   /// [PlexErrorType.timeout] if the handshake takes longer than
   /// [connectTimeout], [PlexErrorType.state] if a WebSocket is already
-  /// open or connecting, and [PlexErrorType.cancelled] if [closeWebSocket]
-  /// is called meanwhile.
+  /// open or connecting or the client is closed, and
+  /// [PlexErrorType.cancelled] if [closeWebSocket] is called meanwhile.
   ///
   /// [filter] (optional) restricts to one notification type (e.g.
   /// `'playing'`, `'progress'`, `'activity'`, `'transcodeSession.update'`).
@@ -147,7 +146,9 @@ class PlexNotificationsApi {
         type: PlexErrorType.state,
       );
     }
-    _http.requireConnected();
+    _http
+      ..requireOpen()
+      ..requireConnected();
     if (_http.token == null) {
       throw const PlexException(
         'No PMS token. Call connect() / setToken() first.',
@@ -244,8 +245,8 @@ class PlexNotificationsApi {
   }
 
   /// `GET /:/eventsource/notifications` — open a Server-Sent Events
-  /// stream of notifications. SSE is a one-way (server → client)
-  /// transport; use this when WebSockets are blocked.
+  /// stream of notifications: the same ones as [connectWebSocket], over a
+  /// plain HTTP request.
   ///
   /// [filter] (optional) restricts to one notification type.
   ///
@@ -274,7 +275,9 @@ class PlexNotificationsApi {
         type: PlexErrorType.state,
       );
     }
-    _http.requireConnected();
+    _http
+      ..requireOpen()
+      ..requireConnected();
     if (_http.token == null) {
       throw const PlexException(
         'No PMS token. Call connect() / setToken() first.',
