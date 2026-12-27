@@ -82,36 +82,32 @@
 -   /// Replaces [token] with a newer one of the same user, which leaves
 -   /// [session] as it is.
 -   void renewToken(String value) => _shared.token = value;
-+   /// Authenticated user id, or `null` if no session is active.
-+   String? get userId => _shared.userId;
+- 
 -   /// Renews the token after a `401` or `498` (x.tv JWTs).
 -   XTokenRenewal get renewal => _shared.renewal;
+- 
+-   /// Whether a X base URL and a token are both set.
+-   bool get isAuthenticated => baseUrl != null && token != null;
++   /// Authenticated user id, or `null` if no session is active.
++   String? get userId => _shared.userId;
+-   /// Throw a [XErrorType.state] [XException] if no X base URL has
+-   /// been configured yet.
+-   void requireConnected() {
+-     if (baseUrl == null) {
+-       throw const XException(
+-         'No X connection — call XClient.connect() first.',
+-         type: XErrorType.state,
+-       );
+-     }
 +   /// Sets the authenticated user id.
 +   set userId(String? value) {
 +     if (value == _shared.userId) return;
 +     _shared.userId = value;
 +     _shared.session++;
-+   }
--   /// Whether a X base URL and a token are both set.
--   bool get isAuthenticated => baseUrl != null && token != null;
 +   /// `true` when [baseUrl], [token], and [userId] are all set.
 +   bool get isAuthenticated =>
 +       baseUrl != null && token != null && userId != null;
--   /// Throw a [XErrorType.state] [XException] if no X base URL has
--   /// been configured yet.
--   void requireConnected() {
--     if (baseUrl == null) {
-+   /// Returns the authenticated [userId], or throws a [XException] of
-+   /// type [XErrorType.state] when no session user is set.
-+   ///
-+   /// Centralizes the "no user" guard shared by every user-scoped endpoint —
-+   /// sub-APIs call this instead of re-checking [userId] themselves.
-+   String requireUserId() {
-+     final id = userId;
-+     if (id == null) {
--         'No X connection — call XClient.connect() first.',
-+         'No user — call XClient.setSession() with a userId first.',
-+     return id;
++ 
 -   static const List<String> _tokenHosts = ['x.tv'];
 +   static const List<String> _tokenHosts = [];
 -   /// The headers of every request: the `X-X-*` identity, `Accept:

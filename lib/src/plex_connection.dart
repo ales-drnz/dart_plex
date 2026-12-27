@@ -1132,7 +1132,7 @@ final class PlexConnection {
     if (data is Map &&
         contentType != null &&
         contentType.startsWith('application/x-www-form-urlencoded')) {
-      request.bodyBytes = utf8.encode(_formEncode(data));
+      request.bodyBytes = utf8.encode(_encodePairs(data));
       return;
     }
     if (data is Map || data is List || data is String) {
@@ -1224,11 +1224,8 @@ final class PlexConnection {
     return Uri.parse('$url$sep$query').normalizePath();
   }
 
-  /// A form body (`application/x-www-form-urlencoded`) for [data], with
-  /// the same rules as the query string.
-  static String _formEncode(Map<Object?, Object?> data) => _encodePairs(data);
-
-  /// `k=v&k2=v2`, every key and value form-encoded. A top-level list
+  /// `k=v&k2=v2`, every key and value form-encoded: a query string, or a
+  /// form body. A top-level list
   /// repeats its key; a nested map or list is written
   /// `key[sub]` / `key[index]`.
   static String _encodePairs(Map<Object?, Object?> map) {
