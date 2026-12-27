@@ -2,6 +2,8 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'dart:collection';
+
 /// Walk a paged endpoint page by page.
 ///
 /// ```dart
@@ -34,43 +36,55 @@ abstract final class PlexPaging {
   /// a walk that stores each page costs the slower of the two per page,
   /// not their sum. A subscription cancelled meanwhile leaves that one
   /// request to finish, unless a cancel token drops it.
+  ///
+  /// [atOnce] is how many pages travel together, 1 to 3. With 2 or 3 a
+  /// whole library arrives sooner, also when the listener only collects the
+  /// rows, and the server works harder meanwhile. The pages still come in
+  /// order. The end shows only in a page that is not full, so up to
+  /// `atOnce - 1` requests past it come back empty.
   static Stream<List<T>> pages<T>(
     Future<List<T>> Function(int start, int size) fetch, {
     int pageSize = 100,
     int start = 0,
     int? limit,
     bool prefetch = false,
+    int atOnce = 1,
   }) async* {
     if (pageSize <= 0) {
       throw ArgumentError.value(pageSize, 'pageSize', 'must be positive');
     }
+    if (atOnce < 1 || atOnce > 3) {
+      throw ArgumentError.value(atOnce, 'atOnce', 'must be 1, 2 or 3');
+    }
     if (limit != null && limit <= 0) return;
-    int sizeAfter(int delivered) =>
-        limit == null || limit - delivered >= pageSize
-        ? pageSize
-        : limit - delivered;
-    var offset = start;
+    final coming = Queue<(int, Future<List<T>>)>();
     var delivered = 0;
-    var want = sizeAfter(0);
-    var next = fetch(offset, want);
+    var asked = 0;
+    void ask() {
+      while (coming.length < atOnce) {
+        // From what came, not from what was asked for, when nothing is on
+        // its way: a page can hold more than its size.
+        if (coming.isEmpty) asked = delivered;
+        final left = limit == null ? pageSize : limit - asked;
+        if (left <= 0) return;
+        final size = left < pageSize ? left : pageSize;
+        // Its error is read when the page is awaited; until then, or if
+        // nobody listens any more, it is not an uncaught one.
+        coming.add((size, fetch(start + asked, size)..ignore()));
+        asked += size;
+      }
+    }
+
     while (true) {
+      ask();
+      final (size, next) = coming.removeFirst();
       final page = await next;
       if (page.isEmpty) return;
       delivered += page.length;
-      offset += page.length;
-      final last = page.length < want || (limit != null && delivered >= limit);
-      if (!last && prefetch) {
-        want = sizeAfter(delivered);
-        // Its error is read when the page is awaited; until then, or if
-        // nobody listens any more, it is not an uncaught one.
-        next = fetch(offset, want)..ignore();
-      }
+      final last = page.length < size || (limit != null && delivered >= limit);
+      if (!last && (prefetch || atOnce > 1)) ask();
       yield page;
       if (last) return;
-      if (!prefetch) {
-        want = sizeAfter(delivered);
-        next = fetch(offset, want);
-      }
     }
   }
 
@@ -81,11 +95,13 @@ abstract final class PlexPaging {
     int start = 0,
     int? limit,
     bool prefetch = false,
+    int atOnce = 1,
   }) => pages(
     fetch,
     pageSize: pageSize,
     start: start,
     limit: limit,
     prefetch: prefetch,
+    atOnce: atOnce,
   ).expand((page) => page);
 }

@@ -110,4 +110,85 @@ void main() {
       },
     );
   });
+
+  group('atOnce', () {
+    /// Pages of [total] numbers that arrive last first, and how many were
+    /// on their way together at most.
+    (Future<List<int>> Function(int, int), List<(int, int)>, int Function())
+    slow(int total) {
+      final asked = <(int, int)>[];
+      var now = 0;
+      var most = 0;
+      return (
+        (start, size) async {
+          asked.add((start, size));
+          if (++now > most) most = now;
+          await Future<void>.delayed(
+            Duration(milliseconds: asked.length.isOdd ? 6 : 1),
+          );
+          now--;
+          return [for (var i = start; i < start + size && i < total; i++) i];
+        },
+        asked,
+        () => most,
+      );
+    }
+
+    test('three pages travel together and come in order', () async {
+      final (fetch, asked, most) = slow(45);
+      final rows = await PlexPaging.items(
+        fetch,
+        pageSize: 10,
+        start: 5,
+        atOnce: 3,
+      ).toList();
+      expect(rows, [for (var i = 5; i < 45; i++) i]);
+      expect(most(), 3);
+      expect(asked.length, lessThanOrEqualTo(4 + 3));
+    });
+
+    test('a limit asks for no row past it', () async {
+      final (fetch, asked, _) = slow(1000);
+      final rows = await PlexPaging.items(
+        fetch,
+        pageSize: 10,
+        limit: 25,
+        atOnce: 3,
+      ).toList();
+      expect(rows, hasLength(25));
+      expect(asked, [(0, 10), (10, 10), (20, 5)]);
+    });
+
+    test('an error past the end reaches nobody, one before it does', () async {
+      Future<List<int>> fetch(int start, int size) async {
+        if (start >= 20) throw StateError('page $start');
+        return [for (var i = start; i < 15 && i < start + size; i++) i];
+      }
+
+      final rows = PlexPaging.items(fetch, pageSize: 10, atOnce: 3);
+      expect(await rows.toList(), hasLength(15));
+      await expectLater(
+        PlexPaging.items(fetch, pageSize: 5, atOnce: 3).toList(),
+        completion(hasLength(15)),
+      );
+      await expectLater(
+        PlexPaging.items(
+          (start, size) async =>
+              start == 10 ? throw StateError('page') : List.filled(size, 0),
+          pageSize: 10,
+          atOnce: 2,
+        ).toList(),
+        throwsStateError,
+      );
+    });
+
+    test('only 1, 2 or 3', () {
+      for (final atOnce in [0, 4]) {
+        expect(
+          PlexPaging.pages((_, _) async => <int>[], atOnce: atOnce).toList(),
+          throwsArgumentError,
+        );
+      }
+    });
+  });
 }
