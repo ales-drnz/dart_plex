@@ -22,7 +22,8 @@ docs/*
 .claude/
 CLAUDE.md
 
-# Tests
+# Tests (the web bundle is written by tool/web_bundle.dart)
+test/web_bundle_test.dart
 .env.test
 test/integration/.bootstrap-cache.json
 test/.spec_cache/

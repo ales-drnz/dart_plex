@@ -33,7 +33,7 @@ dart_test.yaml
 /imgs/*
 !/imgs/dart_plex.png
 
-# Dev tools: the transport drift check and the icon and diagram generator
+# Dev tools: the shared code check and the icon and diagram generator
 /tool/
 
 # CI

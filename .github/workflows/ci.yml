@@ -24,87 +24,103 @@ permissions:
   contents: read
 
 jobs:
-  analyze:
-    name: Analyze (Dart ${{ matrix.sdk }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # The pubspec floor and the current stable.
-        sdk: ['3.10.0', stable]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
-        with:
-          sdk: ${{ matrix.sdk }}
-      - run: dart pub get
-      - run: dart analyze --fatal-infos
-
-  format:
-    name: Format
+  checks:
+    name: Analyze, format, publish dry run, shared code
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
       - run: dart pub get
       - run: dart format --output=none --set-exit-if-changed .
+      - if: ${{ !cancelled() }}
+        run: dart analyze --fatal-infos
+      - if: ${{ !cancelled() }}
+        run: dart pub publish --dry-run
+      # The sibling's branch: main from main; otherwise the branch of the
+      # same name (not for release/*), else its newest branch of the same
+      # family (quality/* for quality/*, release/* for release/*: the two
+      # packages have their own version numbers), else its newest
+      # release/* branch, else main. A transport change lands in both
+      # repositories on these branches first.
+      - if: ${{ !cancelled() }}
+        name: Check out dart_jellyfin
+        run: |
+          url=https://github.com/ales-drnz/dart_jellyfin.git
+          newest() {
+            git ls-remote --heads "$url" "$1" \
+              | sed 's|.*refs/heads/||' | sort -V | tail -n 1
+          }
+          ref=main
+          if [ "$BRANCH" != main ]; then
+            family=${BRANCH%%/*}
+            # A release/* name is a version of this package only: the
+            # sibling's branch of that name is an older, unrelated release.
+            if [ "$family" != release ] &&
+              git ls-remote --exit-code --heads "$url" "$BRANCH" >/dev/null; then
+              ref=$BRANCH
+            else
+              ref=$(newest "$family/*")
+              [ -n "$ref" ] || ref=$(newest 'release/*')
+              ref=${ref:-main}
+            fi
+          fi
+          echo "dart_jellyfin at $ref"
+          git clone --depth 1 --branch "$ref" "$url" "$RUNNER_TEMP/dart_jellyfin"
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+      - if: ${{ !cancelled() }}
+        name: Compare the shared code
+        run: dart run tool/shared_code.dart "$RUNNER_TEMP/dart_jellyfin"
 
   test:
-    name: Test (Dart ${{ matrix.sdk }})
+    name: Test (Dart stable)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        sdk: ['3.10.0', stable]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
-        with:
-          sdk: ${{ matrix.sdk }}
       - run: dart pub get
       # The integration suites are tagged and skipped here (dart_test.yaml),
       # and so is the upstream spec check (the network tag): it has its own
       # job below.
       - run: dart test
 
-  test-web:
-    name: Test (Chrome, ${{ matrix.compiler }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - compiler: dart2js
-            target: js
-          - compiler: dart2wasm
-            target: wasm
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
-      - run: dart pub get
-      # The web build of the library (transport/platform_web.dart, no
-      # isolates). A suite that needs files, sockets or mirrors says
-      # @TestOn('vm') and is left out.
-      - run: dart test -p chrome -c ${{ matrix.compiler }} -j 4
-      # The example must compile for the web too.
-      - run: dart compile ${{ matrix.target }} example/dart_plex_example.dart -o "$RUNNER_TEMP/example.${{ matrix.target }}"
-
-  downgrade:
-    name: Lowest dependency versions
+  floor:
+    name: Lowest SDK and dependency versions
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
         with:
+          # The pubspec floor.
           sdk: '3.10.0'
-      # The package's own dependencies at the lowest versions the
-      # resolver allows, on the lowest SDK. Not a bare `dart pub
-      # downgrade`: that also takes the test runner's dependencies back
-      # to versions that no longer compile.
+      # With today's dependencies first, then the lowest ones.
       - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test
+      # The package's own dependencies at the lowest versions the
+      # resolver allows. Not a bare `dart pub downgrade`: that also takes
+      # the test runner's dependencies back to versions that no longer
+      # compile.
       - run: dart pub downgrade cryptography http meta web_socket_channel
       - run: dart analyze --fatal-infos
       - run: dart test
+
+  test-web:
+    name: Test (Chrome, dart2js and dart2wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+      - run: dart pub get
+      # The web build of the library (transport/platform_web.dart, no
+      # isolates), in one suite: each file by itself would compile the
+      # library again. A suite that needs files, sockets or mirrors says
+      # @TestOn('vm') and is left out.
+      - run: dart run tool/web_bundle.dart
+      - run: dart test -p chrome -c dart2js,dart2wasm test/web_bundle_test.dart
+      # The example must compile for the web too.
+      - run: dart compile js example/dart_plex_example.dart -o "$RUNNER_TEMP/example.js"
+      - run: dart compile wasm example/dart_plex_example.dart -o "$RUNNER_TEMP/example.wasm"
 
   docs:
     name: API docs and pana
@@ -135,60 +151,6 @@ jobs:
       # pinned spec is due for a refresh.
       # Parameters and fields that differ only leave a warning on the run.
       - run: dart test -P network test/spec_drift_watchdog_test.dart
-
-  publish:
-    name: Publish dry run
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
-      - run: dart pub get
-      - run: dart pub publish --dry-run
-
-  shared-code:
-    name: Shared code against dart_jellyfin
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: dart_plex
-      # The sibling's branch: main from main; otherwise the branch of the
-      # same name (not for release/*), else its newest branch of the same
-      # family (quality/* for quality/*, release/* for release/*: the two
-      # packages have their own version numbers), else its newest
-      # release/* branch, else main. A transport change lands in both
-      # repositories on these branches first.
-      - name: Check out dart_jellyfin
-        run: |
-          url=https://github.com/ales-drnz/dart_jellyfin.git
-          newest() {
-            git ls-remote --heads "$url" "$1" \
-              | sed 's|.*refs/heads/||' | sort -V | tail -n 1
-          }
-          ref=main
-          if [ "$BRANCH" != main ]; then
-            family=${BRANCH%%/*}
-            # A release/* name is a version of this package only: the
-            # sibling's branch of that name is an older, unrelated release.
-            if [ "$family" != release ] &&
-              git ls-remote --exit-code --heads "$url" "$BRANCH" >/dev/null; then
-              ref=$BRANCH
-            else
-              ref=$(newest "$family/*")
-              [ -n "$ref" ] || ref=$(newest 'release/*')
-              ref=${ref:-main}
-            fi
-          fi
-          echo "dart_jellyfin at $ref"
-          git clone --depth 1 --branch "$ref" "$url" dart_jellyfin
-        env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
-      - name: Compare the shared transport
-        working-directory: dart_plex
-        run: |
-          dart pub get
-          dart run tool/shared_code.dart ../dart_jellyfin
 
   integration:
     name: Integration (PMS in Docker)
