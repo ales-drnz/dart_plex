@@ -11,7 +11,7 @@ final subscription = events.listen(
       case PlexLibraryItemEvent(isDeleted: true):
         library.remove(event.itemId);
       case PlexLibraryItemEvent(isReady: true):
-        library.reload(event.itemId);
+        refresh(event.itemId); // see below
       case PlexPlaySessionEvent():
         nowPlaying.update(event.ratingKey, event.state);
       case PlexActivityEvent(isLibraryScan: true):
@@ -32,6 +32,29 @@ The connection opens when you start listening. If it cannot open, the error arri
 ### Knowing when an item is ready
 
 A new track does not arrive in one event. The server creates it first and fills in the details afterwards, and it sends an event at each step. Wait for `isReady` before you read the item, or you will show a track without a title.
+
+Do not read an item at every event. The first scan of 15,000 tracks sent 190,000 of them, and an item can become ready more than once. Collect the ids, and read them together when the server has been quiet for a moment:
+
+```dart
+final changed = <String>{};
+Timer? quiet;
+
+Future<void> readChanged() async {
+  final ids = changed.toList();
+  changed.clear();
+  try {
+    library.update(await plex.library.items(ratingKeys: ids));
+  } on PlexException {
+    changed.addAll(ids); // for the next time
+  }
+}
+
+void refresh(String itemId) {
+  changed.add(itemId);
+  quiet?.cancel();
+  quiet = Timer(const Duration(seconds: 3), readChanged);
+}
+```
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/item.svg" width="100%" alt="The numbers of PlexLibraryItemEvent.state. A new track goes from 0, isCreated, through 1 and 4, loading, to 5, isReady, when it is time to read it again. 9 is isDeleted and comes once. New artwork comes as state 5 again with a newer updatedAt."></picture>
 

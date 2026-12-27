@@ -39,8 +39,8 @@ class PlexLibraryApi
   /// List every library section on the server (`/library/sections`).
   ///
   /// `type` (`artist|movie|show|photo`) reveals which content kind is
-  /// served. Music apps typically pick the first
-  /// [PlexLibraryType.music] entry.
+  /// served. Music apps typically pick the first one that
+  /// [PlexLibrarySection.isMusic].
   Future<List<PlexLibrarySection>> sections() => _http.requestJson(
     '/library/sections',
     itemsOf('Directory', PlexLibrarySection.fromJson),
@@ -54,6 +54,9 @@ class PlexLibraryApi
   ///
   /// Pass a [PlexMetadataType]; see its members for the wire integers
   /// the server expects (the single source of truth for those values).
+  ///
+  /// Ask for 1,000 rows at most: PMS 1.43.6 answers a larger [size], but
+  /// logs that it will refuse it with 400 in the future.
   ///
   /// [sort] orders the page: `PlexSort.titleSort`, `PlexSort.addedAt.desc`,
   /// `PlexSort.lastViewedAt.desc`, … (a field the section offers, see

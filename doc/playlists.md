@@ -57,6 +57,8 @@ final playlist = await plex.playlists.create(
 
 A playlist refers to its tracks through an address that contains the identifier of the server. The package builds it for you, but you have to pass the identifier. It does not change, so read it once and keep it. Leave out `itemRatingKeys` to start with an empty playlist.
 
+The list can be as long as you like. Up to 2,000 tracks go in one request, and a longer list goes in several, in order. If one of these fails, the playlist is already on the server with the tracks sent before it.
+
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/seed.svg" width="100%" alt="The server:// uri built from machineIdentifier and the rating keys 541 and 547. Below, three calls: create() posts a new regular playlist, addItems() puts items at the end, upload() makes playlists from m3u files on the server."></picture>
 
 ## Adding, removing and moving tracks
@@ -71,7 +73,9 @@ await plex.playlists.addItems(
 );
 ```
 
-The same track can be in a playlist twice. For this reason each entry has an id of its own, `playlistItemId`, and you use that to remove or move it:
+A playlist holds a track only once. The server leaves out one that is already there, and gives no error. To tell the user, compare `leafCount` before and after.
+
+Each entry has an id of its own, `playlistItemId`, and you use that to remove or move it:
 
 ```dart
 final entries = await plex.playlists.items(playlistId: playlist.ratingKey);
@@ -81,8 +85,6 @@ await plex.playlists.removeItem(
   playlistItemId: entries.first.playlistItemId!,
 );
 ```
-
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/entries.svg" width="100%" alt="playlists.items() with four entries, ids 11 to 14. Entries 11 and 13 are the same track, Probe Song, ratingKey 541. removeItem() with playlistItemId 13 takes away only that entry, and the other one stays."></picture>
 
 Only entries that you read with `playlists.items` have this id. A track that comes from the library or from a search does not, and neither do the entries of a smart playlist.
 

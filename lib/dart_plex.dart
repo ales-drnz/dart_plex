@@ -36,7 +36,7 @@
 /// await plex.connectToResource(server);
 ///
 /// final sections = await plex.library.sections();
-/// final music = sections.firstWhere((s) => s.type == PlexLibraryType.music);
+/// final music = sections.firstWhere((s) => s.isMusic);
 /// final albums = await plex.library.allByType(
 ///   sectionId: music.id,
 ///   type: PlexMetadataType.album,

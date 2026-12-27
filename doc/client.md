@@ -134,6 +134,38 @@ Each server also has a token of its own. `connectToResource` finds it and checks
 
 If the connection fails, the client stays on the server it had before. To change server, call `connectToResource` with another one. The user stays signed in. If the call before is still trying, it ends with `isCancelled`, which you can ignore. A client talks to one server at a time, so create a second client with the same credentials if you need two at once.
 
+### Opening the app again faster
+
+`connectToResource` needs the list from plex.tv and tries every address. When the app starts, first try the address that worked the last time. Save `plex.connection?.uri` and `plex.token` after each connection, in the same safe place as the session:
+
+```dart
+Future<void> reopenServer() async {
+  try {
+    plex.connect(savedUri, accessToken: savedToken);
+    final server = await plex.server.info().timeout(
+      const Duration(seconds: 2),
+    );
+    if (server.machineIdentifier == savedServerId) return;
+  } on Exception {
+    // Another network, an old token, or the server is off.
+  }
+  await openServer();
+}
+```
+
+Call it after `useJwt`, in the place of `openServer`. `info` checks the address and the token with one request. Do this only with an address that starts with `https`. An `http` one can belong to another machine on another network, which would then receive the token.
+
+The first screen of an app often asks for several things at once, and each opens a connection of its own. If you have a moment before it, open them early:
+
+```dart
+await Future.wait([
+  for (var i = 0; i < 3; i++)
+    plex.request<Object?>('/identity', coalesce: false),
+]);
+```
+
+Without `coalesce: false`, equal requests are sent once and open one connection. A connection that nobody uses closes after 15 seconds.
+
 ### When the address stops working
 
 The client stays on the address it picked. If the user leaves home with the app open, the local address no longer answers, and calls fail with an error whose `isNetworkFailure` is true. Connect again to find the address that works now:

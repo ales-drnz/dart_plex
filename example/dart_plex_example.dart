@@ -48,7 +48,7 @@ Future<void> main() async {
       print('${s.title} (${s.type.name})');
     }
 
-    final music = sections.where((s) => s.type == PlexLibraryType.music);
+    final music = sections.where((s) => s.isMusic);
     if (music.isEmpty) return;
 
     // Walk the first 200 albums, 50 per request.

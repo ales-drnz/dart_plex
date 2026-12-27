@@ -22,7 +22,8 @@ class PlexSearchApi {
   /// Modern hub-based search (`/hubs/search`). Returns one [PlexHub] per
   /// result category — albums, artists, tracks, movies, …
   ///
-  /// Scope the query to a single library by passing [sectionId].
+  /// Scope the query to a single library by passing [sectionId]. The server
+  /// answers from the second letter on: one letter finds nothing.
   Future<List<PlexHub>> hubs({
     required String query,
     String? sectionId,

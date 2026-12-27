@@ -246,7 +246,7 @@ In tests, pass a `MockClient` from `package:http/testing.dart` where you had an 
 | `account.pollPin(id)` | `account.pollPin(id: id)` |
 | `preferences.byId(id)` | `preferences.byId(id: id)`, which gives `null` for an unknown id |
 
-The same goes forevery other method. Only `preferences.set()` and `library.matches()` still take their map without a name.
+The same goes for every other method. Only `preferences.set()` and `library.matches()` still take their map without a name.
 
 ## Read models instead of maps
 

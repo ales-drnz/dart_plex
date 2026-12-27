@@ -9,11 +9,11 @@ final sections = await plex.library.sections();
 
 final musicLibraries = [
   for (final section in sections)
-    if (section.type == PlexLibraryType.music) section,
+    if (section.isMusic) section,
 ];
 ```
 
-The other types are `movie`, `show` and `photo`. A server can have several libraries of the same type, or none, so let the user choose when there is more than one. In the examples below, `music` is the library they chose.
+For the other types there are `isMovies`, `isTvShows` and `isPhotos`. A server can have several libraries of the same type, or none, so let the user choose when there is more than one. In the examples below, `music` is the library they chose.
 
 ## Listing albums, artists and tracks
 
@@ -43,7 +43,7 @@ Future<void> loadMore() async {
 }
 ```
 
-For the other lists of the app, change the type to `PlexMetadataType.artist` or `PlexMetadataType.track`. A page has 50 items if you do not give a size, and `totalSize` tells you how many there are in all.
+For the other lists of the app, change the type to `PlexMetadataType.artist` or `PlexMetadataType.track`. A page has 50 items if you do not give a size. Do not ask for more than 1,000, which Plex plans to refuse. `totalSize` tells you how many there are in all.
 
 If you only want the number, for example to show "1,204 albums", use `countByType`. It takes the same type and filters, and does not download the items.
 

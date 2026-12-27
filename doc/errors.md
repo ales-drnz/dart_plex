@@ -177,6 +177,8 @@ final hasMore = albums.length < page.totalSize;
 
 Always pass `size` together with `start`, because Plex ignores one without the other. Where `size` has no default, a `start` alone throws an `ArgumentError`.
 
+Keep the pages of `allByType` to 1,000 rows. Version 1.43.6 still answers a larger one, but writes in its log that it will refuse it in the future.
+
 ### Going through the whole list
 
 To read everything, for example to copy a library into a local database, let `PlexPaging` ask for the pages:
@@ -206,6 +208,8 @@ Each page is requested as you get to it, so leaving the loop stops the requests.
 The default page has 100 rows. To read a whole list, ask for 500: each page costs a trip to the server and back. On a connection with a delay of 100 ms, 3,000 tracks took about 5.5 seconds in pages of 100 and about 2 in pages of 500.
 
 With `prefetch: true` the next page is already on its way while you work on this one. It saves time only if your loop does some work between two pages, such as writing to a database. A loop that only collects the rows gains nothing from it.
+
+With `atOnce: 2` or `atOnce: 3`, that many pages travel together, which helps such a loop too. On a server on the same machine, 15,000 tracks took 1.7 seconds one page at a time and 1.3 with 2 or 3. The server works harder for it: with 3 it used twice the processor time. More pages at once are not allowed, because Plex then becomes slower: with 6 the same list took 2.2 seconds.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/paging.svg" width="100%" alt="Three requests for 230 rows: start 0 and start 100 bring 100 rows each, start 200 brings 30, the last page. Below, on an axis in ms, three fetches of 100 and three works of 150 end at 750 ms, or at 550 ms with prefetch: true."></picture>
 

@@ -30,7 +30,7 @@ late PlexDeviceKey key;
 
 late String username, password, url, path, oldToken, installationId;
 late String ratingKey, sessionId, machineId, consumerId;
-late String serverId, savedServerId;
+late String serverId, savedServerId, savedUri, savedToken;
 late bool sessionIsGone;
 late Directory musicFolder, movieFolder;
 late List<String> savedKeys;
@@ -59,6 +59,7 @@ late dynamic askPin,
     saveSession,
     secureStorage,
     addRow,
+    refresh,
     refreshToken,
     showCode,
     showDetails,

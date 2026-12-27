@@ -25,14 +25,14 @@ A group has up to 10 results. Raise `limit` if you want more.
 
 ## Searching while the user types
 
-Every key starts a new search, and the answer to an old one can arrive after the answer to a new one. Cancel the old request each time, so that it can never replace the right results:
+The server answers from the second letter on: with one letter, `hubs` finds nothing. After that every key starts a new search, and the answer to an old one can arrive after the answer to a new one. Cancel the old request each time, so that it can never replace the right results:
 
 ```dart
 PlexCancelToken? current;
 
 Future<void> onQueryChanged(String text) async {
   current?.cancel();
-  if (text.trim().isEmpty) {
+  if (text.trim().length < 2) {
     showResults([]);
     return;
   }

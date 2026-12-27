@@ -164,6 +164,7 @@ Send it on every change of state and every 10 seconds while playing. See [Playba
 ### <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/title_playlist_play.svg" width="28" align="absmiddle" alt=""></picture> Playlists
 
 ```dart
+final machineId = (await plex.server.identity()).machineIdentifier;
 final playlist = await plex.playlists.create(
   title: 'My Mix',
   type: PlexMediaType.audio,
