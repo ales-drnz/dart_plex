@@ -18,11 +18,14 @@ String? asString(Object? v) => v == null ? null : '$v';
 /// An int, from an int, a finite double (truncated) or a numeric string
 /// (`"12"`, and `"12.0"` as the double would be).
 int? asInt(Object? v) => switch (v) {
-  int() => v,
+  int() => _isJavaScript && !v.isFinite ? null : v,
   double() => v.isFinite ? v.toInt() : null,
   String() => int.tryParse(v) ?? asInt(double.tryParse(v)),
   _ => null,
 };
+
+/// In JavaScript the two are one number.
+const bool _isJavaScript = identical(0, 0.0);
 
 /// A double, from a double, an int or a numeric string.
 double? asDouble(Object? v) => switch (v) {

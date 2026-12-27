@@ -6,6 +6,8 @@
 /// throws.
 library;
 
+import 'dart:convert';
+
 import 'dart:math';
 
 import 'package:dart_plex/dart_plex.dart';
@@ -29,6 +31,7 @@ void main() {
     expect(asInt(7.9), 7);
     expect(asInt(-7.9), -7);
     expect(asInt('7'), 7);
+    expect(asInt(jsonDecode('1e400')), isNull);
     expect(asInt('-7'), -7);
     expect(asInt(' 7 '), 7);
     expect(asInt('12.0'), 12);
