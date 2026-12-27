@@ -896,7 +896,7 @@ abstract base class PlexTransport {
         (res) {
           if (headers.isCompleted) {
             // Lost the race to a timeout or a cancellation: drop the body.
-            unawaited(res.stream.listen(null).cancel());
+            res.stream.listen(null).cancel().ignore();
           } else {
             headers.complete(res);
           }
@@ -954,7 +954,7 @@ abstract base class PlexTransport {
       opened.abort();
       // An aborted `IOClient` response closes its socket only once it is
       // listened to: drain it here when nobody has yet.
-      unawaited(sub?.cancel() ?? opened.response.stream.listen(null).cancel());
+      (sub?.cancel() ?? opened.response.stream.listen(null).cancel()).ignore();
       if (!out.isClosed) {
         out.addError(e, e.stackTrace);
         unawaited(out.close());
@@ -1004,9 +1004,14 @@ abstract base class PlexTransport {
         arm();
       },
       onCancel: () {
+        // Ended already, and its own subscription with it: waiting for that
+        // one would keep an error from the caller for as long as the client
+        // takes to let go of the body.
+        if (done) return null;
         finish();
         opened.abort();
-        return sub?.cancel();
+        // Nobody is left to hear that the body failed as it was closed.
+        return sub?.cancel().catchError((Object _) {});
       },
     );
     // Wired now, not on listen: a cancellation must also close a body that
