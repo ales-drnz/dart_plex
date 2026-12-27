@@ -11,6 +11,7 @@ import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
 import '_helpers/fixtures.dart';
+import '_helpers/timers.dart';
 
 ({PlexNotificationsApi api, StreamingAdapter adapter}) _makeApi() {
   final adapter = StreamingAdapter();
@@ -501,6 +502,19 @@ void main() {
       await done.future.timeout(const Duration(seconds: 5));
 
       expect(plex.notifications.isEventSourceConnected, isFalse);
+    });
+
+    test('closing as the headers arrive leaves no watchdog behind', () async {
+      final ctx = _makeApi();
+      final timers = <Timer>[];
+      await notingTimers(() async {
+        ctx.api.connectEventSource().listen((_) {});
+        await ctx.adapter.fetched.future;
+        await ctx.api.closeEventSource();
+        await Future<void>.delayed(Duration.zero);
+      }, set: timers);
+      expect(timers, isNotEmpty);
+      expect(timers.where((t) => t.isActive), isEmpty);
     });
   });
 }

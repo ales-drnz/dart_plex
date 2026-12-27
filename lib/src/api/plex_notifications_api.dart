@@ -345,6 +345,8 @@ class PlexNotificationsApi {
         stallTimeout: false,
         cancelToken: cancel,
       );
+      // Closed as the headers arrived: no watchdog for a stream that is gone.
+      if (cancel.isCancelled) return;
       final parser = SseParser(onOverflow: () => _malformed++);
       watch();
       // Decode the body as one continuous stream, not chunk by chunk: a
