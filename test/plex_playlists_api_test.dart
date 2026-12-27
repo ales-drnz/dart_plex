@@ -43,6 +43,120 @@ void main() {
     });
   });
 
+  group('playlists.create and addItems', () {
+    late CapturingAdapter adapter;
+    late PlexClient plex;
+
+    /// What the app does while a request is under way, by its number.
+    late Map<int, void Function()> during;
+
+    /// The keys each request has sent.
+    List<List<String>> sent() => [
+      for (final r in adapter.requests)
+        r.queryParameters['uri']!.split('/').last.split(','),
+    ];
+
+    setUp(() {
+      during = {};
+      adapter = CapturingAdapter();
+      // Like PMS: every answer is the playlist with its count so far.
+      adapter.respond = (_) {
+        during[adapter.requests.length]?.call();
+        final count = sent().expand((keys) => keys).length;
+        return CannedResponse.json({
+          'MediaContainer': {
+            'Metadata': [
+              {'ratingKey': '42', 'type': 'playlist', 'leafCount': count},
+            ],
+          },
+        });
+      };
+      plex = testClient(adapter);
+    });
+
+    Future<PlexMetadata> create(List<String> keys) => plex.playlists.create(
+      title: 'Mix',
+      type: PlexMediaType.audio,
+      machineIdentifier: 'm',
+      itemRatingKeys: keys,
+    );
+
+    List<String> keysOf(int count, {int from = 1000}) => [
+      for (var i = 0; i < count; i++) '${from + i}',
+    ];
+
+    test('without items sends an empty uri, which the server wants', () async {
+      await create(const []);
+      expect(adapter.requests.single.queryParameters['uri'], '');
+    });
+
+    test('2,000 keys go in one request, one more in a second', () async {
+      await create(keysOf(2000));
+      expect(adapter.requests, hasLength(1));
+      adapter.requests.clear();
+
+      final keys = keysOf(2001);
+      final playlist = await create(keys);
+
+      expect([for (final r in adapter.requests) r.method], ['POST', 'PUT']);
+      expect(adapter.last!.uri.path, '/playlists/42/items');
+      expect(sent().expand((group) => group), keys);
+      expect(playlist.leafCount, 2001);
+    });
+
+    test('no address comes near 32 KB, however long the keys', () async {
+      final keys = keysOf(3000, from: 100000000000000);
+      await plex.playlists.addItems(
+        playlistId: '42',
+        machineIdentifier: 'm',
+        itemRatingKeys: keys,
+      );
+      expect(sent().expand((group) => group), keys);
+      for (final r in adapter.requests) {
+        expect('${r.uri}'.length, lessThan(25000));
+      }
+    });
+
+    test('an answer without the playlist is no error', () async {
+      adapter.respond = (_) => CannedResponse(200, const []);
+      await plex.playlists.addItems(
+        playlistId: '42',
+        machineIdentifier: 'm',
+        itemRatingKeys: const ['1'],
+      );
+      expect(adapter.requests, hasLength(1));
+    });
+
+    test('no items to add send nothing', () async {
+      await plex.playlists.addItems(
+        playlistId: '42',
+        machineIdentifier: 'm',
+        itemRatingKeys: const [],
+      );
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('another user between two groups stops it', () async {
+      final stops = throwsA(
+        isA<PlexException>().having((e) => e.type, 'type', PlexErrorType.state),
+      );
+      during[1] = () => plex.setToken('bob');
+      await expectLater(create(keysOf(2001)), stops);
+      expect(adapter.requests, hasLength(1));
+
+      during[2] = () => plex.setToken('carol');
+      await expectLater(
+        plex.playlists.addItems(
+          playlistId: '42',
+          machineIdentifier: 'm',
+          itemRatingKeys: keysOf(4001),
+        ),
+        stops,
+      );
+      expect(adapter.requests, hasLength(2));
+    });
+  });
+
   group('playlists.generators', () {
     late CapturingAdapter adapter;
     late PlexClient plex;

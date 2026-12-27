@@ -133,22 +133,28 @@ class PlexPlaylistsApi {
   /// [type] is [PlexMediaType.audio], `video` or `photo`. [machineIdentifier] is the
   /// server's identifier — you can get it from [PlexServerApi.identity].
   ///
-  /// When [itemRatingKeys] is non-empty the playlist is seeded with
-  /// those items at creation time.
+  /// The playlist starts with the items of [itemRatingKeys], in that order,
+  /// or empty without any. A long list travels in groups, as in [addItems]:
+  /// the first one creates the playlist. When a later one fails the call
+  /// throws, and the playlist stays on the server with the groups before it.
   Future<PlexMetadata> create({
     required String title,
     required PlexMediaType type,
     required String machineIdentifier,
     List<String> itemRatingKeys = const [],
   }) async {
-    final uri = itemRatingKeys.isEmpty
-        ? null
-        : 'server://$machineIdentifier/com.plexapp.plugins.library'
-              '/library/metadata/${itemRatingKeys.join(',')}';
+    final groups = _keyGroups(itemRatingKeys);
+    final check = _http.sameSession();
     final created = await _http.requestJson(
       '/playlists',
       method: 'POST',
-      queryParameters: {'type': type, 'title': title, 'smart': 0, 'uri': ?uri},
+      queryParameters: {
+        'type': type,
+        'title': title,
+        'smart': 0,
+        // Empty, not left out: PMS answers 400 to a playlist without it.
+        'uri': groups.isEmpty ? '' : _itemsUri(machineIdentifier, groups.first),
+      },
       itemsOf('Metadata', PlexMetadata.fromJson),
     );
     if (created.isEmpty) {
@@ -157,29 +163,84 @@ class PlexPlaylistsApi {
         type: PlexErrorType.parse,
       );
     }
-    return created.first;
+    var playlist = created.first;
+    for (final keys in groups.skip(1)) {
+      check();
+      // The answer has the playlist as it is now, with its new count.
+      playlist =
+          await _addGroup(playlist.ratingKey, machineIdentifier, keys) ??
+          playlist;
+    }
+    return playlist;
   }
 
-  /// Append items to an existing playlist.
+  /// Append items to an existing playlist, in the order of
+  /// [itemRatingKeys].
+  ///
+  /// The server keeps an item once: one that is already in the playlist is
+  /// left out, without an error (verified on PMS 1.43.2 and 1.43.6).
+  ///
+  /// The keys travel in groups of 2,000 at most, one request after the
+  /// other. When a group fails, the groups before it are already in the
+  /// playlist. When the user or the server changes between two of them the
+  /// call stops with an error of type [PlexErrorType.state].
   Future<void> addItems({
     required String playlistId,
     required String machineIdentifier,
     required List<String> itemRatingKeys,
   }) async {
-    if (itemRatingKeys.isEmpty) return;
-    final uri =
-        'server://$machineIdentifier/com.plexapp.plugins.library'
-        '/library/metadata/${itemRatingKeys.join(',')}';
-    await _http.request<void>(
-      '/playlists/${seg(playlistId)}/items',
-      method: 'PUT',
-      queryParameters: {'uri': uri},
-    );
+    final check = _http.sameSession();
+    for (final keys in _keyGroups(itemRatingKeys)) {
+      check();
+      await _addGroup(playlistId, machineIdentifier, keys);
+    }
   }
 
-  /// Remove one entry by its [PlexMetadata.playlistItemId] — not by the
-  /// track's ratingKey, so a track that appears twice loses only the entry
-  /// you name.
+  /// Appends one group of keys; the playlist as the server answers it.
+  Future<PlexMetadata?> _addGroup(
+    String playlistId,
+    String machineIdentifier,
+    String keys,
+  ) async {
+    final res = await _http.request<Object?>(
+      '/playlists/${seg(playlistId)}/items',
+      method: 'PUT',
+      queryParameters: {'uri': _itemsUri(machineIdentifier, keys)},
+    );
+    return firstOf('Metadata', PlexMetadata.fromJson)(res.data);
+  }
+
+  static String _itemsUri(String machineIdentifier, String keys) =>
+      'server://$machineIdentifier/com.plexapp.plugins.library'
+      '/library/metadata/$keys';
+
+  /// [keys] joined by commas, in groups that fit in one address: PMS 1.43.6
+  /// answers 400 to one of 32,768 characters or more. The rest of that is
+  /// for the title and the path.
+  static List<String> _keyGroups(List<String> keys) {
+    const mostKeys = 2000;
+    const mostCharacters = 24000;
+    final groups = <String>[];
+    var group = <String>[];
+    var characters = 0;
+    for (final key in keys) {
+      // The comma is sent as `%2C`.
+      final length = Uri.encodeQueryComponent(key).length + 3;
+      if (group.length == mostKeys ||
+          group.isNotEmpty && characters + length > mostCharacters) {
+        groups.add(group.join(','));
+        group = [];
+        characters = 0;
+      }
+      group.add(key);
+      characters += length;
+    }
+    if (group.isNotEmpty) groups.add(group.join(','));
+    return groups;
+  }
+
+  /// Remove one entry by its [PlexMetadata.playlistItemId], which
+  /// [items] reads — not by the track's ratingKey.
   Future<void> removeItem({
     required String playlistId,
     required String playlistItemId,

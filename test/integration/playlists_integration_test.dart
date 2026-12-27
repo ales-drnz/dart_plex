@@ -93,6 +93,47 @@ void main() {
       expect(after.any((p) => p.ratingKey == created.ratingKey), isFalse);
     });
 
+    test('an empty playlist of each type', () async {
+      for (final type in [
+        PlexMediaType.audio,
+        PlexMediaType.video,
+        PlexMediaType.photo,
+      ]) {
+        final created = await plex.playlists.create(
+          title: 'dart_plex empty',
+          type: type,
+          machineIdentifier: cache.machineIdentifier,
+        );
+        addTearDown(() => plex.playlists.delete(playlistId: created.ratingKey));
+        expect(created.leafCount, 0);
+      }
+    });
+
+    test('more keys than one request takes: the order, the count, and an '
+        'item once', () async {
+      final [first, second, third] = trackRatingKeys;
+      final created = await plex.playlists.create(
+        title: 'dart_plex long',
+        type: PlexMediaType.audio,
+        machineIdentifier: cache.machineIdentifier,
+        // The third is in the second group.
+        itemRatingKeys: [second, for (var i = 0; i < 5000; i++) first, third],
+      );
+      addTearDown(() => plex.playlists.delete(playlistId: created.ratingKey));
+      expect(created.leafCount, 3);
+
+      await plex.playlists.addItems(
+        playlistId: created.ratingKey,
+        machineIdentifier: cache.machineIdentifier,
+        itemRatingKeys: [first],
+      );
+      final entries = await plex.playlists.items(playlistId: created.ratingKey);
+      expect(
+        [for (final entry in entries) entry.ratingKey],
+        [second, first, third],
+      );
+    });
+
     test(
       'double-delete is idempotent (or fails cleanly with notFound)',
       () async {
