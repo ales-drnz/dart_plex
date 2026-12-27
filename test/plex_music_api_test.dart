@@ -563,6 +563,28 @@ void main() {
       expect((progress as PlexUnknownEvent).type, 'progress');
     });
 
+    test('an event says in a log what happened', () {
+      String log(String name) => '${decode(name).single}';
+
+      expect(
+        log('playing_playing'),
+        'PlexPlaySessionEvent(playing, item 541, 0 ms)',
+      );
+      expect(
+        log('timeline_created'),
+        'PlexLibraryItemEvent(track 547, state 0)',
+      );
+      expect(
+        log('activity_updated'),
+        'PlexActivityEvent(library.update.section updated, 0 %, Scanning Music)',
+      );
+      expect(
+        log('status'),
+        'PlexStatusEvent(LIBRARY_UPDATE, Scanning the "Music" section)',
+      );
+      expect(log('progress'), 'PlexUnknownEvent(progress)');
+    });
+
     test('the stream extension flattens frames into events', () async {
       final frames = Stream.fromIterable([
         for (final n in ['playing_playing', 'activity_ended', 'progress'])

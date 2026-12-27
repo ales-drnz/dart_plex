@@ -116,6 +116,11 @@ final class PlexPlaySessionEvent extends PlexEvent {
       viewOffsetMs = asInt(raw['viewOffset']),
       playQueueItemId = asInt(raw['playQueueItemID']),
       playQueueId = asInt(raw['playQueueID']);
+
+  @override
+  String toString() =>
+      'PlexPlaySessionEvent(${state.name}, item $ratingKey'
+      '${viewOffsetMs == null ? '' : ', $viewOffsetMs ms'})';
 }
 
 /// Play state of a session.
@@ -212,6 +217,12 @@ final class PlexLibraryItemEvent extends PlexEvent {
 
   /// The item is gone (state 9 / `metadataState: deleted`).
   bool get isDeleted => state == 9 || metadataState == 'deleted';
+
+  @override
+  String toString() =>
+      'PlexLibraryItemEvent(${type.name} $itemId'
+      '${state == null ? '' : ', state $state'}'
+      '${title.isEmpty ? '' : ', $title'})';
 }
 
 /// A background activity started, progressed or ended (frame type
@@ -284,6 +295,12 @@ final class PlexActivityEvent extends PlexEvent {
 
   /// The activity has finished.
   bool get isEnded => event == 'ended';
+
+  @override
+  String toString() =>
+      'PlexActivityEvent($activityType $event'
+      '${progress == null ? '' : ', $progress %'}'
+      '${title.isEmpty ? '' : ', $title'})';
 }
 
 /// A server status message (frame type `status`), e.g. a scan starting.
@@ -304,6 +321,11 @@ final class PlexStatusEvent extends PlexEvent {
     : title = asString(raw['title']) ?? '',
       description = asString(raw['description']),
       notificationName = asString(raw['notificationName']);
+
+  @override
+  String toString() =>
+      'PlexStatusEvent('
+      '${notificationName == null ? '' : '$notificationName, '}$title)';
 }
 
 /// A frame type without a typed event (`progress`, `reachability`,
@@ -316,6 +338,9 @@ final class PlexUnknownEvent extends PlexEvent {
 
   /// Wraps a frame of [type].
   const PlexUnknownEvent(this.type, super.raw);
+
+  @override
+  String toString() => 'PlexUnknownEvent($type)';
 }
 
 /// One frame received from the Plex notifications stream.
