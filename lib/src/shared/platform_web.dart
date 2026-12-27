@@ -17,6 +17,9 @@ http.Client createDefaultClient(
   int? maxConnectionsPerHost,
 }) => BrowserClient();
 
+/// The browser looks after its connections itself.
+Future<void> closeIdleConnections(http.Client client) async {}
+
 /// The browser always decompresses bodies itself.
 const bool defaultClientLeavesGzip = false;
 

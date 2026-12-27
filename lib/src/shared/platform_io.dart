@@ -24,12 +24,38 @@ import 'package:http/io_client.dart';
 http.Client createDefaultClient(
   Duration connectTimeout, {
   int? maxConnectionsPerHost,
-}) => IOClient(
+}) => _DefaultClient(
   HttpClient()
     ..connectionTimeout = connectTimeout
     ..maxConnectionsPerHost = maxConnectionsPerHost
     ..autoUncompress = false,
 );
+
+final class _DefaultClient extends IOClient {
+  final HttpClient _inner;
+  final Duration _idleTimeout;
+
+  _DefaultClient(this._inner)
+    : _idleTimeout = _inner.idleTimeout,
+      super(_inner);
+
+  Future<void> _closeIdle() async {
+    // Each idle connection gets a new timer, which fires before this one.
+    _inner.idleTimeout = Duration.zero;
+    await Future<void>.delayed(Duration.zero);
+    _inner.idleTimeout = _idleTimeout;
+  }
+}
+
+/// Closes the connections of the default [client] that no request uses;
+/// another client is left alone.
+///
+/// For after a timeout. A device that changes network leaves connections
+/// open that never answer again, and each would cost the next request a
+/// timeout of its own.
+Future<void> closeIdleConnections(http.Client client) async {
+  if (client is _DefaultClient) await client._closeIdle();
+}
 
 /// Whether the default client leaves gzip bodies compressed for [gunzip].
 const bool defaultClientLeavesGzip = true;
