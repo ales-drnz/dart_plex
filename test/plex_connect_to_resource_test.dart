@@ -288,6 +288,33 @@ void main() {
       );
     });
 
+    test('a resource without a token gets the account token, not the one of '
+        'the server before', () async {
+      for (final verify in [true, false]) {
+        final adapter = CapturingAdapter({
+          'MediaContainer': {'machineIdentifier': 'machine-1'},
+        });
+        final plex = client(adapter)
+          ..setToken('account-token')
+          ..connect('https://old.example:32400', accessToken: 'old-token');
+        await plex.connectToResource(
+          PlexResource.fromJson({
+            'name': 'Home',
+            'clientIdentifier': 'machine-1',
+            'provides': 'server',
+            'owned': true,
+            'connections': [_conn('https://new.example:32400', local: true)],
+          }),
+          verifyToken: verify,
+        );
+        expect(plex.token, 'account-token');
+        expect(plex.accountToken, 'account-token');
+        expect([
+          for (final r in adapter.requests) r.headers['X-Plex-Token'],
+        ], isNot(contains('old-token')));
+      }
+    });
+
     test(
       'a 401 on the resource token falls back to the devices token',
       () async {

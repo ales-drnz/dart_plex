@@ -521,7 +521,8 @@ class PlexClient {
   /// any, is tried instead.
   ///
   /// For an owned server the resource's token can be the account's JWT;
-  /// [useJwt] then renews it on the server too.
+  /// [useJwt] then renews it on the server too. A resource without a token
+  /// is tried with [accountToken].
   ///
   /// The client moves to the server only at the end: until then, and
   /// after a failure, it keeps its previous server, connection and
@@ -603,7 +604,11 @@ class PlexClient {
           type: PlexErrorType.connection,
         );
       }
-      final given = resource.accessToken.isEmpty ? null : resource.accessToken;
+      // Without a token of its own the server gets the account's, and not
+      // the one of the server the client is on.
+      final given = resource.accessToken.isEmpty
+          ? _state.accountToken
+          : resource.accessToken;
       final tried = given ?? _http.token;
       final (:renewed, :fallback) = attempt.verifiesToken
           ? await _acceptedToken(http, attempt, picked, tried)
