@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/io.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
@@ -91,6 +93,45 @@ void main() {
     );
     expect(File(path).existsSync(), isFalse);
     expect(leftovers(), isEmpty);
+  });
+
+  test('cancelled halfway, with the rest already here, is cancelled', () async {
+    final path = '${dir.path}/small.flac';
+    for (final view in [false, true]) {
+      final token = PlexCancelToken();
+      final small = PlexClient(
+        credentials: client.credentials,
+        httpClient: MockClient.streaming(
+          (_, _) async => http.StreamedResponse(
+            Stream.fromIterable([
+              [1, 2],
+              [3, 4],
+            ]),
+            200,
+            contentLength: 4,
+          ),
+        ),
+      )..connect('http://media.example');
+      await expectLater(
+        (view ? small.withCancelToken(token) : small).downloadToFile(
+          '/small',
+          path,
+          absoluteUrl: false,
+          cancelToken: view ? null : token,
+          onProgress: (_, _) => token.cancel(),
+        ),
+        throwsA(
+          isA<PlexException>().having(
+            (e) => e.type,
+            'type',
+            PlexErrorType.cancelled,
+          ),
+        ),
+      );
+      expect(File(path).existsSync(), isFalse);
+      expect(leftovers(), isEmpty);
+      small.close();
+    }
   });
 
   test('a failure leaves the file already at the path alone', () async {
