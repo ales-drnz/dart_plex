@@ -27,7 +27,9 @@ final _example = RegExp(
   multiLine: true,
   dotAll: true,
 );
-final _layout = RegExp(r'\s+|///?|,(?=\s*[)\]}])');
+final _comment = RegExp(r'(?:^ *//.*\n)+', multiLine: true);
+final _slashes = RegExp('^ *///?', multiLine: true);
+final _layout = RegExp(r'\s+|,(?=\s*[)\]}])');
 
 Future<void> main(List<String> args) async {
   final jellyfin = File(
@@ -105,5 +107,8 @@ Iterable<String> _shared(String root) => [
 ];
 
 /// [source] without its examples and its layout.
-String _text(String source) =>
-    source.replaceAll(_example, '').replaceAll(_layout, '');
+String _text(String source) => source
+    .replaceAll(_example, '')
+    // Marked as one, so that code is not the same as code commented out.
+    .replaceAllMapped(_comment, (m) => '«${m[0]!.replaceAll(_slashes, '')}»')
+    .replaceAll(_layout, '');
