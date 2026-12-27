@@ -88,7 +88,11 @@ final class PlexException implements Exception {
       .replaceAll(_userInfo, '://REDACTED@');
 
   /// The user name and password of a URL (`https://user:password@host`).
-  static final RegExp _userInfo = RegExp(r'://[^/?#\s]*@');
+  /// A password with a `/`, `?` or `#` in it does not end where a URL's
+  /// would; a port (`host:32400/`) is no password.
+  static final RegExp _userInfo = RegExp(
+    r'://(?:[^/?#\s]*|[^/?#\s@:]*:(?!\d+[/?#])[^\s@]*)@',
+  );
 
   static final RegExp _secret = RegExp(
     r'([?&;](?:x-plex-token|devicejwt|pin)=)[^&#\s]*',

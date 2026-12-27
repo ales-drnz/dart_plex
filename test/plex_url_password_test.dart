@@ -54,6 +54,19 @@ void main() {
     expect('$e', isNot(contains('hunter2')));
   });
 
+  test('nor does a password with a slash or a # in it', () {
+    for (final password in ['hun/ter2', 'hun#ter2', 'hun?ter2']) {
+      final e = PlexException(
+        'uri=http://bob:$password@media.example/a',
+        path: 'http://bob:$password@media.example/a',
+      );
+      expect(e.path, 'http://REDACTED@media.example/a');
+      expect(e.message, 'uri=http://REDACTED@media.example/a');
+    }
+    const plain = 'http://media.example:8096/Users/a@b.example';
+    expect(const PlexException('', path: plain).path, plain);
+  });
+
   test('an address with an @ after the host is shown as it is', () async {
     const e = PlexException('x', path: 'https://media.example/a@b?c=d@e');
     expect(e.path, 'https://media.example/a@b?c=d@e');
