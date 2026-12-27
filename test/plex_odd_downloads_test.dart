@@ -15,9 +15,9 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('odd_downloads');
     server = await HttpServer.bind('127.0.0.1', 0);
-    server.listen((req) {
+    server.listen((req) async {
       answer(req.response);
-      req.response.close();
+      await req.response.close();
     });
     client =
         PlexClient(
