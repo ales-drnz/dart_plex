@@ -309,6 +309,24 @@ void main() {
       expect(e.type, PlexErrorType.timeout);
     });
 
+    test(
+      'an error body that stalls is a timeout with stallTimeout off too',
+      () async {
+        final body = StreamController<List<int>>();
+        addTearDown(body.close);
+        final conn = _connection(
+          _FnClient((_) async => http.StreamedResponse(body.stream, 503)),
+          receiveTimeout: const Duration(milliseconds: 20),
+        );
+        final e = await _caught(
+          conn
+              .requestStream('https://example.test/events', stallTimeout: false)
+              .timeout(const Duration(seconds: 2)),
+        );
+        expect(e.type, PlexErrorType.timeout);
+      },
+    );
+
     test('a body that stalls is a timeout', () async {
       final body = StreamController<List<int>>();
       final conn = _connection(

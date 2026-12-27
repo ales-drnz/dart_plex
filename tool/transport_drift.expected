@@ -154,64 +154,15 @@
 +         exchange,
 +         responseType ?? XResponseType.json,
 +       );
--     final opened = await _retrying(
--       method,
--       uri,
--       cancelToken,
 -       extraHeaders,
--       () async {
--         final opened = await _open(
--           uri,
--           method: method,
--           data: null,
--           extraHeaders: extraHeaders,
--           cancelToken: cancelToken,
-+     final opened = await _retrying(method, uri, cancelToken, () async {
-+       final opened = await _open(
-+         uri,
-+         method: method,
-+         data: null,
-+         extraHeaders: extraHeaders,
-+         cancelToken: cancelToken,
-+       );
-+       if (!stallTimeout) opened.receiveTimeout = null;
-+       final res = opened.response;
-+       final gzipped = _isGzipped(res.headers);
-+       if (res.statusCode < 200 || res.statusCode >= 300) {
-+         final body = await _readAll(opened);
-+         throw _statusError(
-+           res.statusCode,
-+           res.reasonPhrase,
-+           opened.uri,
-+           gzipped ? _tryGunzip(body) : body,
-+           res.headers,
--         if (!stallTimeout) opened.receiveTimeout = null;
--         final res = opened.response;
--         final gzipped = _isGzipped(res.headers);
--         if (res.statusCode < 200 || res.statusCode >= 300) {
--           final body = await _readAll(opened);
--           throw _statusError(
--             res.statusCode,
--             res.reasonPhrase,
--             opened.uri,
--             gzipped ? _tryGunzip(body) : body,
--             res.headers,
--           );
--         }
--         return opened;
--       },
--     );
-+       }
-+       return opened;
-+     });
--       extraHeaders,
+-   }) => _retrying(method, uri, cancelToken, extraHeaders, () async {
++   }) => _retrying(method, uri, cancelToken, () async {
 -   /// Whether a GET may join one in flight: `coalesceGets`, and not from
 -   /// inside the token renewer, which may ask for the very GET that waits
 -   /// for it.
 -   bool get _coalesces => _shared.coalescesGets && !XTokenRenewal.isRenewing;
 +   /// Whether a GET may join one in flight: `coalesceGets`.
 +   bool get _coalesces => _shared.coalescesGets;
--         extraHeaders,
 -     Map<String, String>? extraHeaders,
 -     // A host that was not sent the token cannot have refused it.
 -     final guarded = sendsTokenTo(uri)
@@ -225,11 +176,11 @@
 -         : attempt;
 -         return await guarded();
 +         return await attempt();
--   /// `dart:io` would copy `X-X-Token` to whatever host the redirect
--   /// names. A hop to another origin loses the credentials unless
-+   /// `dart:io` drops `Authorization` on the way to another origin, and
-+   /// with it the client's identity, while it copies any other header a
-+   /// caller named. A hop to another origin loses the credentials unless
+-   /// headers of every hop itself: `dart:io` would copy `X-X-Token` to
+-   /// whatever host the redirect names. A hop to another origin loses the
++   /// headers of every hop itself: `dart:io` drops `Authorization` on the way
++   /// to another origin, and with it the client's identity, while it copies
++   /// any other header a caller named. A hop to another origin loses the
 -     // An empty extra header removes the header (`X-X-Token: ''`), whatever
 +     // An empty extra header removes the header (`Authorization: ''`), whatever
 -     for (final MapEntry(:key, :value) in merged.entries) {

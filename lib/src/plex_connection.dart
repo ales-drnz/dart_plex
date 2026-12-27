@@ -451,19 +451,12 @@ final class PlexConnection {
     );
     final bytes = exchange.bytes;
     final gzipped = exchange.gzipped;
+    R read() => parseKeeping(keepRaw, () => parse(_jsonOf(bytes, gzipped)));
     final R result;
     try {
       result = _offIsolate(exchange)
-          ? await platform.runOffIsolate(
-              () => parseKeeping(
-                keepRaw,
-                () => parse(_jsonOf(gzipped ? platform.gunzip(bytes) : bytes)),
-              ),
-            )
-          : parseKeeping(
-              keepRaw,
-              () => parse(_jsonOf(gzipped ? platform.gunzip(bytes) : bytes)),
-            );
+          ? await platform.runOffIsolate(read)
+          : read();
     } on PlexException {
       rethrow;
       // Whatever else a parser throws — a FormatException, a TypeError from
@@ -513,37 +506,21 @@ final class PlexConnection {
     bool stallTimeout = true,
     PlexCancelToken? cancelToken,
   }) async {
-    const method = 'GET';
     final uri = _target(url, queryParameters, absoluteUrl: absoluteUrl);
     final opened = await _retrying(
-      method,
+      'GET',
       uri,
       cancelToken,
       extraHeaders,
-      () async {
-        final opened = await _open(
-          uri,
-          method: method,
-          data: null,
-          extraHeaders: extraHeaders,
-          cancelToken: cancelToken,
-        );
-        if (!stallTimeout) opened.receiveTimeout = null;
-        final res = opened.response;
-        final gzipped = _isGzipped(res.headers);
-        if (res.statusCode < 200 || res.statusCode >= 300) {
-          final body = await _readAll(opened);
-          throw _statusError(
-            res.statusCode,
-            res.reasonPhrase,
-            opened.uri,
-            gzipped ? _tryGunzip(body) : body,
-            res.headers,
-          );
-        }
-        return opened;
-      },
+      () => _open(
+        uri,
+        method: 'GET',
+        data: null,
+        extraHeaders: extraHeaders,
+        cancelToken: cancelToken,
+      ),
     );
+    if (!stallTimeout) opened.receiveTimeout = null;
     final res = opened.response;
     final gzipped = _isGzipped(res.headers);
     final body = _guard(opened);
@@ -610,22 +587,25 @@ final class PlexConnection {
     Map<String, String>? extraHeaders,
     PlexCancelToken? cancelToken, {
     bool repeatable = true,
-  }) {
-    return _retrying(
-      method,
+  }) => _retrying(method, uri, cancelToken, extraHeaders, () async {
+    final opened = await _open(
       uri,
-      cancelToken,
-      extraHeaders,
-      () => _exchangeOnce(
-        uri,
-        method: method,
-        data: data,
-        extraHeaders: extraHeaders,
-        cancelToken: cancelToken,
-      ),
-      repeatable: repeatable,
+      method: method,
+      data: data,
+      extraHeaders: extraHeaders,
+      cancelToken: cancelToken,
     );
-  }
+    final res = opened.response;
+    final bytes = await _readAll(opened);
+    return _Exchange(
+      opened.uri,
+      opened.finalUri,
+      res.statusCode,
+      res.headers,
+      bytes,
+      _isGzipped(res.headers),
+    );
+  }, repeatable: repeatable);
 
   /// Whether a GET may join one in flight: `coalesceGets`, and not from
   /// inside the token renewer, which may ask for the very GET that waits
@@ -661,18 +641,12 @@ final class PlexConnection {
         }
       });
       _shared.inFlight[key] = started;
-      started.result = _retrying(
-        'GET',
+      started.result = _sendAlone(
         uri,
-        own,
+        'GET',
+        null,
         extraHeaders,
-        () => _exchangeOnce(
-          uri,
-          method: 'GET',
-          data: null,
-          extraHeaders: extraHeaders,
-          cancelToken: own,
-        ),
+        own,
       ).whenComplete(started.leave);
       // Every caller listens through its own completer; this keeps an
       // error that no caller waits for any more from going unhandled.
@@ -783,49 +757,16 @@ final class PlexConnection {
     }
   }
 
-  Future<_Exchange> _exchangeOnce(
-    Uri uri, {
-    required String method,
-    required Object? data,
-    required Map<String, String>? extraHeaders,
-    required PlexCancelToken? cancelToken,
-  }) async {
-    final opened = await _open(
-      uri,
-      method: method,
-      data: data,
-      extraHeaders: extraHeaders,
-      cancelToken: cancelToken,
-    );
-    final res = opened.response;
-    final bytes = await _readAll(opened);
-    final gzipped = _isGzipped(res.headers);
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw _statusError(
-        res.statusCode,
-        res.reasonPhrase,
-        opened.uri,
-        gzipped ? _tryGunzip(bytes) : bytes,
-        res.headers,
-      );
-    }
-    return _Exchange(
-      opened.uri,
-      opened.finalUri,
-      res.statusCode,
-      res.headers,
-      bytes,
-      gzipped,
-    );
-  }
-
-  /// Sends the request and waits for the response headers, following
-  /// redirects the way `dart:io` does — a `GET` or `HEAD` on `301`, `302`,
-  /// `303`, `307` and `308`, a `POST` on `303` as a `GET`, at most
-  /// [_maxRedirects], and an error for any other write — but choosing the headers of every hop itself:
-  /// `dart:io` would copy `X-Plex-Token` to whatever host the redirect
-  /// names. A hop to another origin loses the credentials unless
-  /// [keepsCredentialsOnRedirect]. In a browser the redirect never gets here.
+  /// Sends the request and waits for the response headers. A status other
+  /// than 2xx is thrown as its error.
+  ///
+  /// Follows redirects the way `dart:io` does — a `GET` or `HEAD` on `301`,
+  /// `302`, `303`, `307` and `308`, a `POST` on `303` as a `GET`, at most
+  /// [_maxRedirects], and an error for any other write — but chooses the
+  /// headers of every hop itself: `dart:io` would copy `X-Plex-Token` to
+  /// whatever host the redirect names. A hop to another origin loses the
+  /// credentials unless [keepsCredentialsOnRedirect]. In a browser the
+  /// redirect never gets here.
   Future<_Opened> _open(
     Uri uri, {
     required String method,
@@ -851,12 +792,13 @@ final class PlexConnection {
         sessionToken: sessionToken,
         cancelToken: cancelToken,
       );
-      if (platform.followsRedirects) return opened;
       final status = opened.response.statusCode;
       final location = opened.response.headers['location'];
-      if (location == null ||
+      if (platform.followsRedirects ||
+          location == null ||
           !const {301, 302, 303, 307, 308}.contains(status)) {
-        return opened;
+        if (status >= 200 && status < 300) return opened;
+        throw _statusError(opened, await _readAll(opened));
       }
       // The body of a redirect is not wanted, and reading it frees the
       // connection for the next hop.
@@ -1154,29 +1096,20 @@ final class PlexConnection {
     final gzipped = exchange.gzipped;
     final raw = exchange.bytes;
     if (type == PlexResponseType.json &&
-        raw.isNotEmpty &&
-        _isJson(exchange.headers['content-type']) &&
-        _offIsolate(exchange)) {
-      // Inflate and decode together, away from the caller.
-      return platform.runOffIsolate(
-        () => _jsonOf(gzipped ? platform.gunzip(raw) : raw),
-      );
+        _isJson(exchange.headers['content-type'])) {
+      Object? read() => _jsonOf(raw, gzipped);
+      return _offIsolate(exchange)
+          ? await platform.runOffIsolate(read)
+          : read();
     }
     final bytes = gzipped ? platform.gunzip(raw) : raw;
-    switch (type) {
-      case PlexResponseType.bytes:
-        // A body shared by joined GETs is copied: each caller may change
-        // its own. An inflated one is already the caller's.
-        return exchange.shared && !gzipped ? Uint8List.fromList(bytes) : bytes;
-      case PlexResponseType.plain:
-        return utf8.decode(bytes, allowMalformed: true);
-      case PlexResponseType.json:
-        if (bytes.isEmpty) return null;
-        if (!_isJson(exchange.headers['content-type'])) {
-          return utf8.decode(bytes, allowMalformed: true);
-        }
-        return _jsonOf(bytes);
+    if (type == PlexResponseType.bytes) {
+      // A body shared by joined GETs is copied: each caller may change its
+      // own. An inflated one is already the caller's.
+      return exchange.shared && !gzipped ? Uint8List.fromList(bytes) : bytes;
     }
+    if (type == PlexResponseType.json && bytes.isEmpty) return null;
+    return utf8.decode(bytes, allowMalformed: true);
   }
 
   /// Whether [exchange] is big enough to decode on another isolate. A gzip
@@ -1260,23 +1193,24 @@ final class PlexConnection {
         mime.endsWith('+json');
   }
 
-  PlexException _statusError(
-    int status,
-    String? reason,
-    Uri uri,
-    Uint8List body,
-    Map<String, String> headers,
-  ) {
-    final text = body.isEmpty
+  PlexException _statusError(_Opened opened, Uint8List raw) {
+    final http.StreamedResponse(:statusCode, :reasonPhrase, :headers) =
+        opened.response;
+    final bytes = _isGzipped(headers) ? _tryGunzip(raw) : raw;
+    final body = utf8.decode(bytes, allowMalformed: true);
+    final reason = reasonPhrase == null || reasonPhrase.isEmpty
         ? ''
-        : ': ${utf8.decode(body.length > 512 ? body.sublist(0, 512) : body, allowMalformed: true)}';
+        : ' $reasonPhrase';
+    final text = bytes.isEmpty
+        ? ''
+        : ': ${utf8.decode(bytes.take(512).toList(), allowMalformed: true)}';
     return PlexException(
-      'HTTP $status${reason == null || reason.isEmpty ? '' : ' $reason'}$text',
-      type: PlexErrorType.fromHttpStatus(status),
-      statusCode: status,
-      path: uri.toString(),
+      'HTTP $statusCode$reason$text',
+      type: PlexErrorType.fromHttpStatus(statusCode),
+      statusCode: statusCode,
+      path: opened.uri.toString(),
       retryAfter: _retryAfter(headers['retry-after']),
-      body: body.isEmpty ? null : utf8.decode(body, allowMalformed: true),
+      body: bytes.isEmpty ? null : body,
     );
   }
 
@@ -1379,14 +1313,16 @@ final class PlexConnection {
   );
 }
 
-/// Decodes a JSON body; `null` when empty. Top-level so it can run on
-/// another isolate.
+/// Decodes a JSON body, [gzipped] or not; `null` when empty. Top-level so
+/// it can run on another isolate.
 ///
 /// The fused UTF-8 + JSON decoder parses straight from the bytes, without
 /// first building the whole body as a `String`: about half the time of
 /// `jsonDecode(utf8.decode(bytes))` on a 1.5 MB list page.
-Object? _jsonOf(Uint8List bytes) =>
-    bytes.isEmpty ? null : _utf8Json.convert(bytes);
+Object? _jsonOf(Uint8List body, bool gzipped) {
+  final bytes = gzipped ? platform.gunzip(body) : body;
+  return bytes.isEmpty ? null : _utf8Json.convert(bytes);
+}
 
 final Converter<List<int>, Object?> _utf8Json = const Utf8Decoder().fuse(
   const JsonDecoder(),
