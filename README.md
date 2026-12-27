@@ -1,7 +1,7 @@
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/banner.svg" width="100%" alt="dart_plex. Plex Media Server client for Dart and Flutter."></picture>
 
 <p>
-<a href="https://pub.dev/packages/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_pub.svg" width="95" alt="pub 0.5.0"></picture></a>
+<a href="https://pub.dev/packages/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_pub.svg" width="95" alt="pub 0.5.1"></picture></a>
 <a href="https://plexapi.dev"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_engine.svg" width="128" alt="Plex server 1.43"></picture></a>
 <a href="LICENSE"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
@@ -74,7 +74,7 @@ final albums = await plex.library.allByType(sectionId: '1', type: .album);
 
 ```yaml
 dependencies:
-  dart_plex: ^0.5.0
+  dart_plex: ^0.5.1
 ```
 
 Needs Dart 3.10 or later. Tested against Plex Media Server 1.43.2 and 1.43.6. It has no native code. Android needs the `INTERNET` permission, and macOS the `com.apple.security.network.client` entitlement.
