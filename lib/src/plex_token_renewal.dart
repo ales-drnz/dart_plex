@@ -4,16 +4,22 @@
 
 /// The renewal of a refused token. Plex only, so it lives apart from the
 /// transport shared with dart_jellyfin. Not exported.
+///
+/// @docImport 'plex_client.dart';
 library;
 
 import 'dart:async';
 
 import 'package:meta/meta.dart';
 
-import 'plex_client.dart';
 import 'plex_connection.dart';
 import 'plex_exception.dart';
 import 'shared/cancel_token.dart';
+
+/// Renews a refused token; see [PlexClient.tokenRenewer].
+///
+/// {@category Client and sign-in}
+typedef PlexTokenRenewer = Future<String?> Function(String? rejected);
 
 /// Retries a request refused with `401` or `498` once, with the token
 /// [renewer] returns. One per connection; its scoped views share it.

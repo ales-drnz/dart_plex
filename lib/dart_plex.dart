@@ -82,6 +82,7 @@ export 'src/plex_exception.dart';
 export 'src/plex_filter.dart';
 export 'src/plex_jwt.dart' show PlexDeviceKey, PlexJwt, PlexJwtSession;
 export 'src/plex_models.dart';
+export 'src/plex_token_renewal.dart' show PlexTokenRenewer;
 export 'src/plex_vocabulary.dart';
 export 'src/shared/cancel_token.dart';
 export 'src/shared/paging.dart';

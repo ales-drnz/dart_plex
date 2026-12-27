@@ -249,6 +249,22 @@ abstract base class PlexTransport {
   @protected
   void userChanged() => _shared.session++;
 
+  /// For a call that takes several requests: a check to run right before
+  /// each of them. It throws a [PlexErrorType.state] error once there is
+  /// another user or another server than now.
+  void Function() sameSession() {
+    final session = this.session;
+    final server = baseUrl;
+    return () {
+      if (this.session == session && baseUrl == server) return;
+      throw const PlexException(
+        'The user or the server changed before the call was complete. What '
+        'was already sent stays done.',
+        type: PlexErrorType.state,
+      );
+    };
+  }
+
   /// Replaces [token] with a newer one of the same user, which leaves
   /// [session] as it is.
   void renewToken(String value) => _shared.token = value;

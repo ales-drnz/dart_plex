@@ -15,7 +15,6 @@ import '../plex_filter.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
-import '../shared/client_session.dart';
 import 'plex_lookup_helpers.dart';
 
 part 'plex_library_item_details.dart';
@@ -229,7 +228,7 @@ class PlexLibraryApi
     final wanted = List.of(ratingKeys);
     final segments = {for (final key in wanted) seg(key)}.toList();
     final found = <String, PlexMetadata>{};
-    final check = sameSession(_http);
+    final check = _http.sameSession();
     for (var i = 0; i < segments.length; i += group) {
       check();
       final keys = segments.skip(i).take(group).join(',');
