@@ -33,17 +33,18 @@ http.Client createDefaultClient(
 
 final class _DefaultClient extends IOClient {
   final HttpClient _inner;
-  final Duration _idleTimeout;
 
-  _DefaultClient(this._inner)
-    : _idleTimeout = _inner.idleTimeout,
-      super(_inner);
+  _DefaultClient(this._inner) : super(_inner);
+
+  /// What [_closeIdle] puts back. Read there: a stand-in for [HttpClient] in
+  /// the tests of an app may not have it.
+  late Duration _idleTimeout;
 
   /// How many [_closeIdle] are at work: requests can time out together.
   int _closing = 0;
 
   Future<void> _closeIdle() async {
-    _closing++;
+    if (_closing++ == 0) _idleTimeout = _inner.idleTimeout;
     // Each idle connection gets a new timer, which fires before this one.
     _inner.idleTimeout = Duration.zero;
     await Future<void>.delayed(Duration.zero);

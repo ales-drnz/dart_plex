@@ -1431,4 +1431,47 @@ void main() {
     final refused = await _caught(conn.request<void>('/x'));
     expect(refused.message, isNot(contains(hint)));
   });
+
+  test('an answer that is not what the call reads keeps its status', () async {
+    final adapter = CapturingAdapter()
+      ..respond = (_) => CannedResponse.json(const <Object?>[]);
+    final e = await _caught(
+      _connection(
+        adapter,
+      ).requestJson('/x', (json) => (json! as Map<String, Object?>).length),
+    );
+    expect(e.type, PlexErrorType.parse);
+    expect(e.statusCode, 200);
+    expect(e.path, endsWith('/x'));
+  });
+
+  test('a 401 of another server says nothing about the token', () async {
+    final adapter = CapturingAdapter()
+      ..respond = (_) => CannedResponse(401, const []);
+    final conn = _connection(adapter)..token = null;
+    final e = await _caught(
+      conn.request<void>('https://other.example/x', absoluteUrl: true),
+    );
+    expect(e.statusCode, 401);
+    expect(e.message, isNot(contains('The client has no token')));
+  });
+
+  test('an error as the listener lets go of the body stays quiet', () async {
+    final body = Stream<List<int>>.multi(
+      (c) => c.onCancel = () => throw StateError('gone'),
+    );
+    final conn = _connection(_BodyClient(body));
+    final res = await conn.requestStream('https://host/x');
+    await res.stream.listen(null).cancel();
+  });
+}
+
+/// Answers with [body].
+final class _BodyClient extends http.BaseClient {
+  final Stream<List<int>> body;
+  _BodyClient(this.body);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(body, 200);
 }

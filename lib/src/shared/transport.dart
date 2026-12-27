@@ -198,8 +198,9 @@ abstract base class PlexTransport {
   /// Sets the server root URL, stripping a trailing `/` if present.
   ///
   /// Throws a [PlexErrorType.state] [PlexException] for a URL that is
-  /// not `http://` or `https://` with a host: better now than at the first
-  /// request.
+  /// not `http://` or `https://` with a host, or has a `?`, a `#`, or an `@`
+  /// after the host: better now than at the first request. A password in it
+  /// needs its `/`, `?`, `#` and `@` written as `%2F`, `%3F`, `%23` and `%40`.
   set baseUrl(String? value) {
     if (value == null) {
       _shared.baseUrl = null;
@@ -216,6 +217,14 @@ abstract base class PlexTransport {
     if (uri.host.isEmpty) {
       throw PlexException(
         'The server URL has no host: ${_withoutPassword(value)}',
+        type: PlexErrorType.state,
+      );
+    }
+    if (uri.hasQuery || uri.hasFragment || uri.path.contains('@')) {
+      throw PlexException(
+        'The server URL cannot have a ?, a #, or an @ after the host. In a '
+        'password write / as %2F, ? as %3F, # as %23 and @ as %40: '
+        '${_withoutPassword(value)}',
         type: PlexErrorType.state,
       );
     }
@@ -375,7 +384,7 @@ abstract base class PlexTransport {
     try {
       decoded = await _decode(exchange, responseType ?? PlexResponseType.json);
     } on FormatException catch (e, st) {
-      throw _parseError(e, st, exchange.uri);
+      throw _parseError(e, st, exchange.uri, exchange.statusCode);
     }
     _throwIfCancelled(cancelToken, exchange.uri);
     if (decoded != null && decoded is! T) {
@@ -440,7 +449,7 @@ abstract base class PlexTransport {
       // parser expects: a malformed response, reported as one.
       // ignore: avoid_catching_errors
     } catch (e, st) {
-      throw _parseError(e, st, exchange.uri);
+      throw _parseError(e, st, exchange.uri, exchange.statusCode);
     }
     _throwIfCancelled(cancelToken, exchange.uri);
     return result;
@@ -503,15 +512,18 @@ abstract base class PlexTransport {
     // Only the default client leaves the header true: another one may have
     // decoded the body already.
     final encoding = res.headers['content-encoding']?.trim().toLowerCase();
+    // Asking for `identity` is asking for none.
     final asked =
-        extraHeaders?.keys.any((k) => k.toLowerCase() == 'accept-encoding') ??
+        extraHeaders?.entries.any(
+          (h) =>
+              h.key.toLowerCase() == 'accept-encoding' &&
+              h.value.trim().toLowerCase() != 'identity',
+        ) ??
         false;
     if (_shared.inflates &&
         !gzipped &&
         !asked &&
-        encoding != null &&
-        encoding.isNotEmpty &&
-        encoding != 'identity') {
+        const {'br', 'zstd', 'deflate', 'compress'}.contains(encoding)) {
       body.listen(null).cancel().ignore();
       throw _parseError(
         'the body is encoded as "$encoding", which was not asked for',
@@ -754,7 +766,9 @@ abstract base class PlexTransport {
         if (token != null && token.isCancelled) {
           throw cancelledError(uri);
         }
-        if (_shared.session != session) rethrow;
+        if (_shared.session != session || sendsTokenTo(uri) != withToken) {
+          rethrow;
+        }
       }
     }
   }
@@ -1260,9 +1274,15 @@ abstract base class PlexTransport {
     );
   }
 
-  PlexException _parseError(Object e, StackTrace st, Uri uri) => PlexException(
+  PlexException _parseError(
+    Object e,
+    StackTrace st,
+    Uri uri, [
+    int? statusCode,
+  ]) => PlexException(
     'Could not decode the response: $e',
     type: PlexErrorType.parse,
+    statusCode: statusCode,
     path: uri.toString(),
     cause: e,
     stackTrace: st,

@@ -95,4 +95,28 @@ void main() {
     );
     expect(await res.stream.expand((c) => c).toList(), [0x0b, 3, 0x80, 1]);
   });
+
+  test('a resumable download does not save another encoding either', () {
+    answer = (res) {
+      res.headers.set('content-encoding', 'br');
+      res.add([0x0b, 3, 0x80, 1]);
+    };
+    expect(
+      client.downloadToFile(
+        'http://127.0.0.1:${server.port}/f',
+        '${dir.path}/f',
+        resume: true,
+      ),
+      throwsA(isA<PlexException>()),
+    );
+  });
+
+  test('a Content-Encoding that names no encoding is no obstacle', () async {
+    answer = (res) {
+      res.headers.set('content-encoding', 'utf-8');
+      res.add([1, 2, 3, 4]);
+    };
+    final res = await client.requestStream('http://127.0.0.1:${server.port}/f');
+    expect(await res.stream.expand((c) => c).toList(), [1, 2, 3, 4]);
+  });
 }

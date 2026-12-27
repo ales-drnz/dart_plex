@@ -41,6 +41,7 @@ void main() {
       const Duration(milliseconds: 50),
       () => client.connect('http://new:1'),
     );
+    final watch = Stopwatch()..start();
     await expectLater(
       answer,
       throwsA(
@@ -48,6 +49,8 @@ void main() {
       ),
     );
     expect(sent, hasLength(1));
+    // One wait, not one more for each attempt left.
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 1800)));
   });
 
   test('connect() while the token is being renewed', () async {

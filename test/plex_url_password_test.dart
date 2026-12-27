@@ -102,4 +102,32 @@ void main() {
       );
     });
   }
+
+  for (final password in [
+    '/hunter2',
+    '#hunter2',
+    r'\hunter2',
+    '1/hunter2',
+    'p@ss/hunter2',
+    'p@ss?hunter2',
+  ]) {
+    test('a server URL with the password $password is refused', () {
+      final connection = connect((_) async => http.Response('', 500));
+      expect(
+        () => connection.baseUrl = 'http://me:$password@media.example:8096',
+        throwsA(
+          isA<PlexException>()
+              .having((e) => e.type, 'type', PlexErrorType.state)
+              .having((e) => '$e', 'text', isNot(contains('hunter2'))),
+        ),
+      );
+    });
+  }
+
+  test('a password written as a URL wants it is taken', () {
+    final connection = connect((_) async => http.Response('', 500));
+    const url = 'http://me:p%40ss%2Fw%23@media.example:8096/sub';
+    connection.baseUrl = url;
+    expect(connection.baseUrl, url);
+  });
 }
