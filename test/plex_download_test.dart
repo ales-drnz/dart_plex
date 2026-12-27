@@ -95,7 +95,7 @@ void main() {
     expect(leftovers(), isEmpty);
   });
 
-  test('cancelled halfway, with the rest already here, is cancelled', () async {
+  test('cancelled once the last bytes are here, it is cancelled', () async {
     final path = '${dir.path}/small.flac';
     for (final view in [false, true]) {
       final token = PlexCancelToken();
@@ -118,7 +118,11 @@ void main() {
           path,
           absoluteUrl: false,
           cancelToken: view ? null : token,
-          onProgress: (_, _) => token.cancel(),
+          // Told at the end, with every byte on the disk.
+          progressInterval: const Duration(hours: 1),
+          onProgress: (received, total) {
+            if (received == total) token.cancel();
+          },
         ),
         throwsA(
           isA<PlexException>().having(

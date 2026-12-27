@@ -112,7 +112,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
       - run: dart pub get
-      # The web build of the library (transport/platform_web.dart, no
+      # The web build of the library (shared/platform_web.dart, no
       # isolates), in one suite: each file by itself would compile the
       # library again. A suite that needs files, sockets or mirrors says
       # @TestOn('vm') and is left out.

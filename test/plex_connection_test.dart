@@ -1403,4 +1403,32 @@ void main() {
       },
     );
   });
+
+  test('an HTML error page is in the body, not in the message', () async {
+    const page = '<html><body>Nothing here</body></html>';
+    final adapter = CapturingAdapter()
+      ..respond = (_) => CannedResponse(
+        404,
+        utf8.encode(page),
+        contentType: 'text/html; charset=utf-8',
+      );
+    final e = await _caught(_connection(adapter).request<void>('/x'));
+    expect(e.message, 'HTTP 404');
+    expect(e.body, page);
+  });
+
+  test('a 401 says when the client has no token, and only then', () async {
+    final adapter = CapturingAdapter()
+      ..respond = (_) => CannedResponse(401, const []);
+    final conn = _connection(adapter)..token = null;
+    const hint = 'The client has no token';
+    final e = await _caught(conn.request<void>('/x'));
+    expect(e.message, contains(hint));
+    // A sign-in with a wrong password.
+    final post = await _caught(conn.request<void>('/x', method: 'POST'));
+    expect(post.message, isNot(contains(hint)));
+    conn.token = 'refused';
+    final refused = await _caught(conn.request<void>('/x'));
+    expect(refused.message, isNot(contains(hint)));
+  });
 }

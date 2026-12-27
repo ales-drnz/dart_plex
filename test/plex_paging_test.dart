@@ -54,6 +54,19 @@ void main() {
     );
   });
 
+  test(
+    'after a page longer than asked the next one starts at its end',
+    () async {
+      final asked = <int>[];
+      final rows = await PlexPaging.items((start, size) async {
+        asked.add(start);
+        return [for (var i = start; i < start + size + 5 && i < 38; i++) i];
+      }, pageSize: 10).toList();
+      expect(rows, [for (var i = 0; i < 38; i++) i]);
+      expect(asked, [0, 15, 30]);
+    },
+  );
+
   group('prefetch', () {
     test('asks for the same pages, and no more', () async {
       final (fetch, asked) = source(250);
