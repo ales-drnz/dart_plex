@@ -676,7 +676,7 @@ abstract base class PlexTransport {
     Map<String, Object?>? queryParameters, {
     required bool absoluteUrl,
   }) {
-    _checkOpen();
+    requireOpen();
     try {
       return buildUri(absoluteUrl ? path : _resolve(path), queryParameters);
     } on FormatException catch (e, st) {
@@ -690,7 +690,9 @@ abstract base class PlexTransport {
     }
   }
 
-  void _checkOpen() {
+  /// Throws a [PlexErrorType.state] [PlexException] after [close]: for
+  /// every request, and for what opens a connection of its own.
+  void requireOpen() {
     if (_shared.closed) {
       throw const PlexException(
         'PlexClient.close() has been called.',
@@ -880,7 +882,7 @@ abstract base class PlexTransport {
     required String? sessionToken,
     required PlexCancelToken? cancelToken,
   }) async {
-    _checkOpen();
+    requireOpen();
     final token = cancelToken ?? scopeToken;
     if (token != null && token.isCancelled) throw cancelledError(uri);
 

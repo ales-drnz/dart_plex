@@ -21,8 +21,6 @@ final class PlexConnection extends PlexTransport {
   /// Renews the token after a `401` or `498` (plex.tv JWTs).
   final PlexTokenRenewal renewal;
 
-  final _Life _life;
-
   /// Responses at least this large are decoded — and, for the typed calls,
   /// parsed into models — on a background isolate instead of the caller's.
   ///
@@ -51,14 +49,12 @@ final class PlexConnection extends PlexTransport {
     super.receiveTimeout,
     super.jsonIsolateThreshold = defaultJsonIsolateThreshold,
     super.retryPolicy,
-  }) : renewal = PlexTokenRenewal(),
-       _life = _Life();
+  }) : renewal = PlexTokenRenewal();
 
   /// A view of [parent] whose requests are cancelled by [cancelToken]; see
   /// [PlexTransport.scoped].
   PlexConnection.scoped(PlexConnection super.parent, super.cancelToken)
     : renewal = parent.renewal,
-      _life = parent._life,
       super.scoped();
 
   /// A connection to another server with a session of its own; see
@@ -69,28 +65,10 @@ final class PlexConnection extends PlexTransport {
     required super.baseUrl,
     required super.token,
   }) : renewal = PlexTokenRenewal()..renewer = parent.renewal.renewer,
-       _life = parent._life,
        super.apart();
 
   /// Whether a PMS base URL and a token are both set.
   bool get isAuthenticated => baseUrl != null && token != null;
-
-  @override
-  void close() {
-    _life.closed = true;
-    super.close();
-  }
-
-  /// Throws a [PlexErrorType.state] [PlexException] after [close], for what
-  /// opens a connection without a request of the transport.
-  void requireOpen() {
-    if (_life.closed) {
-      throw const PlexException(
-        'PlexClient.close() has been called.',
-        type: PlexErrorType.state,
-      );
-    }
-  }
 
   /// Throw a [PlexErrorType.state] [PlexException] if no PMS base URL has
   /// been configured yet.
@@ -157,9 +135,4 @@ final class PlexConnection extends PlexTransport {
       cancelled: () => PlexTransport.cancelledError(uri),
     );
   }
-}
-
-/// What a connection and its views know together: whether it is closed.
-final class _Life {
-  bool closed = false;
 }
