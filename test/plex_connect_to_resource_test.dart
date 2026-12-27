@@ -109,6 +109,7 @@ void main() {
         'http://[2001:db8::2]:32400',
         'https://1-2-3-4.abc.plex.direct:32400',
         'http://192.168.1.2:32400/x',
+        'http://user:pw@host.example:32400/plex',
       ]) {
         expect(PlexServerConnection.bracketIpv6(url), url);
       }
@@ -287,6 +288,36 @@ void main() {
         isTrue,
       );
     });
+
+    test(
+      'a server of someone else without a token gets none of yours',
+      () async {
+        final adapter = CapturingAdapter({
+          'MediaContainer': {'machineIdentifier': 'machine-1'},
+        });
+        final plex = client(adapter)..setToken('account-token');
+        await expectLater(
+          plex.connectToResource(
+            PlexResource.fromJson({
+              'name': 'Friend',
+              'clientIdentifier': 'machine-1',
+              'provides': 'server',
+              'owned': false,
+              'connections': [_conn('https://friend.example:32400')],
+            }),
+          ),
+          throwsA(
+            isA<PlexException>().having(
+              (e) => e.type,
+              'type',
+              PlexErrorType.auth,
+            ),
+          ),
+        );
+        expect(adapter.requests, isEmpty);
+        expect(plex.baseUrl, isNull);
+      },
+    );
 
     test('a resource without a token gets the account token, not the one of '
         'the server before', () async {

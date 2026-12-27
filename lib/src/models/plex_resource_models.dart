@@ -267,8 +267,11 @@ final class PlexServerConnection {
     if (scheme < 0) return url;
     final rest = url.substring(scheme + 3);
     final slash = rest.indexOf('/');
-    final authority = slash < 0 ? rest : rest.substring(0, slash);
+    final whole = slash < 0 ? rest : rest.substring(0, slash);
     final tail = slash < 0 ? '' : rest.substring(slash);
+    // The colon of `user:password@` is none of the address.
+    final user = whole.substring(0, whole.lastIndexOf('@') + 1);
+    final authority = whole.substring(user.length);
     if (authority.startsWith('[') || ':'.allMatches(authority).length < 2) {
       return url;
     }
@@ -277,7 +280,7 @@ final class PlexServerConnection {
     final hasPort = colons > 7 || authority.contains('::');
     final host = hasPort ? authority.substring(0, lastColon) : authority;
     final port = hasPort ? authority.substring(lastColon) : '';
-    return '${url.substring(0, scheme + 3)}[$host]$port$tail';
+    return '${url.substring(0, scheme + 3)}$user[$host]$port$tail';
   }
 }
 

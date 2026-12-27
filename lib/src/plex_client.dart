@@ -533,7 +533,9 @@ class PlexClient {
   ///
   /// For an owned server the resource's token can be the account's JWT;
   /// [useJwt] then renews it on the server too. A resource without a token
-  /// is tried with [accountToken].
+  /// is tried with [accountToken] when it is [PlexResource.owned]; one of
+  /// somebody else ends with a [PlexErrorType.auth] error, so that they never
+  /// receive the token of your account.
   ///
   /// The client moves to the server only at the end: until then, and
   /// after a failure, it keeps its previous server, connection and
@@ -602,6 +604,13 @@ class PlexClient {
     Duration? grace,
   ) async {
     final resource = attempt.resource;
+    if (resource.accessToken.isEmpty && !resource.owned) {
+      throw PlexException(
+        'plex.tv gave no token for "${resource.name}", a server of someone '
+        'else: read the resources again',
+        type: PlexErrorType.auth,
+      );
+    }
     final http = PlexConnection.scoped(_http, attempt.token);
     try {
       final picked = await PlexAccountApi(
