@@ -90,6 +90,18 @@ final class PlexLibrarySection {
     );
   }
 
+  /// `true` when this section holds music.
+  bool get isMusic => type == PlexLibraryType.music;
+
+  /// `true` when this section holds movies.
+  bool get isMovies => type == PlexLibraryType.movie;
+
+  /// `true` when this section holds TV shows.
+  bool get isTvShows => type == PlexLibraryType.show;
+
+  /// `true` when this section holds photos.
+  bool get isPhotos => type == PlexLibraryType.photo;
+
   @override
   String toString() => 'PlexLibrarySection(${type.name} $id, $title)';
 }

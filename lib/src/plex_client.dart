@@ -189,6 +189,10 @@ class PlexClient {
 
   /// Build a client carrying [credentials].
   ///
+  /// [baseUrl] and [accessToken] are the server and the token to start
+  /// with, for an app that has saved them: the same as calling [connect]
+  /// on the new client, or [setToken] for a token alone.
+  ///
   /// Pass an [httpClient] to choose the HTTP stack — for example a
   /// `CupertinoClient` (`package:cupertino_http`) or a `CronetClient`
   /// (`package:cronet_http`) for HTTP/2 and the system proxy, or a
@@ -235,6 +239,8 @@ class PlexClient {
   /// ```
   PlexClient({
     required PlexCredentials credentials,
+    String? baseUrl,
+    String? accessToken,
     http.Client? httpClient,
     Duration connectTimeout = const Duration(seconds: 15),
     int? maxConnectionsPerHost,
@@ -258,6 +264,11 @@ class PlexClient {
     registerConnection(this, _http);
     _http.renewal.renewer = tokenRenewer;
     notifications = PlexNotificationsApi(_http, connector: webSocketConnector);
+    if (baseUrl != null) {
+      connect(baseUrl, accessToken: accessToken);
+    } else if (accessToken != null) {
+      setToken(accessToken);
+    }
   }
 
   PlexClient._scoped(PlexClient parent, PlexCancelToken token)

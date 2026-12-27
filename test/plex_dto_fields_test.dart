@@ -292,6 +292,21 @@ void main() {
       expect(s.createdAt, isNotNull);
       expect(s.locations, ['/data/Music']);
     });
+
+    test('isMusic, isMovies, isTvShows and isPhotos name the kind', () {
+      for (final (wire, kind) in [
+        ('artist', 0),
+        ('movie', 1),
+        ('show', 2),
+        ('photo', 3),
+        ('other', -1),
+      ]) {
+        final s = PlexLibrarySection.fromJson({'key': '1', 'type': wire});
+        final kinds = [s.isMusic, s.isMovies, s.isTvShows, s.isPhotos];
+        expect(kinds.indexOf(true), kind, reason: wire);
+        expect(kinds.where((k) => k), hasLength(kind < 0 ? 0 : 1));
+      }
+    });
   });
 
   group('PlexMetadata.fromJson', () {
