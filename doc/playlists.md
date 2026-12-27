@@ -129,7 +129,13 @@ If you want to show the rule itself, `generators` returns it.
 The server can turn `.m3u` files into playlists. The path is on the server's disk, not on the device where your app runs, and can be one file or a folder:
 
 ```dart
-final imported = await plex.playlists.upload(path: '/srv/music/playlists');
+await plex.playlists.upload(
+  path: '/srv/music/playlists',
+  sectionId: music.id,
+);
+final playlists = await plex.playlists.list();
 ```
 
-If you import the same path again, the new playlist replaces the old one. Pass `force: false` to keep both: the new one then has the date and time in its name.
+`sectionId` is the library that the tracks are in, and the server refuses the call without it. It does not say what it imported, and gives no error for a path that does not exist, so read the list again.
+
+If you import the same path again, the new playlist replaces the old one. Pass `force: false` to keep both, which then have the same name.

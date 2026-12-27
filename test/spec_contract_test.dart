@@ -60,6 +60,11 @@ const _allowedExtras = <String, Map<String, String>>{
     'X-Plex-Client-Profile-Extra':
         'transcode target and bitrate limitation (verified: 96 -> 96 kbps)',
   },
+  'POST /playlists/upload': {
+    'sectionID':
+        'PMS 1.43.6 answers 400 without it ("Missing required query '
+        'parameter sectionID"), and imports with it',
+  },
   'GET /library/sections/{sectionId}/all': {
     'type':
         'the item kind; verified on PMS 1.43.2 (integration: library, music)',

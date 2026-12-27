@@ -326,21 +326,29 @@ class PlexPlaylistsApi {
   ///
   /// [path] is the absolute path on the server to either a directory of
   /// m3u files (each file becomes a separate playlist) or a single
-  /// playlist file.
+  /// playlist file. A path that does not exist gives no error (PMS 1.43.6).
   ///
-  /// [force] controls duplicate handling and defaults to `true` to match
-  /// the server's default behaviour: a playlist uploaded with the same
-  /// path overwrites the existing one. Pass `false` to instead create a
-  /// new playlist suffixed with the upload date and time.
+  /// [sectionId] is the library the tracks are in. Always pass it: without
+  /// it PMS 1.43.2 and 1.43.6 refuse the call with 400.
   ///
-  /// Returns the playlists created or overwritten by the import.
+  /// With [force], the default, importing the same path again replaces the
+  /// playlist made from it. Pass `false` to add another one, with the same
+  /// title on PMS 1.43.6.
+  ///
+  /// Returns the playlists the server names in its answer. PMS 1.43.6
+  /// names none, so the list is empty: read them with [list].
   Future<List<PlexMetadata>> upload({
     required String path,
     bool force = true,
+    String? sectionId,
   }) => _http.requestJson(
     '/playlists/upload',
     method: 'POST',
-    queryParameters: {'path': path, 'force': force ? 1 : 0},
-    itemsOf('Metadata', PlexMetadata.fromJson),
+    queryParameters: {
+      'path': path,
+      'force': force ? 1 : 0,
+      'sectionID': ?sectionId,
+    },
+    entriesOf('Metadata', PlexMetadata.fromJson),
   );
 }

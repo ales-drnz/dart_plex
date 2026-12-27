@@ -157,6 +157,33 @@ void main() {
     });
   });
 
+  group('playlists.upload', () {
+    test('names the section, and an empty answer is an empty list', () async {
+      final adapter = CapturingAdapter()
+        ..respond = (_) => CannedResponse(200, const []);
+      final uploaded = await testClient(
+        adapter,
+      ).playlists.upload(path: '/srv/a.m3u', sectionId: '3', force: false);
+
+      expect(uploaded, isEmpty);
+      expect(adapter.last!.method, 'POST');
+      expect(adapter.last!.uri.queryParameters, {
+        'path': '/srv/a.m3u',
+        'force': '0',
+        'sectionID': '3',
+      });
+    });
+
+    test('sends no section unless given', () async {
+      final (client, adapter) = _client();
+      expect(await client.playlists.upload(path: '/srv/a.m3u'), hasLength(1));
+      expect(
+        adapter.last!.uri.queryParameters.containsKey('sectionID'),
+        isFalse,
+      );
+    });
+  });
+
   group('playlists.generators', () {
     late CapturingAdapter adapter;
     late PlexClient plex;

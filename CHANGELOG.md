@@ -15,6 +15,7 @@
 **Fixed**
 - `playlists.create()` without items creates an empty playlist, where the server refused it.
 - `playlists.create()` and `addItems()` take any number of items, and send more than 2,000 in groups.
+- `playlists.upload()` takes the `sectionId` that the server wants, without which every import was refused.
 - `connectToResource()` tries a server that has no token of its own with the account token, not with the one of the server before.
 - A request that waits for a retry or for a new token no longer goes back to the old server when the client has changed server, and fails instead.
 - A download cancelled when its last bytes have already arrived ends as cancelled.
