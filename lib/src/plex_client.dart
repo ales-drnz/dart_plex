@@ -34,7 +34,6 @@ import 'api/plex_subscriptions_api.dart';
 import 'api/plex_transcoder_api.dart';
 import 'api/plex_ultra_blur_api.dart';
 import 'api/plex_updater_api.dart';
-import 'plex_client_session.dart';
 import 'plex_connecting.dart';
 import 'plex_connection.dart';
 import 'plex_credentials.dart';
@@ -45,10 +44,11 @@ import 'plex_jwt.dart';
 import 'plex_models.dart';
 import 'plex_session_state.dart';
 import 'plex_token_renewal.dart';
-import 'transport/plex_cancel_token.dart';
-import 'transport/plex_response.dart';
-import 'transport/plex_retry_policy.dart';
-import 'transport/raw_json.dart';
+import 'shared/cancel_token.dart';
+import 'shared/client_session.dart';
+import 'shared/raw_json.dart';
+import 'shared/response.dart';
+import 'shared/retry_policy.dart';
 
 /// Stateful façade over the Plex API.
 ///

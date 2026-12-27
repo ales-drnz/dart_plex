@@ -8,7 +8,6 @@ library;
 
 import '../parsing/plex_parsing.dart';
 import '../parsing/plex_query.dart';
-import '../plex_client_session.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
@@ -16,6 +15,7 @@ import '../plex_filter.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
+import '../shared/client_session.dart';
 import 'plex_lookup_helpers.dart';
 
 part 'plex_library_item_details.dart';
@@ -229,9 +229,9 @@ class PlexLibraryApi
     final wanted = List.of(ratingKeys);
     final segments = {for (final key in wanted) seg(key)}.toList();
     final found = <String, PlexMetadata>{};
-    final same = SameSession(_http);
+    final check = sameSession(_http);
     for (var i = 0; i < segments.length; i += group) {
-      same.check();
+      check();
       final keys = segments.skip(i).take(group).join(',');
       // 404 when the server has none of the group.
       final items = await _http.requestJsonOrNull(

@@ -8,6 +8,7 @@ library;
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/src/plex_connection.dart';
 import 'package:dart_plex/src/plex_urls.dart';
+import 'package:dart_plex/src/shared/transport.dart';
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
@@ -75,7 +76,7 @@ void main() {
       expect(seg('50%'), '50%25');
       expect(seg(r'a\b'), 'a%5Cb');
       expect(
-        PlexConnection.buildUri(
+        buildUri(
           'http://h/library/metadata/${seg('1/../2')}',
           null,
         ).pathSegments,

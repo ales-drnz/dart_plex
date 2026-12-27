@@ -5,12 +5,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'plex_client.dart';
-import 'plex_client_session.dart';
-import 'plex_error_type.dart';
-import 'plex_exception.dart';
-import 'transport/plex_cancel_token.dart';
-import 'transport/plex_response.dart';
+import '../plex_client.dart';
+import '../plex_error_type.dart';
+import '../plex_exception.dart';
+import 'cancel_token.dart';
+import 'client_session.dart';
+import 'response.dart';
 
 /// Downloads straight to disk.
 ///
@@ -33,7 +33,7 @@ extension PlexDownload on PlexClient {
   /// with [resume] asks for the rest only (`Range`, with `If-Range` so a
   /// file changed on the server meanwhile is sent whole again) and
   /// appends it. A range whose `ETag` or `Last-Modified` is not the
-  /// part's is not appended: Plex Media Server sends the range even when
+  /// part's is not appended: PMS sends the range even when
   /// `If-Range` names another version. A server that answers with the
   /// whole file, a range of another version, or a part kept
   /// without the server's `ETag` or `Last-Modified`, starts it over. An

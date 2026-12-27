@@ -10,11 +10,14 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Opens the notifications WebSocket on `dart:io`.
 ///
+/// [connectTimeout] bounds the handshake: past it the attempt is aborted
+/// and `ready` fails with a [TimeoutException]. A timeout on `ready`
+/// alone left the TCP connect to an address that never answers running
+/// for the system's own limit, about two minutes, holding a socket and
+/// keeping the isolate alive after `close()`.
+///
 /// No ping interval: PMS answers only the first ping of a connection, so
 /// `dart:io` would close a healthy socket on the second.
-/// [connectTimeout] bounds the handshake: past it the attempt is aborted
-/// (the socket is not left to connect behind the caller's back) and
-/// `ready` fails with a [TimeoutException].
 WebSocketChannel connectNotificationsSocket(
   Uri uri, {
   Duration? connectTimeout,

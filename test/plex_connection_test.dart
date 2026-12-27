@@ -14,6 +14,7 @@ import 'dart:isolate';
 
 import 'package:dart_plex/dart_plex.dart';
 import 'package:dart_plex/src/plex_connection.dart';
+import 'package:dart_plex/src/shared/transport.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 
@@ -63,7 +64,7 @@ Future<PlexException> _caught(Future<Object?> call) async {
 void main() {
   group('query encoding (as the 0.1 Dio transport sent it)', () {
     Uri build(Map<String, dynamic> qp, [String url = 'https://h/p']) =>
-        PlexConnection.buildUri(url, qp);
+        buildUri(url, qp);
 
     test('keys and string values are form-encoded', () {
       final uri = build({'searchTerm': 'Rock & Roll/2', 'year>>': '2009'});

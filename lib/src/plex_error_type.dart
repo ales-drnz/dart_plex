@@ -4,7 +4,7 @@
 
 /// @docImport 'plex_client.dart';
 /// @docImport 'plex_exception.dart';
-/// @docImport 'transport/plex_cancel_token.dart';
+/// @docImport 'shared/cancel_token.dart';
 library;
 
 /// Semantic categories for failures coming out of [PlexClient].

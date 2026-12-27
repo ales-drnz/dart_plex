@@ -13,7 +13,7 @@ import 'package:meta/meta.dart';
 import 'plex_client.dart';
 import 'plex_connection.dart';
 import 'plex_exception.dart';
-import 'transport/plex_cancel_token.dart';
+import 'shared/cancel_token.dart';
 
 /// Retries a request refused with `401` or `498` once, with the token
 /// [renewer] returns. One per connection; its scoped views share it.

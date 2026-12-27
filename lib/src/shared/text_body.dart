@@ -2,17 +2,30 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-/// The text of a file PMS streams as it is on disk. Not exported.
-/// @docImport '../api/plex_streaming_api.dart';
-library;
-
 import 'dart:convert';
 
-/// Decode a whole text body Plex streamed off disk, picking the codec the
-/// bytes — and, failing that, the response header — actually call for.
+/// Decode a whole text body — a subtitle or lyric file the server streams
+/// off disk — picking the codec the bytes, and failing that the response
+/// header, call for.
 ///
-/// See [PlexStreamingApi.lyrics] for why the order is BOM, then declared
-/// charset, then a strict UTF-8 attempt with a Latin-1 fallback.
+/// Such a file's encoding is not fixed, so the codec is chosen in this
+/// order:
+///
+///  1. A byte-order mark — UTF-8 (`EF BB BF`), UTF-16 LE (`FF FE`) or
+///     UTF-16 BE (`FE FF`). The mark outranks the header and is consumed:
+///     a leading U+FEFF would push the first cue or `[mm:ss.xx]` off the
+///     start of its line.
+///  2. The `charset` of [contentType], when it names a codec handled here.
+///     An unknown charset, or none, falls through.
+///  3. A strict UTF-8 decode, falling back to Latin-1 when it throws.
+///     Decoding byte by byte — what `String.fromCharCodes` does — turned
+///     every accented character of a UTF-8 file into two (`Perché` →
+///     `PerchÃ©`).
+///
+/// A declared `charset=utf-8` the bytes contradict still degrades to
+/// Latin-1 rather than throwing.
+///
+/// Not exported.
 String decodeTextBody(List<int> bytes, {String? contentType}) {
   if (bytes.length >= 3 &&
       bytes[0] == 0xEF &&

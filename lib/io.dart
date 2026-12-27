@@ -8,4 +8,4 @@
 /// usable on the web.
 library;
 
-export 'src/plex_download.dart';
+export 'src/shared/download.dart';

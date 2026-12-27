@@ -11,14 +11,14 @@ import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../notifications/sse_parser.dart';
-import '../notifications/ws_connect_io.dart'
-    if (dart.library.js_interop) '../notifications/ws_connect_web.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_events.dart';
 import '../plex_exception.dart';
 import '../plex_urls.dart';
-import '../transport/plex_cancel_token.dart';
+import '../shared/cancel_token.dart';
+import '../shared/ws_connect_io.dart'
+    if (dart.library.js_interop) '../shared/ws_connect_web.dart';
 
 /// Opens the notifications WebSocket at [uri] in the app's own way; see
 /// the `webSocketConnector` of [PlexClient.new].

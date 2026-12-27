@@ -13,7 +13,7 @@ import 'plex_connection.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';
 import 'plex_models.dart';
-import 'transport/plex_cancel_token.dart';
+import 'shared/cancel_token.dart';
 
 /// One attempt of [PlexClient.connectToResource] in progress, and every
 /// caller that waits for it. Not exported.

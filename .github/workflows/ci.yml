@@ -145,8 +145,8 @@ jobs:
       - run: dart pub get
       - run: dart pub publish --dry-run
 
-  transport-drift:
-    name: Transport drift against dart_jellyfin
+  shared-code:
+    name: Shared code against dart_jellyfin
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -188,7 +188,7 @@ jobs:
         working-directory: dart_plex
         run: |
           dart pub get
-          dart run tool/transport_drift.dart . ../dart_jellyfin
+          dart run tool/shared_code.dart ../dart_jellyfin
 
   integration:
     name: Integration (PMS in Docker)

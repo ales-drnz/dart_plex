@@ -11,7 +11,6 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 
 import '../parsing/plex_json.dart';
-import '../parsing/plex_text_body.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
@@ -19,7 +18,8 @@ import '../plex_models.dart';
 import '../plex_pass.dart' as pass;
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
-import '../transport/plex_response.dart';
+import '../shared/response.dart';
+import '../shared/text_body.dart';
 import 'plex_lookup_helpers.dart';
 
 /// Transcode decisions and streaming URLs.

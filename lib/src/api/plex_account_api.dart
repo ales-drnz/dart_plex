@@ -21,8 +21,8 @@ import '../plex_jwt.dart';
 import '../plex_models.dart';
 import '../plex_session_state.dart';
 import '../plex_vocabulary.dart';
-import '../transport/plex_cancel_token.dart';
-import '../transport/plex_response.dart';
+import '../shared/cancel_token.dart';
+import '../shared/response.dart';
 
 part 'plex_account_discovery.dart';
 part 'plex_account_home.dart';
