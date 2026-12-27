@@ -19,6 +19,7 @@ import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 import '_helpers/capturing_client.dart';
+import '_helpers/timers.dart';
 
 /// A server that answers `/identity` for `machine-1` after [delay], or
 /// never when [delay] is `null`.
@@ -80,42 +81,41 @@ void main() {
     return (b, w);
   }
 
-  test('a silent better candidate costs about the first answer, not the '
-      'timeout', () async {
-    final (better, worse) = await pair(null, Duration.zero);
+  /// How long a silent better candidate is given, once the worse one has
+  /// answered after [first]; and how long the whole search took.
+  Future<(Duration, Duration)> graceAfter(
+    Duration first, {
+    required Duration grace,
+  }) async {
+    final (better, worse) = await pair(null, first);
+    final asked = <Duration>[];
     final watch = Stopwatch()..start();
-    // The default timeout, 10 s, and the default grace, 400 ms: the
-    // worse candidate answers at once, so the wait is the 50 ms floor.
-    final picked = await plex.account.findConnection(_resource(better, worse));
-    expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
-    // Far from both: a busy machine is not a failure, a wait for the
-    // timeout is.
-    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
-  });
-
-  test('a better candidate gets as long as the first answer took', () async {
-    final (better, worse) = await pair(
-      const Duration(milliseconds: 1200),
-      const Duration(milliseconds: 1000),
-    );
-    final picked = await plex.account.findConnection(
-      _resource(better, worse),
-      grace: const Duration(seconds: 2),
-    );
-    expect(picked!.uri, 'http://127.0.0.1:${better.port}');
-    expect(picked.kind, PlexConnectionKind.local);
-  });
-
-  test('but no longer, even with a longer grace', () async {
-    final (better, worse) = await pair(null, const Duration(milliseconds: 100));
-    final watch = Stopwatch()..start();
-    final picked = await plex.account.findConnection(
-      _resource(better, worse),
-      grace: const Duration(seconds: 8),
+    // The others are timeouts, longer than any grace here, or the 25 ms of dart:io between two addresses.
+    bool isGrace(Duration wait) =>
+        wait >= const Duration(milliseconds: 50) && wait <= grace;
+    final picked = await notingTimers(
+      () => plex.account.findConnection(_resource(better, worse), grace: grace),
+      asked: asked,
+      skip: isGrace,
     );
     expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
-    // About 200 ms, not the 8 s of the grace.
-    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    return (asked.singleWhere(isGrace), watch.elapsed);
+  }
+
+  const first = Duration(milliseconds: 80);
+
+  test('a silent better candidate gets as long as the first answer took, '
+      'even with a longer grace', () async {
+    const grace = Duration(seconds: 8);
+    final (wait, total) = await graceAfter(first, grace: grace);
+    expect(wait, greaterThanOrEqualTo(first));
+    expect(wait, lessThanOrEqualTo(total));
+  });
+
+  test('the grace is the most it gets', () async {
+    const grace = Duration(milliseconds: 60);
+    final (wait, _) = await graceAfter(first, grace: grace);
+    expect(wait, grace);
   });
 
   // In process, without sockets: the 15 ms timer is due before the 50 ms one
@@ -156,44 +156,34 @@ void main() {
     expect(picked!.uri, 'http://better.test:32400');
   });
 
-  test('the grace is the most a better candidate gets', () async {
-    final (better, worse) = await pair(null, const Duration(seconds: 2));
-    final watch = Stopwatch()..start();
-    final picked = await plex.account.findConnection(
-      _resource(better, worse),
-      grace: const Duration(milliseconds: 100),
-    );
-    expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
-    // 2 s for the first answer, then the 100 ms grace, not 2 s more.
-    expect(watch.elapsed, lessThan(const Duration(milliseconds: 3500)));
-  });
-
   test('without a grace, the better candidate is waited for until the '
       'timeout', () async {
     final (better, worse) = await pair(null, Duration.zero);
+    const timeout = Duration(milliseconds: 150);
     final watch = Stopwatch()..start();
     final picked = await plex.account.findConnection(
       _resource(better, worse),
-      timeout: const Duration(milliseconds: 600),
+      timeout: timeout,
       grace: null,
     );
     expect(picked!.uri, 'http://127.0.0.1:${worse.port}');
-    expect(
-      watch.elapsed,
-      greaterThanOrEqualTo(const Duration(milliseconds: 550)),
-    );
+    expect(watch.elapsed, greaterThanOrEqualTo(timeout * 0.9));
   });
 
   test('connectToResource passes its grace on', () async {
     final (better, worse) = await pair(null, Duration.zero);
-    final watch = Stopwatch()..start();
-    final picked = await plex.connectToResource(
-      _resource(better, worse),
-      grace: const Duration(milliseconds: 50),
-      verifyToken: false,
+    const grace = Duration(milliseconds: 40);
+    final asked = <Duration>[];
+    final picked = await notingTimers(
+      () => plex.connectToResource(
+        _resource(better, worse),
+        grace: grace,
+        verifyToken: false,
+      ),
+      asked: asked,
     );
     expect(picked.uri, 'http://127.0.0.1:${worse.port}');
     expect(plex.baseUrl, 'http://127.0.0.1:${worse.port}');
-    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    expect(asked, contains(grace));
   });
 }
