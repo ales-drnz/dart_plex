@@ -39,11 +39,16 @@ final class _DefaultClient extends IOClient {
     : _idleTimeout = _inner.idleTimeout,
       super(_inner);
 
+  /// How many [_closeIdle] are at work: requests can time out together.
+  int _closing = 0;
+
   Future<void> _closeIdle() async {
+    _closing++;
     // Each idle connection gets a new timer, which fires before this one.
     _inner.idleTimeout = Duration.zero;
     await Future<void>.delayed(Duration.zero);
-    _inner.idleTimeout = _idleTimeout;
+    // Only the last one: a longer time would stop the timers of the others.
+    if (--_closing == 0) _inner.idleTimeout = _idleTimeout;
   }
 }
 
