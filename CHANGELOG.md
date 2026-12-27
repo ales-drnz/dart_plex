@@ -11,18 +11,20 @@
 - An HTML page that comes with an error is only in `body`, no longer in `message`.
 - After `close()`, `connectWebSocket()` and `connectEventSource()` throw a `state` error.
 - After a timeout the idle connections close, so a change of network costs one wait instead of several.
+- A server URL with a `?`, a `#`, or an `@` after the host is refused with a `state` error, which says how to write such a character of a password.
 
 **Fixed**
 - `playlists.create()` without items creates an empty playlist, where the server refused it.
 - `playlists.create()` and `addItems()` take any number of items, and send more than 2,000 in groups.
 - `playlists.upload()` takes the `sectionId` that the server wants, without which every import was refused.
-- `connectToResource()` tries a server that has no token of its own with the account token, not with the one of the server before.
+- `connectToResource()` tries a server of yours that has no token of its own with the account token, not with the one of the server before, and gives an `auth` error for one of somebody else.
 - A request that waits for a retry or for a new token no longer goes back to the old server when the client has changed server, and fails instead.
 - A download cancelled when its last bytes have already arrived ends as cancelled.
-- A download fails when the server sends only a part, or a compressed body, that was not asked for.
+- A download fails when the server sends only a part that was not asked for, and so do a download and `requestStream()` when the body is compressed in a way that was not asked for.
 - With an HTTP client of your own that wraps the body, a cancelled request always ends, and leaves no uncaught error.
 - `requestStream()` with `stallTimeout: false` no longer waits forever for the text of an error.
 - The artwork versions of an item, such as `thumbVersion`, are `null` for a badly encoded path instead of throwing.
+- A server URL with a user name, a password and a port is no longer taken for an IPv6 address.
 - A password in the server URL no longer appears in exceptions when it contains a `/` or a `#`.
 
 ## [0.5.0] - 26-12-2026

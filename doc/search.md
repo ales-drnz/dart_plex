@@ -52,7 +52,7 @@ Future<void> onQueryChanged(String text) async {
 
 A cancelled search throws, and `isCancelled` tells it apart from a real failure. A token works only once, which is why each search creates a new one.
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/typing.svg" width="100%" alt="A time axis from 0 to 800 ms. The keys d, a, f, t come at 0, 140, 300 and 420 ms. Each key cancels the search of the one before, and only the search for daft, from 420 to 700 ms, returns its List of PlexHub."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/typing.svg" width="100%" alt="A time axis from 0 to 800 ms. The keys d, a, f, t come at 0, 140, 300 and 420 ms. One letter searches nothing. Then each key cancels the search of the one before, and only the search for daft, from 420 to 700 ms, returns its List of PlexHub."></picture>
 
 ## Choosing another kind of search
 

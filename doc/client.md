@@ -136,7 +136,7 @@ If the connection fails, the client stays on the server it had before. To change
 
 ### Opening the app again faster
 
-`connectToResource` needs the list from plex.tv and tries every address. When the app starts, first try the address that worked the last time. Save `plex.connection?.uri` and `plex.token` after each connection, in the same safe place as the session:
+`connectToResource` needs the list from plex.tv and tries every address. When the app starts, first try the address that worked the last time. Save `plex.baseUrl` and `plex.token` after each connection, in the same safe place as the session:
 
 ```dart
 Future<void> reopenServer() async {

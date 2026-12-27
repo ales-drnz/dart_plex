@@ -1,3 +1,9 @@
+# Migrating to 0.5.1
+
+Your code keeps building, unless a test has a class that implements `PlexPlaylistsApi`. Add the new parameter of `upload()` there, `sectionId`.
+
+If your app connects to a URL with a user name and a password, write a `/`, `?`, `#` or `@` of the password as `%2F`, `%3F`, `%23` or `%40`. The client now refuses such a URL, where it used to call the wrong address.
+
 # Migrating to 0.5.0
 
 You need to change your code if it looks up one thing and catches `isNotFound`, if it changes server or user while `connectToResource` is still running, or if it renews a token with `setToken`. The analyzer cannot see any of this, so search your code for these three names. It does see the last change, which is only for tests.
