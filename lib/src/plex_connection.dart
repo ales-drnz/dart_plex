@@ -2,6 +2,9 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+/// @docImport 'plex_client.dart';
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -9,7 +12,6 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 
-import 'plex_client.dart';
 import 'plex_credentials.dart';
 import 'plex_error_type.dart';
 import 'plex_exception.dart';

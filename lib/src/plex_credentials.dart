@@ -2,8 +2,10 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-import 'plex_error_type.dart';
-import 'plex_exception.dart';
+/// @docImport 'plex_error_type.dart';
+/// @docImport 'plex_exception.dart';
+library;
+
 import 'plex_header_value.dart';
 
 /// Identity of the client app talking to Plex.

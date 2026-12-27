@@ -2,7 +2,9 @@
 # dart_jellyfin, names normalised: "-" in dart_plex only, "+" in
 # dart_jellyfin only. Written by tool/transport_drift.dart --update.
 == lib/src/plex_connection.dart ↔ lib/src/jellyfin_connection.dart
-- import 'x_client.dart';
+- /// @docImport 'x_client.dart';
+- library;
+- 
 + import 'x_auth_header.dart';
 - import 'x_header_value.dart';
 - import 'x_token_renewal.dart';

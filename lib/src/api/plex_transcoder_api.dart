@@ -5,11 +5,11 @@
 /// @docImport '../plex_client.dart';
 /// @docImport '../plex_exception.dart';
 /// @docImport 'plex_images_api.dart';
+/// @docImport 'plex_streaming_api.dart';
 library;
 
 import '../plex_connection.dart';
 import '../plex_urls.dart';
-import 'plex_streaming_api.dart';
 
 /// `/photo/:/transcode` and `/{audio|video|photo}/:/transcode/...` —
 /// universal transcode URL builders.

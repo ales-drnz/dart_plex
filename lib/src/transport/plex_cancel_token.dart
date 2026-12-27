@@ -2,13 +2,14 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+/// @docImport '../plex_client.dart';
+/// @docImport '../plex_error_type.dart';
+/// @docImport '../plex_exception.dart';
+library;
+
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-
-import '../plex_client.dart';
-import '../plex_error_type.dart';
-import '../plex_exception.dart';
 
 /// Cancels requests that are still in flight.
 ///
