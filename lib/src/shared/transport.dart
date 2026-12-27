@@ -503,8 +503,12 @@ abstract base class PlexTransport {
     // Only the default client leaves the header true: another one may have
     // decoded the body already.
     final encoding = res.headers['content-encoding']?.trim().toLowerCase();
+    final asked =
+        extraHeaders?.keys.any((k) => k.toLowerCase() == 'accept-encoding') ??
+        false;
     if (_shared.inflates &&
         !gzipped &&
+        !asked &&
         encoding != null &&
         encoding.isNotEmpty &&
         encoding != 'identity') {

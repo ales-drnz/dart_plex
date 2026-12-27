@@ -41,7 +41,10 @@ abstract final class PlexPaging {
   /// whole library arrives sooner, also when the listener only collects the
   /// rows, and the server works harder meanwhile. The pages still come in
   /// order. The end shows only in a page that is not full, so up to
-  /// `atOnce - 1` requests past it come back empty.
+  /// `atOnce - 1` requests past it come back empty. A subscription
+  /// cancelled meanwhile leaves the requests on their way to finish. The
+  /// next page starts where this one should end, so [fetch] must not bring
+  /// more rows than it is asked for.
   static Stream<List<T>> pages<T>(
     Future<List<T>> Function(int start, int size) fetch, {
     int pageSize = 100,

@@ -68,4 +68,31 @@ void main() {
       throwsA(isA<PlexException>()),
     );
   });
+
+  test('nor one that starts later, of a size the server does not know', () {
+    answer = (res) {
+      res.statusCode = 206;
+      res.headers.set('content-range', 'bytes 6-9/*');
+      res.add([7, 8, 9, 10]);
+    };
+    expect(
+      client.downloadToFile(
+        'http://127.0.0.1:${server.port}/f',
+        '${dir.path}/f',
+      ),
+      throwsA(isA<PlexException>()),
+    );
+  });
+
+  test('an encoding the app asks for itself comes as it is', () async {
+    answer = (res) {
+      res.headers.set('content-encoding', 'br');
+      res.add([0x0b, 3, 0x80, 1]);
+    };
+    final res = await client.requestStream(
+      'http://127.0.0.1:${server.port}/f',
+      extraHeaders: {'accept-encoding': 'br'},
+    );
+    expect(await res.stream.expand((c) => c).toList(), [0x0b, 3, 0x80, 1]);
+  });
 }
