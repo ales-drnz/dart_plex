@@ -27,8 +27,8 @@ enum PlexErrorType {
   /// sign-in flow.
   ///
   /// A `403` is also what a server answers to a valid token that may not
-  /// do what was asked (a shared user calling an owner's route): check
-  /// [PlexException.statusCode] before signing the user out for one.
+  /// do what was asked (a shared user calling an owner's route): ask
+  /// [PlexException.isForbidden] before signing the user out for one.
   auth,
 
   /// Playback or a transcode was refused because the account needs a
@@ -70,7 +70,8 @@ enum PlexErrorType {
   /// Anything else.
   unknown;
 
-  /// Whether the server refused the request: a `401`, a `403` or a `498`.
+  /// Whether the server refused the request, with a `401`, a `403` or a
+  /// `498`, or a token was missing.
   /// [PlexException.isSessionRefused] and [PlexException.isForbidden] tell
   /// a refused token from a refused permission.
   bool get isAuthError => this == PlexErrorType.auth;

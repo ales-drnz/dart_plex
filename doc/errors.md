@@ -59,13 +59,13 @@ if (album == null) showError('This album is no longer on the server');
 
 Everywhere else a missing item is an exception with `isNotFound`. Lists that have no entries come back empty.
 
-`subscriptions.get()` is a special case. For an id that it does not know, Plex answers 401, and you get an error with `isAuthError` though the token is good. Look for the recording rule in `subscriptions.list()` instead.
+`subscriptions.get()` is a special case. For an id that it does not know, Plex answers 401, and you get an error with `isAuthError` and `isSessionRefused` though the token is good. Look for the recording rule in `subscriptions.list()` instead.
 
 An argument that makes no sense, such as an empty id, throws an `ArgumentError` before anything is sent. That is a mistake in the code, so do not catch it. A token with a character that cannot be sent, such as a line break from a text field, gives an error of type `state`.
 
 ## When the token is refused
 
-If you signed the user in with `useJwt`, the client renews its token when it is refused and repeats the request. Your app only hears about it when that did not help. `isSessionRefused` and `isForbidden` then tell two situations apart, and `isAuthError` is true for both:
+If you signed the user in with `useJwt`, the client renews its token when it is refused and repeats the request. Your app only hears about it when that did not help. `isSessionRefused` and `isForbidden` then tell two situations apart. `isAuthError` is true for both, and also when a token is missing and no request was refused:
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth.svg" width="100%" alt="isAuthError leads to two cases by statusCode. 401 or 498: the token is refused, useJwt retries once for its own JWT, and if it is still refused the person signs in again. 403: the token may be good, but this person may not do that."></picture>
 
@@ -80,9 +80,11 @@ Future<void> handleRefusal(PlexException refusal) async {
     final servers = await plex.account.fetchResources();
     final server =
         servers.where((s) => s.clientIdentifier == serverId).firstOrNull;
+    if (servers.isEmpty) return showError('Try again in a moment');
     if (server == null) return showError('You no longer have access');
     await plex.connectToResource(server);
   } on PlexException catch (e) {
+    if (e.isCancelled) return; // another server was chosen meanwhile
     if (e.isTransient) {
       showError('The server does not answer');
     } else if (e.isForbidden) {

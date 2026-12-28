@@ -144,9 +144,9 @@ mixin _PlexItemDetails {
     );
   }
 
-  /// `GET /library/streams/{streamId}/loudness?subsample={n}` — how loud an
-  /// audio stream is from start to end, in dB: one value every 100 ms, or
-  /// [subsample] values in all.
+  /// `GET /library/streams/{streamId}/loudness?subsample={n}`: how loud an
+  /// audio stream is from start to end, in dB. There is one value every
+  /// 100 ms, or [subsample] values in all.
   ///
   /// A stream that the server has not analysed is a `notFound` error: see
   /// [PlexStream.hasLoudness].
@@ -163,8 +163,8 @@ mixin _PlexItemDetails {
       for (final line in const LineSplitter().convert(res.data ?? ''))
         if (line.trim() case final value when value.isNotEmpty)
           double.tryParse(value) ??
-              (throw PlexException(
-                'Expected a number a line, got "$value"',
+              (throw const PlexException(
+                'Expected one number per line',
                 type: PlexErrorType.parse,
               )),
     ];

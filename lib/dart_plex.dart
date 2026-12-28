@@ -33,7 +33,11 @@
 ///
 /// final servers = await plex.account.fetchResources();
 /// if (servers.isEmpty) return; // this account reaches no server
-/// await plex.connectToResource(servers.first); // or let the user choose
+/// final server = servers.firstWhere(
+///   (s) => s.owned,
+///   orElse: () => servers.first, // shared by somebody else
+/// );
+/// await plex.connectToResource(server);
 ///
 /// final sections = await plex.library.sections();
 /// final music = sections.firstWhere((s) => s.isMusic);

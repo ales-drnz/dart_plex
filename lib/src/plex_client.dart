@@ -62,7 +62,11 @@ import 'shared/retry_policy.dart';
 /// await plex.useJwt(session); // a PlexJwtSession, see account.createJwtPin
 ///
 /// final servers = await plex.account.fetchResources();
-/// final server = servers.firstWhere((s) => s.owned);
+/// if (servers.isEmpty) return; // this account reaches no server
+/// final server = servers.firstWhere(
+///   (s) => s.owned,
+///   orElse: () => servers.first, // shared by somebody else
+/// );
 /// await plex.connectToResource(server);
 ///
 /// final sections = await plex.library.sections();

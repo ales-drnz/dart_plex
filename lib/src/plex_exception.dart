@@ -136,12 +136,16 @@ final class PlexException implements Exception {
   /// than reporting it.
   bool get isCancelled => type == PlexErrorType.cancelled;
 
-  /// The server refused the request, with `401`, `403` or `498`. To know
-  /// whether the token is the reason, ask [isSessionRefused].
+  /// The server refused the request, with `401`, `403` or `498`, or a token
+  /// was missing and there is no [statusCode]. To know whether the server
+  /// refused the token, ask [isSessionRefused].
   bool get isAuthError => type.isAuthError;
 
   /// The server answered `401` or `498`: it does not accept the token.
   /// Connect again, and if that is refused too the user has to sign in.
+  ///
+  /// `subscriptions.get` is an exception: there a `401` is an id that the
+  /// server does not know.
   bool get isSessionRefused =>
       isAuthError && (statusCode == 401 || statusCode == 498);
 

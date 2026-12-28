@@ -130,6 +130,7 @@ The stream URLs that this package builds contain the token, so build one when th
 Future<void> openServer() async {
   try {
     final servers = await plex.account.fetchResources();
+    if (servers.isEmpty) return showError('No server can be reached now');
     final server =
         servers.where((s) => s.clientIdentifier == savedServerId).firstOrNull ??
         await letUserChoose(servers);

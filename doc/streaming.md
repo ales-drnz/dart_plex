@@ -168,6 +168,8 @@ Use `albumGain` when the user plays a whole album, so that its quiet tracks stay
 
 The values describe the original file, but they are right for a transcode of it too.
 
+To draw how loud the track is from start to end, `library.loudnessCurve` gives one value in decibels every 100 ms. Pass it the `id` of the audio stream.
+
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/loudness.svg" width="100%" alt="The waveform of a track on a dB scale, before and after a gain of minus 6.5 dB: the peak goes from 0.98 to 0.46, that is a factor of 0.47. Below, the fields of PlexStream with their units: gain in dB, linear peak, loudness in LUFS, lra in LU."></picture>
 
 ## Keeping URLs private

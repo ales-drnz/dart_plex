@@ -7,24 +7,29 @@ Send a report whenever something changes (play, pause, stop) and every 10 second
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline.svg" width="100%" alt="Position against time for a 60 s track with a pause from 25 to 33 s. Reports go at once at the start, the pause, the resume and the end at 68 s, and every 10 s while it plays. A lane below names the states playing, paused, playing."></picture>
 
 ```dart
-Future<void> sendReport(PlexPlayState state) async {
-  try {
-    await plex.playback.timeline(
-      ratingKey: track.ratingKey,
-      playState: state,
-      timeMs: player.position.inMilliseconds,
-      durationMs: player.duration.inMilliseconds,
-    );
-  } on PlexException {
-    // A lost report should not disturb the music.
-  }
-}
-
 Future<void> lastReport = Future.value();
 
 /// Sends one report at a time, in order.
-Future<void> report(PlexPlayState state) =>
-    lastReport = lastReport.then((_) => sendReport(state));
+Future<void> report(PlexPlayState state) {
+  // Read now: by the time the report leaves, the player may be further on.
+  final ratingKey = track.ratingKey;
+  final position = player.position.inMilliseconds;
+  final duration = player.duration.inMilliseconds;
+  if (duration <= 0) return lastReport; // the length is not known yet
+
+  return lastReport = lastReport.then((_) async {
+    try {
+      await plex.playback.timeline(
+        ratingKey: ratingKey,
+        playState: state,
+        timeMs: position,
+        durationMs: duration,
+      );
+    } on PlexException {
+      // A lost report should not disturb the music.
+    }
+  });
+}
 
 // While the track plays:
 final timer = Timer.periodic(const Duration(seconds: 10), (_) {
@@ -42,7 +47,7 @@ await report(PlexPlayState.stopped);
 
 The reports must arrive in order. A `playing` that reaches the server after `stopped` puts the track back among the active ones. For this reason each report waits for the one before, and the timer stops first.
 
-Here `player` stands for your own audio player. `durationMs` must be the real length of the track. Without it the server cannot tell how much was heard, so the method throws if you pass zero.
+Here `player` stands for your own audio player. `durationMs` must be the real length of the track. Without it the server cannot tell how much was heard, so the method throws if you pass zero. Send the first report when the player knows it.
 
 ### When a play counts
 
