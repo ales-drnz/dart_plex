@@ -1,3 +1,17 @@
+# Migrating to 0.5.2
+
+Your code keeps building, unless a test has a class that implements `PlexLibraryApi`. Add the new method there, `loudnessCurve()`.
+
+If you call `library.streamLoudness()`, which always failed, use the new method. It gives the values in decibels, one every 100 ms:
+
+```dart
+final full = await plex.library.item(ratingKey: track.ratingKey);
+final audio = full?.audioStream;
+if (audio != null) {
+  final curve = await plex.library.loudnessCurve(streamId: '${audio.id}');
+}
+```
+
 # Migrating to 0.5.1
 
 Your code keeps building, unless a test has a class that implements `PlexPlaylistsApi`. Add the new parameter of `upload()` there, `sectionId`.

@@ -1,3 +1,15 @@
+## [0.5.2] - 28-12-2026
+
+**Added**
+- `library.loudnessCurve()` reads how loud a track is from start to end, one value every 100 ms.
+- Exceptions have `isSessionRefused`, when the token is refused, and `isForbidden`, when the server knows the user and says no.
+
+**Changed**
+- A test class that implements `PlexLibraryApi` needs the new method. See [MIGRATION.md](MIGRATION.md).
+
+**Deprecated**
+- `library.streamLoudness()` always failed. Use `loudnessCurve()`.
+
 ## [0.5.1] - 27-12-2026
 
 **Added**
