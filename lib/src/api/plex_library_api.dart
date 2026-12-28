@@ -6,6 +6,8 @@
 /// @docImport 'plex_collections_api.dart';
 library;
 
+import 'dart:convert';
+
 import '../parsing/plex_parsing.dart';
 import '../parsing/plex_query.dart';
 import '../plex_connection.dart';
@@ -15,6 +17,7 @@ import '../plex_filter.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
+import '../shared/response.dart';
 import 'plex_lookup_helpers.dart';
 
 part 'plex_library_item_details.dart';

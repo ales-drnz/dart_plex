@@ -134,20 +134,6 @@ void main() {
         {'audioStreamID': '21', 'subtitleStreamID': '0', 'allParts': '1'},
       ),
       (
-        'streamLoudness',
-        (p) => p.library.streamLoudness(streamId: '21'),
-        'GET',
-        '/library/streams/21/loudness',
-        {},
-      ),
-      (
-        'streamLoudness (subsampled)',
-        (p) => p.library.streamLoudness(streamId: '21', subsample: 8),
-        'GET',
-        '/library/streams/21/loudness',
-        {'subsample': '8'},
-      ),
-      (
         'streamLevels',
         (p) => p.library.streamLevels(streamId: '21', subsample: 128),
         'GET',
@@ -228,18 +214,7 @@ void main() {
 
     void answer(Object? json) => adapter.responseBody = json;
 
-    test('streamLoudness and streamLevels hand the samples back', () async {
-      answer({
-        'MediaContainer': {
-          'size': 2,
-          'Loudness': [
-            {'v': -23.5},
-            {'v': -18},
-          ],
-        },
-      });
-      final loudness = await plex.library.streamLoudness(streamId: '21');
-      expect((loudness['MediaContainer']! as Map)['Loudness'], hasLength(2));
+    test('streamLevels hands the samples back', () async {
       answer({
         'MediaContainer': {
           'size': 1,
@@ -253,10 +228,39 @@ void main() {
       expect((levels['MediaContainer']! as Map)['totalSamples'], '4096');
     });
 
-    test('loudness, levels and part index are an empty map without a '
+    // What PMS 1.43.2 answers: text, one number a line.
+    test('loudnessCurve reads one value a line', () async {
+      adapter.respond = (_) => CannedResponse(
+        200,
+        '-40.0\n-18.5\n-7\n'.codeUnits,
+        contentType: 'text/plain',
+      );
+      expect(await plex.library.loudnessCurve(streamId: '21', subsample: 3), [
+        -40.0,
+        -18.5,
+        -7.0,
+      ]);
+      expect(adapter.last!.method, 'GET');
+      expect(adapter.last!.uri.path, '/library/streams/21/loudness');
+      expect(adapter.last!.uri.queryParameters['subsample'], '3');
+      adapter.respond = (_) => CannedResponse(200, const []);
+      expect(await plex.library.loudnessCurve(streamId: '21'), isEmpty);
+      adapter.respond = (_) => CannedResponse(200, '-40.0\nx\n'.codeUnits);
+      await expectLater(
+        plex.library.loudnessCurve(streamId: '21'),
+        throwsA(
+          isA<PlexException>().having(
+            (e) => e.type,
+            'type',
+            PlexErrorType.parse,
+          ),
+        ),
+      );
+    });
+
+    test('levels and part index are an empty map without a '
         'body', () async {
       adapter.respond = (_) => CannedResponse(200, const []);
-      expect(await plex.library.streamLoudness(streamId: '21'), isEmpty);
       expect(await plex.library.streamLevels(streamId: '21'), isEmpty);
       expect(await plex.library.partIndex(partId: '5', index: 'sd'), isEmpty);
     });
@@ -269,7 +273,7 @@ void main() {
         contentType: 'text/html',
       );
       await expectLater(
-        plex.library.streamLoudness(streamId: '1'),
+        plex.library.loudnessCurve(streamId: '1'),
         throwsA(
           isA<PlexException>()
               .having((e) => e.type, 'type', PlexErrorType.notFound)

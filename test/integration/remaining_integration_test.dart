@@ -53,6 +53,20 @@ void main() {
       expect(url, contains('X-Plex-Token='));
     });
 
+    test('library.loudnessCurve has a value every 100 ms', () async {
+      final track = await plex.library.item(ratingKey: trackRatingKey);
+      final List<double> curve;
+      try {
+        curve = await plex.library.loudnessCurve(
+          streamId: '${track!.audioStream!.id}',
+        );
+      } on PlexException catch (e) {
+        if (!e.isNotFound) rethrow;
+        return markTestSkipped('the server has not analysed the track');
+      }
+      expect(curve.length, closeTo(track.durationMs! / 100, 10));
+    });
+
     test('devices.list returns the registered grabber devices', () async {
       final d = await plex.devices.list();
       expect(d, isA<List<PlexTunerDevice>>());

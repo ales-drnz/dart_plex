@@ -144,8 +144,35 @@ mixin _PlexItemDetails {
     );
   }
 
-  /// `GET /library/streams/{streamId}/loudness?subsample={n}` —
-  /// loudness curve for an audio stream.
+  /// `GET /library/streams/{streamId}/loudness?subsample={n}` — how loud an
+  /// audio stream is from start to end, in dB: one value every 100 ms, or
+  /// [subsample] values in all.
+  ///
+  /// A stream that the server has not analysed is a `notFound` error: see
+  /// [PlexStream.hasLoudness].
+  Future<List<double>> loudnessCurve({
+    required String streamId,
+    int? subsample,
+  }) async {
+    final res = await _http.request<String>(
+      '/library/streams/${seg(streamId)}/loudness',
+      queryParameters: {'subsample': ?subsample},
+      responseType: PlexResponseType.plain,
+    );
+    return [
+      for (final line in const LineSplitter().convert(res.data ?? ''))
+        if (line.trim() case final value when value.isNotEmpty)
+          double.tryParse(value) ??
+              (throw PlexException(
+                'Expected a number a line, got "$value"',
+                type: PlexErrorType.parse,
+              )),
+    ];
+  }
+
+  /// `GET /library/streams/{streamId}/loudness`, read as JSON. The server
+  /// answers in text, so this always ends with a `parse` error.
+  @Deprecated('Always fails, as the server answers in text. Use loudnessCurve.')
   Future<Map<String, Object?>> streamLoudness({
     required String streamId,
     int? subsample,
