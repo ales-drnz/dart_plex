@@ -81,6 +81,7 @@ import 'shared/retry_policy.dart';
 ///
 /// {@category Client and sign-in}
 /// {@category Raw requests}
+/// {@category In a browser}
 class PlexClient {
   /// Whether the models built from here on keep the JSON they were read
   /// from in their `raw` field. Off by default, and `raw` is then `null`.

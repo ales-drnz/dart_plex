@@ -28,6 +28,7 @@ import 'plex_error_type.dart';
 /// ```
 ///
 /// {@category Errors and paging}
+/// {@category In a browser}
 final class PlexException implements Exception {
   final String _message;
   final String? _path;
