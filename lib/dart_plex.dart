@@ -66,6 +66,7 @@ export 'src/api/plex_log_api.dart';
 export 'src/api/plex_notifications_api.dart';
 export 'src/api/plex_play_queues_api.dart';
 export 'src/api/plex_playback_api.dart';
+export 'src/api/plex_players_api.dart';
 export 'src/api/plex_playlists_api.dart';
 export 'src/api/plex_preferences_api.dart';
 export 'src/api/plex_providers_api.dart';

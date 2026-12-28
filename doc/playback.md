@@ -127,6 +127,34 @@ for (final play in history.items) {
 
 Dates are in seconds, not milliseconds. Pass an `accountId` to see the plays of one user only, or a `ratingKey` for those of one item. The owner of the server is 1, and `server.accounts()` lists the others.
 
+## Controlling another player
+
+Your app can be the remote control of a player on the server's network. The server sees a player while it is open, if its settings let others control it:
+
+```dart
+final players = await plex.players.list();
+
+for (final player in players) {
+  print('${player.name}: ${player.product}');
+}
+```
+
+Then send it commands with its `id`:
+
+```dart
+await plex.players.pause(playerId: player.id);
+await plex.players.seekTo(
+  playerId: player.id,
+  position: const Duration(minutes: 2),
+);
+
+final timelines = await plex.players.timeline(playerId: player.id);
+final playing = timelines.where((t) => t.state == 'playing').firstOrNull;
+print('${playing?.position} of ${playing?.duration}');
+```
+
+The server only passes the commands on, together with the token of your client, and each player decides which ones it follows. `players.send()` sends a command that has no method here. The [PlexPlayersApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexPlayersApi-class.html) reference lists the others.
+
 ## Play queues
 
 A play queue is a list of tracks that lives on the server, together with the one that is playing now. You need one if the user can move playback to another Plex player, or add tracks from a second device. If your app only plays by itself, keep the queue in your app and skip this section.

@@ -6,6 +6,8 @@
 /// @docImport 'api/plex_library_api.dart';
 library;
 
+import 'plex_vocabulary.dart';
+
 /// The look of a cover the server makes from the covers of several items,
 /// for [PlexLibraryApi.sectionCompositeImageUrl] and
 /// [PlexCollectionsApi.compositeImageUrl].
@@ -30,8 +32,9 @@ final class PlexCompositeOptions {
   /// The width of the space between the covers, in pixels.
   final int? border;
 
-  /// `png` or `jpg`.
-  final String? format;
+  /// The format of the picture: [PlexImageFormat.jpeg] or
+  /// [PlexImageFormat.png].
+  final PlexImageFormat? format;
 
   /// Which part of a cover stays when it does not fit: `center` or `top`.
   final String? crop;

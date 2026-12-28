@@ -63,8 +63,10 @@ class PlexSessionsApi {
       'X-Plex-Container-Start': start,
       'X-Plex-Container-Size': size,
       'accountID': ?accountId,
-      'viewedAt>=': ?mindate,
-      'viewedAt<=': ?maxdate,
+      // In the URL these read `viewedAt>=1000` and `viewedAt<=2000`. PMS
+      // ignores the names with an `=` of their own.
+      'viewedAt>': ?mindate,
+      'viewedAt<': ?maxdate,
       'librarySectionID': ?librarySectionId,
       'metadataItemID': ?ratingKey,
       'sort': ?sort,

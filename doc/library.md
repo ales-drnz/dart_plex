@@ -362,7 +362,9 @@ await plex.library.updateSectionItems(
 );
 ```
 
-Choose the items with `ratingKeys` or with `filters`. **With neither, the change goes to every item of that type in the library.** `editItem` treats tags in another way: the ones that you send take the place of all the others.
+Choose the items with `ratingKeys` or with `filters`. **With neither, the change goes to every item of that type in the library.** The server also ignores a filter on a field that it does not know, and then changes everything, so try a filter of your own with `countByType` first. `editItem` treats tags in another way: the ones that you send take the place of all the others.
+
+If you give several albums of one artist the same `title`, the server can merge them into one.
 
 Be careful with `deleteMetadataItem`. It deletes the media files too, not only the entry in the library.
 

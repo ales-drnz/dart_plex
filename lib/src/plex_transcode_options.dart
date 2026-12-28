@@ -20,7 +20,7 @@ import 'plex_vocabulary.dart';
 ///   ratingKey: ratingKey,
 ///   session: 'phone-1',
 ///   options: const PlexTranscodeOptions(
-///     videoBitrate: 4000,
+///     videoBitrateKbps: 4000,
 ///     audioChannels: 2,
 ///     subtitles: PlexSubtitleMode.burn,
 ///     subtitleSize: 150,
@@ -54,10 +54,10 @@ final class PlexTranscodeOptions {
 
   /// The bitrate to convert the picture to, in kbps. The server lowers the
   /// resolution to match.
-  final int? videoBitrate;
+  final int? videoBitrateKbps;
 
   /// The most bandwidth a moment of the film may take, in kbps.
-  final int? peakBitrate;
+  final int? peakBitrateKbps;
 
   /// The quality of the picture, from 0 to 99. A low one also lowers the
   /// bitrate of the sound.
@@ -79,7 +79,7 @@ final class PlexTranscodeOptions {
   final bool? autoAdjustQuality;
 
   /// The bitrate to convert music to, in kbps.
-  final int? musicBitrate;
+  final int? musicBitrateKbps;
 
   /// How many channels the sound may have at most.
   final int? audioChannels;
@@ -114,7 +114,7 @@ final class PlexTranscodeOptions {
   final PlexNetworkLocation? location;
 
   /// How much the player can hold, in kB. The server sends no further ahead.
-  final int? mediaBufferSize;
+  final int? mediaBufferSizeKb;
 
   /// How long each segment of an HLS or DASH stream is.
   final int? secondsPerSegment;
@@ -125,14 +125,14 @@ final class PlexTranscodeOptions {
     this.directStream,
     this.directStreamAudio,
     this.hasMediaDecisionEngine,
-    this.videoBitrate,
-    this.peakBitrate,
+    this.videoBitrateKbps,
+    this.peakBitrateKbps,
     this.videoQuality,
     this.videoResolution,
     this.disableResolutionRotation,
     this.photoResolution,
     this.autoAdjustQuality,
-    this.musicBitrate,
+    this.musicBitrateKbps,
     this.audioChannels,
     this.audioBoost,
     this.normalizeLoudness,
@@ -142,7 +142,7 @@ final class PlexTranscodeOptions {
     this.subtitleSize,
     this.autoAdjustSubtitle,
     this.location,
-    this.mediaBufferSize,
+    this.mediaBufferSizeKb,
     this.secondsPerSegment,
   });
 }
@@ -156,14 +156,14 @@ extension PlexTranscodeOptionsQuery on PlexTranscodeOptions {
       'directStream': directStream,
       'directStreamAudio': directStreamAudio,
       'hasMDE': hasMediaDecisionEngine,
-      'videoBitrate': videoBitrate,
-      'peakBitrate': peakBitrate,
+      'videoBitrate': videoBitrateKbps,
+      'peakBitrate': peakBitrateKbps,
       'videoQuality': videoQuality,
       'videoResolution': videoResolution,
       'disableResolutionRotation': disableResolutionRotation,
       'photoResolution': photoResolution,
       'autoAdjustQuality': autoAdjustQuality,
-      'musicBitrate': musicBitrate,
+      'musicBitrate': musicBitrateKbps,
       'audioChannelCount': audioChannels,
       'audioBoost': audioBoost,
       'normalizeLoudness': normalizeLoudness,
@@ -173,7 +173,7 @@ extension PlexTranscodeOptionsQuery on PlexTranscodeOptions {
       'subtitleSize': subtitleSize,
       'autoAdjustSubtitle': autoAdjustSubtitle,
       'location': location?.wire,
-      'mediaBufferSize': mediaBufferSize,
+      'mediaBufferSize': mediaBufferSizeKb,
       'secondsPerSegment': secondsPerSegment,
     }.entries)
       if (value != null)

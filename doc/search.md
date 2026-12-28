@@ -1,4 +1,4 @@
-This page shows how to add a search box to your app, with results that update while the user types, and which of the four search calls to use for other screens.
+This page shows how to add a search box to your app, with results that update while the user types, and which search call to use for other screens.
 
 ## Searching everything
 
@@ -77,9 +77,12 @@ final results = await plex.search.library(
 );
 
 for (final result in results) {
-  print('${result.score} ${result.item.title}');
+  final name = result.item?.title ?? result.tag?.title;
+  print('${result.score} $name');
 }
 ```
+
+Most results are items. A person or a genre that matches comes as a `tag`, and `PlexFilter.of(tag)` lists what has it.
 
 For a voice assistant, `search.voice` takes a sentence as the user said it. It is slow, so give it a type whenever you can:
 

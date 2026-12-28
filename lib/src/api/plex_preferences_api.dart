@@ -65,7 +65,8 @@ class PlexPreferencesApi {
       );
 
   /// `GET /:/settings/{id}` — one of [settings], or `null` when the server
-  /// has none with that id (404). PMS 1.43.6 and later.
+  /// has none with that id (404). PMS 1.43.6 and later; [byId] reads one of
+  /// [all] on any server.
   Future<PlexSetting?> setting({required String id}) => _http.requestJsonOrNull(
     '/:/settings/${seg(id)}',
     firstOf('Setting', PlexSetting.fromJson),
@@ -96,7 +97,8 @@ class PlexPreferencesApi {
       );
 
   /// `GET /:/prefs/get?id={id}` — one preference, as in [all],
-  /// or `null` when the server has none with that id (404).
+  /// or `null` when the server has none with that id (404). For one of
+  /// [settings], use [setting].
   Future<PlexSetting?> byId({required String id}) => _http.requestJsonOrNull(
     '/:/prefs/get',
     queryParameters: {'id': id},

@@ -5,6 +5,7 @@
 library;
 
 import '../parsing/plex_json.dart';
+import 'plex_library_models.dart';
 import 'plex_metadata_models.dart';
 
 // ---------------------------------------------------------------------------
@@ -89,16 +90,27 @@ final class PlexSearchResult {
   /// How well it matches, up to 1.
   final double? score;
 
-  /// What was found.
-  final PlexMetadata item;
+  /// The item that was found; `null` when a [tag] was.
+  final PlexMetadata? item;
+
+  /// The person, the genre or another tag that was found; `null` when an
+  /// [item] was. List what has it with `PlexFilter.of`.
+  final PlexTag? tag;
 
   /// Builds a result.
-  const PlexSearchResult({required this.item, this.score});
+  const PlexSearchResult({this.item, this.tag, this.score});
 
   /// Parses one `SearchResult`.
   factory PlexSearchResult.fromJson(Map<String, Object?> json) =>
       PlexSearchResult(
         score: asDouble(json['score']),
-        item: PlexMetadata.fromJson(asObject(json['Metadata']) ?? const {}),
+        item: switch (asObject(json['Metadata'])) {
+          final item? => PlexMetadata.fromJson(item),
+          null => null,
+        },
+        tag: switch (asObject(json['Directory'])) {
+          final tag? => PlexTag.fromJson(tag),
+          null => null,
+        },
       );
 }

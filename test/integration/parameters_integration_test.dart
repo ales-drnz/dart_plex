@@ -141,13 +141,73 @@ void main() {
       await change(
         const PlexItemChanges(
           removeTags: {
-            'genre': ['Alpha', 'Gamma'],
+            'genre': ['Alpha', 'Beta, slow'],
           },
         ),
       );
-      expect(await genres(), ['Beta, slow']);
+      expect(await genres(), ['Gamma']);
       await change(const PlexItemChanges(clearTags: {'genre'}));
       expect(await genres(), isEmpty);
+    });
+
+    test('firstCharacter lists the titles under one letter', () async {
+      Future<int> under(String letter) => plex.library.countByType(
+        sectionId: movies,
+        type: PlexMetadataType.movie,
+        filters: [PlexFilter.firstCharacter(letter)],
+      );
+      final all = await titles();
+      expect(all, hasLength(2));
+      final letters = await plex.library.firstCharacters(
+        sectionId: movies,
+        type: PlexMetadataType.movie,
+      );
+      expect(letters, hasLength(2));
+      for (final letter in letters) {
+        expect(await under(letter.title), 1);
+      }
+      expect(await under('Q'), 0);
+    });
+
+    test('allByType adds the bandwidth that a file needs', () async {
+      Future<List<int>> read({required bool wanted}) async =>
+          (await plex.library.allByType(
+            sectionId: music,
+            type: PlexMetadataType.track,
+            includeBandwidths: wanted,
+          )).items.first.media.first.parts.first.requiredBandwidths;
+      expect(await read(wanted: false), isEmpty);
+      // Empty too on a server that has not analysed the files yet.
+      expect(
+        await read(wanted: true),
+        anyOf(isEmpty, everyElement(isPositive)),
+      );
+    });
+
+    test('a hub opens by its identifier', () async {
+      final hub = (await plex.hubs.forSection(
+        sectionId: music,
+      )).firstWhere((h) => h.items.isNotEmpty);
+      final items = await plex.hubs.drill(
+        hubKeyOrIdentifier: hub.hubIdentifier,
+      );
+      expect(items, isNotEmpty);
+    });
+
+    test('a command for a player that is not there is notFound', () async {
+      final players = await plex.players.list();
+      expect(players.map((p) => p.id), isNot(contains('nobody')));
+      await expectLater(
+        plex.players.pause(playerId: 'nobody'),
+        throwsA(
+          isA<PlexException>().having((e) => e.isNotFound, 'isNotFound', true),
+        ),
+      );
+    });
+
+    test('the logs come as a ZIP file', () async {
+      final res = await plex.requestBytes(plex.server.diagnosticsLogsUrl());
+      expect(res.data!.take(2), 'PK'.codeUnits);
     });
 
     test('the lists of codecs and languages, with their filters', () async {
@@ -308,7 +368,9 @@ void main() {
         const PlexTranscodeOptions(videoResolution: '640x360'),
       );
       expect((small['width'], plain['width']), (640, 1280));
-      final slow = await media(const PlexTranscodeOptions(videoBitrate: 300));
+      final slow = await media(
+        const PlexTranscodeOptions(videoBitrateKbps: 300),
+      );
       expect(slow['bitrate']! as int, lessThan(plain['bitrate']! as int));
     });
 
@@ -525,18 +587,29 @@ void main() {
       expect(plays, 1);
       final others = await plex.sessions.history(ratingKey: test_);
       expect(others.items, isEmpty);
+
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      Future<int> between(int? from, int? to) async =>
+          (await plex.sessions.history(
+            ratingKey: rich,
+            mindate: from,
+            maxdate: to,
+          )).items.length;
+      expect(await between(now - 3600, now + 3600), 1);
+      expect(await between(now + 3600, null), 0);
+      expect(await between(null, now - 3600), 0);
     });
 
     test('a search across the server, scored', () async {
       final found = await plex.search.library(query: 'track');
-      expect(found.map((r) => r.item.title), contains(startsWith('Track')));
+      expect(found.map((r) => r.item?.title), contains(startsWith('Track')));
       expect(found.first.score, isNotNull);
       final films = await plex.search.library(
         query: 'track',
         types: ['movies'],
       );
       expect(
-        films.map((r) => r.item.type),
+        films.map((r) => r.item?.type),
         everyElement(PlexMetadataType.movie),
       );
       final one = await plex.search.library(

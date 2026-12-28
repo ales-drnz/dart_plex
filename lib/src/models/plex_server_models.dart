@@ -339,6 +339,45 @@ final class PlexButlerTask {
   );
 }
 
+/// One entry of a [PlexSetting] of type `list`.
+///
+/// {@category Server}
+final class PlexSettingEntry {
+  /// What identifies the entry, wherever it is in the list.
+  final String id;
+
+  /// What to show a person.
+  final String? label;
+
+  /// What it does, for a person.
+  final String? summary;
+
+  /// The value it holds; `null` when nobody has chosen one.
+  final Object? value;
+
+  /// The value it has when nobody has chosen one.
+  final Object? defaultValue;
+
+  /// Builds an entry.
+  const PlexSettingEntry({
+    required this.id,
+    this.label,
+    this.summary,
+    this.value,
+    this.defaultValue,
+  });
+
+  /// Decodes one `Item` of a setting.
+  factory PlexSettingEntry.fromJson(Map<String, Object?> json) =>
+      PlexSettingEntry(
+        id: asString(json['id']) ?? '',
+        label: asString(json['label']),
+        summary: asString(json['summary']),
+        value: json['value'],
+        defaultValue: json['defaultValue'],
+      );
+}
+
 /// One server preference: a `Setting` of `/:/prefs` or, from PMS 1.43.6,
 /// of `/:/settings`.
 ///
@@ -359,7 +398,7 @@ final class PlexSetting {
   /// Help text.
   final String? summary;
 
-  /// `bool`, `int`, `double`, `text` or, in `/:/settings`, `range`.
+  /// `bool`, `int`, `double`, `text` or, in `/:/settings`, `range` or `list`.
   final String type;
 
   /// The current value, as the server typed it.
@@ -393,6 +432,10 @@ final class PlexSetting {
   /// free-form. Each value as a string.
   final Map<String, String> enumValues;
 
+  /// The entries of a setting of type `list`, which has no [value]
+  /// (`/:/settings` only).
+  final List<PlexSettingEntry> entries;
+
   /// The decoded entry.
   ///
   /// `null` unless `PlexClient.keepRaw` was on when it was read.
@@ -414,6 +457,7 @@ final class PlexSetting {
     this.category,
     this.requiresPlexPass = false,
     this.dependsOn = const {},
+    this.entries = const [],
   });
 
   /// Decodes a `Setting` entry of either list.
@@ -455,6 +499,7 @@ final class PlexSetting {
       },
       enumValues: enums,
       raw: kept(json),
+      entries: asObjectList(json['Item'], PlexSettingEntry.fromJson),
     );
   }
 }

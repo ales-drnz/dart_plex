@@ -225,7 +225,6 @@ void main() {
             plex.hubs.deleteCustom(sectionId: '1/2', identifier: 'a/b'),
         '/hubs/metadata/1%2F2/related': () =>
             plex.hubs.related(metadataId: '1/2'),
-        '/hubs/a%3Fb/items': () => plex.hubs.drill(hubKeyOrIdentifier: 'a?b'),
         '/a%2Fb/:/transcode/universal/fallback': () =>
             plex.transcoder.triggerFallback(transcodeType: 'a/b'),
         '/a%2Fb/:/transcode/universal/decision': () => plex.streaming

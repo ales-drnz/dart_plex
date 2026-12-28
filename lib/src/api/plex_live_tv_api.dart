@@ -14,10 +14,9 @@ import 'plex_lookup_helpers.dart';
 
 /// `/livetv/*` — Plex Live TV and DVR.
 ///
-/// Wraps the consumer-facing slice (sessions, DVRs, subscriptions).
-/// Tuner / EPG / device-grabber configuration lives behind the
-/// escape hatch — those endpoints are admin-only and unlikely to
-/// belong in a music+video app.
+/// What is being watched now. The tuners are in [PlexClient.devices], the DVRs
+/// in [PlexClient.dvrs], the guide in [PlexClient.epg] and the recordings in
+/// [PlexClient.subscriptions].
 ///
 /// {@category Live TV}
 class PlexLiveTvApi {

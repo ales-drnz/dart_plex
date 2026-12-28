@@ -157,7 +157,9 @@ class PlexServerApi {
   );
 
   /// `GET /system/agents` — the agents a new library can use. [type] keeps
-  /// those that know that kind of item.
+  /// those that know that kind of item. Without it the list also has the ones
+  /// that only help another agent, with [PlexAgent.isPrimary] `false`: a
+  /// library cannot use those.
   Future<List<PlexAgent>> agents({PlexMetadataType? type}) => _http.requestJson(
     '/system/agents',
     queryParameters: {'mediaType': ?type?.value},
@@ -175,7 +177,7 @@ class PlexServerApi {
   }) => _http.requestJson(
     path == null
         ? '/services/browse'
-        : '/services/browse/${seg(base64Url.encode(utf8.encode(path)))}',
+        : '/services/browse/${seg(base64.encode(utf8.encode(path)))}',
     // Always sent: for a path, PMS 1.43.6 answers 400 without it.
     queryParameters: {'includeFiles': includeFiles ? 1 : 0},
     _paths,
@@ -187,6 +189,17 @@ class PlexServerApi {
       json,
     ),
   ];
+
+  /// `GET /diagnostics/databases` — the URL of a ZIP file with the databases of
+  /// the server, for a backup or for support. Admin only.
+  ///
+  /// The server makes it while it answers, and it can be large: hand the URL to
+  /// `downloadToFile`. It carries the token, when there is one: do not log it.
+  String diagnosticsDatabasesUrl() => _http.signedUrl('/diagnostics/databases');
+
+  /// `GET /diagnostics/logs` — the URL of a ZIP file with the logs of the
+  /// server. As [diagnosticsDatabasesUrl].
+  String diagnosticsLogsUrl() => _http.signedUrl('/diagnostics/logs');
 
   /// `GET /security/resources?source={s}` — fetch connection info
   /// for a source (used during cross-server playback negotiation).

@@ -96,7 +96,7 @@ If part of the file already suits the player, the server copies it as it is and 
 
 ### More options
 
-`PlexTranscodeOptions` holds the rest of what the server can do with a conversion, and every method that starts one takes it:
+`PlexTranscodeOptions` holds the rest of what the server can do with a conversion, and `startAudioTranscode`, `startVideoTranscode` and `downloadQueue.add` take it:
 
 ```dart
 final transcode = await plex.streaming.startVideoTranscode(
@@ -123,7 +123,7 @@ final subtitles = await plex.streaming.startSubtitleTranscode(
   session: '$sessionId-subtitles',
   format: 'webvtt',
 );
-await player.open(subtitles.url);
+await player.addSubtitles(subtitles.url);
 ```
 
 The server reads the whole film to answer, so the first byte takes a while.

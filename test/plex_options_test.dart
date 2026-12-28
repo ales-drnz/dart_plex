@@ -93,7 +93,7 @@ void main() {
         queueId: 3,
         keys: const ['/library/metadata/1', '/library/metadata/2'],
         mediaIndex: 1,
-        options: const PlexTranscodeOptions(videoBitrate: 2000),
+        options: const PlexTranscodeOptions(videoBitrateKbps: 2000),
       );
       expect(adapter.last!.queryParameters, {
         'keys': '/library/metadata/1,/library/metadata/2',

@@ -43,6 +43,25 @@ const _extraRoutes = <String, Map<String, List<String>>>{
     'GET': ['type'],
   },
   // The document's "firstCharacters" answers 404; this is the real one.
+  '/library/sections/{sectionId}/firstCharacter/{letter}': {
+    // As /all, for the titles under one letter; verified on PMS 1.43.2.
+    'GET': [
+      'type', 'sort', 'X-Plex-Container-Start', 'X-Plex-Container-Size', //
+    ],
+  },
+  // The server passes these to the player as they are; verified on PMS 1.43.2
+  // with a player of our own. The names are the ones players document.
+  '/player/playback/seekTo': {
+    'POST': [
+      'X-Plex-Target-Client-Identifier', 'offset', 'type', 'commandID', //
+    ],
+  },
+  '/player/playback/skipNext': {
+    'POST': ['X-Plex-Target-Client-Identifier', 'type', 'commandID'],
+  },
+  '/player/playback/skipPrevious': {
+    'POST': ['X-Plex-Target-Client-Identifier', 'type', 'commandID'],
+  },
   '/library/sections/{sectionId}/firstCharacter': {
     'GET': ['type', 'sort'],
   },
@@ -101,6 +120,7 @@ const skippedMethods = <String, String>{
   'PlexAccountApi.*': 'plex.tv account API, not part of the PMS document',
   // These follow a key the server handed out, so the path is the server's.
   'PlexHubsApi.drill': 'follows Hub.key',
+  'PlexPlayersApi.send': 'the route is the command of a player',
   'PlexStreamingApi.lyrics': 'follows a lyrics stream key',
   'PlexSessionsApi.deleteHistoryEntry': 'follows PlexHistoryEntry.historyKey',
   'PlexLibraryApi.filterValues': 'follows PlexLibraryFilter.valuesKey',
@@ -360,7 +380,10 @@ final class SpecCall {
   /// The JSON body, or `null` without one.
   final Object? json;
 
-  SpecCall(this.name, this.method, this.uri, this.json);
+  /// Whether it had a body, JSON or not.
+  final bool hasBody;
+
+  SpecCall(this.name, this.method, this.uri, this.json, {this.hasBody = false});
 }
 
 /// What [callEverySubApi] found.
@@ -486,7 +509,13 @@ Future<SpecCalls> callEverySubApi() async {
         };
         out.sent.addAll([
           for (final r in adapter.requests.skip(before))
-            SpecCall(name, r.method, r.uri, _json(r.body)),
+            SpecCall(
+              name,
+              r.method,
+              r.uri,
+              _json(r.body),
+              hasBody: r.body.isNotEmpty,
+            ),
           if (url.startsWith('http'))
             SpecCall(name, 'GET', Uri.parse(url), null),
         ]);
@@ -516,13 +545,30 @@ Map<String, SpecOperation> loadSpecOperations({required bool official}) {
         in (official ? documents.official : documents.community).entries)
       for (final MapEntry(key: method, value: parameters) in ops.entries)
         if (official || documents.official[path]?[method] == null)
-          '$method $path': SpecOperation(parameters: parameters)
+          '$method $path': SpecOperation(
+            parameters: parameters,
+            takesBody: _takesBody(
+              official ? _official : _community,
+              method,
+              path,
+            ),
+          )
         // A route both have: only the parameters the official one lacks.
         else if (parameters.difference(documents.official[path]![method]!)
             case final more when more.isNotEmpty)
           '$method $path': SpecOperation(parameters: more),
   };
 }
+
+/// Whether [spec] gives a body to [method] of [path]. None of these bodies
+/// has JSON fields of its own to compare.
+bool _takesBody(Map<Object?, Object?> spec, String method, String path) =>
+    (spec['paths']! as Map).entries.any(
+      (e) =>
+          _clean(e.key as String) == path &&
+          ((e.value as Map)[method.toLowerCase()] as Map?)?['requestBody'] !=
+              null,
+    );
 
 /// [calls] by the operation each one reached.
 Map<String, SentToOperation> sentTo(SpecCalls calls) {
@@ -542,6 +588,7 @@ Map<String, SentToOperation> sentTo(SpecCalls calls) {
     if (keys.contains('year>>')) at.parameters.add('mediaquery');
     if (keys.contains('cols')) at.parameters.add('composite');
     if (call.json != null) at.bodies.add(call.json);
+    at.sentBody |= call.hasBody;
   }
   return out;
 }

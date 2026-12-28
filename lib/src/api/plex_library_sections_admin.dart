@@ -161,11 +161,18 @@ mixin _PlexSectionAdmin {
   /// [ratingKeys] and [filters] select the items to change; [filters] works
   /// as in [PlexLibraryApi.allByType]. **Without either, every item of [type]
   /// in the section is changed.** An empty [ratingKeys] list changes nothing
-  /// and sends nothing.
+  /// and sends nothing. The server takes about 3,000 keys at once and answers
+  /// 400 to many more, with nothing changed.
+  ///
+  /// **The server ignores a condition on a field it does not know, and then
+  /// changes every item.** Use the named constructors of [PlexFilter], such as
+  /// [PlexFilter.genre], and try a filter of your own with
+  /// [PlexLibraryApi.countByType] first. An empty value would have the same
+  /// effect, so it throws an [ArgumentError].
   ///
   /// [filterExpression] is the older form of [filters], one text such as
   /// `'genre=6&year>>=2009'`. It throws an [ArgumentError] when it is not a
-  /// list of `field=value`.
+  /// list of `field=value`, or repeats what another argument says.
   ///
   /// [PlexItemChanges.toArgs] writes [changes] for you. It holds already-flattened Plex keys, e.g.
   /// `<field>.value` to set a value and `<field>.locked` (`1`/`0`) to
@@ -190,14 +197,46 @@ mixin _PlexSectionAdmin {
     // lists here, and then changes the whole section. It reads the filters
     // as it does when it lists a section: one parameter for each.
     applyFilters(qp, filters);
-    _parseFilters(
-      filterExpression,
-    ).forEach((k, v) => qp.putIfAbsent(k, () => v));
+    for (final filter in filters) {
+      _checkCondition(filter.parameterName, filter.parameterValue);
+    }
+    _parseFilters(filterExpression).forEach((name, values) {
+      for (final value in values) {
+        _checkCondition(name, value);
+      }
+      if (qp.containsKey(name)) {
+        throw ArgumentError.value(
+          filterExpression,
+          'filterExpression',
+          'sends "$name", which another argument sends too',
+        );
+      }
+      qp[name] = values;
+    });
     await _http.request<void>(
       '/library/sections/${seg(sectionId)}/all',
       method: 'PUT',
       queryParameters: qp,
     );
+  }
+
+  /// Refuses a condition that PMS 1.43.2 drops without a word, and then
+  /// changes every item of the section.
+  static void _checkCondition(String name, String value) {
+    if (value.split(',').any((v) => v.trim().isEmpty)) {
+      throw ArgumentError.value(
+        '$name=$value',
+        'filters',
+        'an empty value matches every item of the section',
+      );
+    }
+    if (name.startsWith('ratingKey') || name.startsWith(firstCharacterField)) {
+      throw ArgumentError.value(
+        '$name=$value',
+        'filters',
+        'the server does not filter by it: use ratingKeys',
+      );
+    }
   }
 
   /// `genre=6&year>>=2009` as `{genre: 6, year>>: 2009}`.

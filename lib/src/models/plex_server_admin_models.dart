@@ -699,8 +699,11 @@ final class PlexAgent {
   /// What `addSection` takes as `agent`.
   final String identifier;
 
-  /// What to show a person.
+  /// What to show a person: the [identifier] of an agent that has no name.
   final String name;
+
+  /// Whether a library can use it. The others only help another agent.
+  final bool isPrimary;
 
   /// Whether it has settings of its own.
   final bool hasPreferences;
@@ -715,13 +718,15 @@ final class PlexAgent {
     required this.identifier,
     required this.name,
     required this.hasPreferences,
+    this.isPrimary = true,
     this.raw,
   });
 
   /// Parses one `Agent`.
   factory PlexAgent.fromJson(Map<String, Object?> json) => PlexAgent(
     identifier: asString(json['identifier']) ?? '',
-    name: asString(json['name']) ?? '',
+    name: asString(json['name']) ?? asString(json['identifier']) ?? '',
+    isPrimary: json['primary'] == null || asBool(json['primary']),
     hasPreferences: asBool(json['hasPrefs']),
     raw: kept(json),
   );

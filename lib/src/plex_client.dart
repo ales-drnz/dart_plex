@@ -23,6 +23,7 @@ import 'api/plex_log_api.dart';
 import 'api/plex_notifications_api.dart';
 import 'api/plex_play_queues_api.dart';
 import 'api/plex_playback_api.dart';
+import 'api/plex_players_api.dart';
 import 'api/plex_playlists_api.dart';
 import 'api/plex_preferences_api.dart';
 import 'api/plex_providers_api.dart';
@@ -143,6 +144,9 @@ class PlexClient {
 
   /// `/playQueues` — server-side queues for cast / multi-device playback.
   late final PlexPlayQueuesApi playQueues = PlexPlayQueuesApi(_http);
+
+  /// The players on the server's network, and the remote control of one.
+  late final PlexPlayersApi players = PlexPlayersApi(_http);
 
   /// `/livetv/sessions` and related Live TV consumer endpoints.
   late final PlexLiveTvApi liveTv = PlexLiveTvApi(_http);

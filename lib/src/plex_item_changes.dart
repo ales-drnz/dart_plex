@@ -29,6 +29,9 @@ library;
 final class PlexItemChanges {
   /// The new value of each field, by its name: `title`, `titleSort`,
   /// `summary`, `studio`, `year`, …
+  ///
+  /// Be careful with `title` on several albums or artists at once: the server
+  /// can merge those that end up with the same title and the same artist.
   final Map<String, Object?> fields;
 
   /// Fields the server must not change again when it refreshes the metadata.
@@ -41,9 +44,7 @@ final class PlexItemChanges {
   /// `collection`, …
   final Map<String, List<String>> addTags;
 
-  /// Tags to take off, by their kind. The server reads a comma as the end of
-  /// a tag, so one that has a comma in its name cannot be taken off alone:
-  /// use [clearTags].
+  /// Tags to take off, by their kind.
   final Map<String, List<String>> removeTags;
 
   /// Kinds of tag to take off altogether.
@@ -86,7 +87,9 @@ final class PlexItemChanges {
     for (final MapEntry(:key, :value) in addTags.entries)
       for (final (i, tag) in value.indexed) '$key[$i].tag.tag': tag,
     for (final MapEntry(:key, :value) in removeTags.entries)
-      if (value.isNotEmpty) '$key[].tag.tag-': value.join(','),
+      // The server cuts the list at each comma, then decodes each tag.
+      if (value.isNotEmpty)
+        '$key[].tag.tag-': value.map(Uri.encodeComponent).join(','),
     for (final kind in clearTags) '$kind[].tag': '',
     'artist.title.value': ?artistTitle,
     'artist.title.id': ?artistId,

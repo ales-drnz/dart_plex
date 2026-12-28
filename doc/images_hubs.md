@@ -101,7 +101,7 @@ final items = await plex.hubs.drill(
 
 Use `hub.key` here. The similar field `hub.hubKey` points only to the items that you already have.
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs.svg" width="100%" alt="A PlexHub, Recently Added Music, with 5 albums, size 5 and more true. hubs.drill() opens every item a page at a time: a value that starts with a slash is taken as the path, anything else is a hubIdentifier asked at /hubs/{identifier}/items."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/hubs.svg" width="100%" alt="A PlexHub, Recently Added Music, with 5 albums, size 5 and more true. hubs.drill() opens every item a page at a time: a value that starts with a slash is taken as the path, anything else is a hubIdentifier asked at /hubs/items."></picture>
 
 ### Continue listening or watching
 

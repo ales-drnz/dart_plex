@@ -71,7 +71,7 @@ class PlexPlaybackApi {
   /// * [offline] and [updated]: this happened while the device was away from
   ///   the server, at that moment;
   /// * [timeToFirstFrame], on the first report, and [timeStalled], since the
-  ///   last one: how long the user waited;
+  ///   last one: how long the user waited, which travels in whole seconds;
   /// * [bandwidthKbps] and either [buffered], in time, or [bufferedKb], in
   ///   size: what the server follows when
   ///   `PlexTranscodeOptions.autoAdjustQuality` is on.

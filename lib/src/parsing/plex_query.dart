@@ -9,17 +9,29 @@ import '../plex_error_type.dart';
 import '../plex_exception.dart';
 import '../plex_filter.dart';
 
+/// The field of [PlexFilter.firstCharacter], which is part of a path and not a
+/// query parameter.
+const firstCharacterField = 'firstCharacter';
+
 /// Fold [filters] into [qp], one query parameter per condition.
 ///
 /// Conditions on the same field *and* operator repeat the parameter, which
 /// PMS reads as "and". A condition named after a parameter [qp] already
 /// holds (`type`, `sort`) is refused: the two would change what the route
-/// itself asks for.
+/// itself asks for. So is [PlexFilter.firstCharacter]: PMS ignores it as a
+/// parameter, and only `allByType` has another way to ask for it.
 void applyFilters(Map<String, Object?> qp, List<PlexFilter> filters) {
   final own = qp.keys.toSet();
   final conditions = <String, List<String>>{};
   for (final filter in filters) {
     final name = filter.parameterName;
+    if (filter.field == firstCharacterField) {
+      throw const PlexException(
+        'PlexFilter.firstCharacter works only in library.allByType and '
+        'countByType: the server ignores it everywhere else.',
+        type: PlexErrorType.state,
+      );
+    }
     if (own.contains(name)) {
       throw PlexException(
         'A filter sends the "$name" query parameter, which this call sets '

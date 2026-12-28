@@ -14,8 +14,15 @@ final class SpecOperation {
   /// The schema of the JSON body, or `null` without one.
   final Map<String, Object?>? body;
 
+  /// Whether it takes a body at all, JSON or not.
+  final bool takesBody;
+
   /// An operation that declares [parameters] and [body].
-  const SpecOperation({required this.parameters, this.body});
+  const SpecOperation({
+    required this.parameters,
+    this.body,
+    this.takesBody = false,
+  });
 }
 
 /// What the wrappers sent to one operation.
@@ -25,21 +32,37 @@ final class SentToOperation {
 
   /// JSON bodies.
   final List<Object?> bodies = [];
+
+  /// Whether any call carried a body, JSON or not.
+  bool sentBody = false;
 }
 
-/// The gaps between [operations] and [sent], a line each: `GET /a` for an
-/// operation never called, `GET /a ? name` for a query parameter and
-/// `POST /a : Field.Inner` for a field of the body never sent.
+/// What [specGaps] found. Each entry is `GET /a` for an operation,
+/// `GET /a ? name` for a query parameter, `POST /a : Field.Inner` for a field
+/// of the body and `POST /a : *` for a body with no fields to name.
+final class SpecGaps {
+  /// Never sent.
+  final Set<String> missing = {};
+
+  /// Sent only as an entry of a map the caller writes: nothing typed names it.
+  final Set<String> inMaps = {};
+
+  /// Sent.
+  final Set<String> sent = {};
+}
+
+/// What [operations] have and [sent] lacks.
 ///
-/// An object of a body that holds [freeFormKey] is a map of the caller's,
-/// who can send any field of it. [resolve] follows a `$ref`.
-Set<String> specGaps(
+/// An object of a body that holds [freeFormKey] is a map of the caller's:
+/// the fields that no typed argument fills go to [SpecGaps.inMaps].
+/// [resolve] follows a `$ref`.
+SpecGaps specGaps(
   Map<String, SpecOperation> operations,
   Map<String, SentToOperation> sent, {
   required String freeFormKey,
   required Map<String, Object?> Function(String ref) resolve,
 }) {
-  final gaps = <String>{};
+  final gaps = SpecGaps();
 
   Map<String, Object?> properties(Object? schema) {
     if (schema is! Map<String, Object?>) return const {};
@@ -59,7 +82,7 @@ Set<String> specGaps(
         for (final o in s is List<Object?> ? s : [s])
           if (o is Map<String, Object?>) o,
     ];
-    if (objects.any((o) => o.containsKey(freeFormKey))) return;
+    final inMap = objects.any((o) => o.containsKey(freeFormKey));
     // Where only a plain value or an empty object was ever sent, the whole
     // object is what is missing, not each of its fields.
     properties(schema).forEach((name, inner) {
@@ -69,8 +92,9 @@ Set<String> specGaps(
             if (e.key.toLowerCase() == name.toLowerCase()) e.value,
       ];
       if (values.isEmpty) {
-        gaps.add('$at$name');
+        (inMap ? gaps.inMaps : gaps.missing).add('$at$name');
       } else {
+        gaps.sent.add('$at$name');
         walk('$at$name.', inner, values);
       }
     });
@@ -79,15 +103,26 @@ Set<String> specGaps(
   operations.forEach((operation, spec) {
     final got = sent[operation];
     if (got == null) {
-      gaps.add(operation);
+      gaps.missing.add(operation);
       return;
     }
+    gaps.sent.add(operation);
     for (final p in spec.parameters) {
-      if (!got.parameters.contains(p.toLowerCase())) {
-        gaps.add('$operation ? $p');
+      (got.parameters.contains(p.toLowerCase()) ? gaps.sent : gaps.missing).add(
+        '$operation ? $p',
+      );
+    }
+    if (!spec.takesBody) return;
+    final before = gaps.missing.length + gaps.inMaps.length + gaps.sent.length;
+    if (!got.sentBody) {
+      gaps.missing.add('$operation : *');
+    } else if (spec.body != null) {
+      walk('$operation : ', spec.body, got.bodies);
+      if (before ==
+          gaps.missing.length + gaps.inMaps.length + gaps.sent.length) {
+        gaps.sent.add('$operation : *');
       }
     }
-    if (spec.body != null) walk('$operation : ', spec.body, got.bodies);
   });
   return gaps;
 }
@@ -95,28 +130,31 @@ Set<String> specGaps(
 /// Splits [gaps] by [reasons], keyed like a gap. In a key, `*` stands for
 /// any run of characters. Upper and lower case do not matter.
 ///
-/// Answers the gaps without a reason, and the reasons that explain none:
-/// something sends them now, or the document no longer has them.
-({List<String> open, List<String> stale}) explainGaps(
+/// Answers the gaps without a reason; the reasons that explain none, because
+/// something sends them now or the document no longer has them; and the
+/// reasons that also match an entry of [sent], which would hide it if it
+/// were lost. A key that ends in ` ? *` or ` : *` speaks for all the rest of an
+/// operation on purpose, and is not one of these.
+({List<String> open, List<String> stale, List<String> tooWide}) explainGaps(
   Set<String> gaps,
-  Map<String, String> reasons,
-) {
-  final patterns = {
-    for (final key in reasons.keys)
-      key: RegExp(
-        '^${key.split('*').map(RegExp.escape).join('.*')}\$',
-        caseSensitive: false,
-      ),
-  };
-  final used = <String>{};
-  final open = <String>[];
-  for (final gap in gaps) {
-    final matching = patterns.entries.where((e) => e.value.hasMatch(gap));
-    if (matching.isEmpty) open.add(gap);
-    used.addAll(matching.map((e) => e.key));
+  Map<String, String> reasons, {
+  required Set<String> sent,
+}) {
+  final open = {...gaps};
+  final stale = <String>[];
+  final tooWide = <String>[];
+  for (final key in reasons.keys) {
+    final pattern = RegExp(
+      '^${key.split('*').map(RegExp.escape).join('.*')}\$',
+      caseSensitive: false,
+    );
+    final explained = gaps.where(pattern.hasMatch).toList();
+    if (explained.isEmpty) stale.add(key);
+    open.removeAll(explained);
+    if (key.endsWith(' ? *') || key.endsWith(' : *')) continue;
+    for (final s in sent) {
+      if (pattern.hasMatch(s)) tooWide.add('$key hides $s');
+    }
   }
-  return (
-    open: open..sort(),
-    stale: reasons.keys.where((k) => !used.contains(k)).toList(),
-  );
+  return (open: open.toList()..sort(), stale: stale, tooWide: tooWide);
 }

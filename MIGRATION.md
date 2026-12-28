@@ -13,6 +13,10 @@ await plex.library.updateSectionItems(
 );
 ```
 
+A `filterExpression` that is not a list of `field=value`, or that has an empty value such as `title=`, now throws an `ArgumentError`. The server would have changed every item.
+
+If you pass `mindate` or `maxdate` to `sessions.history()`, or `PlexFilter.firstCharacter()` to `library.allByType()`, you now get fewer entries. The server ignored both, and gave the whole list. `PlexFilter.firstCharacter()` works only there and in `library.countByType()`: the other calls throw a `PlexException`.
+
 If you call `transcoder.triggerFallback()`, pass the `session` of the conversion. The server refuses the call without it.
 
 # Migrating to 0.5.2

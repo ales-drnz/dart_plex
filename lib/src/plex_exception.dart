@@ -81,7 +81,7 @@ final class PlexException implements Exception {
   }) : _message = message,
        _path = path;
 
-  /// [text] with the value of every `X-Plex-Token`, `deviceJWT` and `pin`
+  /// [text] with the value of every `X-Plex-Token`, `token`, `deviceJWT` and `pin`
   /// query parameter, and any user name and password before a host,
   /// replaced by `REDACTED`.
   static String _redact(String text) => text
@@ -97,7 +97,7 @@ final class PlexException implements Exception {
   );
 
   static final RegExp _secret = RegExp(
-    r'([?&;](?:x-plex-token|devicejwt|pin)=)[^&#\s]*',
+    r'([?&;](?:x-plex-token|devicejwt|pin|token)=)[^&#\s]*',
     caseSensitive: false,
   );
 

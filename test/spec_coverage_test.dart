@@ -2,9 +2,9 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-/// Every operation and query parameter of the pinned OpenAPI documents can be
-/// sent through a typed method, or is listed in [_leftOut] with the reason it
-/// cannot.
+/// Every operation, query parameter and body of the pinned OpenAPI documents
+/// can be sent through a typed method, or is listed in [_leftOut] with the
+/// reason it cannot.
 ///
 /// The other direction, that nothing else is sent, is
 /// `spec_contract_test.dart`.
@@ -28,7 +28,8 @@ const _leftOut = <String, String>{
   'GET /library/sections/{sectionId}/emptyTrash': _missing,
   'POST /library/sections/{sectionId}/optimize': _missing,
   'GET /library/sections/{sectionId}/optimize': _missing,
-  '* /library/optimize': _missing,
+  'GET /library/optimize': _missing,
+  'POST /library/optimize': _missing,
   'POST /library/sections/all': _missing,
   '* /library/sections/{sectionId}/edit': _missing,
   'PUT /library/sections/{sectionId}/move': _missing,
@@ -59,11 +60,11 @@ const _leftOut = <String, String>{
   'PUT /library/collections/{collectionId}/items/{itemId}':
       '404, and the item stays: DELETE removes it',
   'GET /media/grabbers/devices/discover': '404: the server takes a POST',
-  'PATCH /livetv/dvrs/{dvrId}': _missing,
-  'PUT /livetv/dvrs/{dvrId}': _missing,
-  'GET /livetv/dvrs/{dvrId}/channels': _missing,
-  'GET /livetv/dvrs/{dvrId}/guide': _missing,
-  'GET /livetv/dvrs/{dvrId}/recordings': _missing,
+  'PATCH /livetv/dvrs/{dvrId}': _noDvr,
+  'PUT /livetv/dvrs/{dvrId}': _noDvr,
+  'GET /livetv/dvrs/{dvrId}/channels': _noDvr,
+  'GET /livetv/dvrs/{dvrId}/guide': _noDvr,
+  'GET /livetv/dvrs/{dvrId}/recordings': _noDvr,
   'GET /livetv/epg/guide': _missing,
   'GET /livetv/epg/search': _missing,
   'GET /livetv/recordings': _missing,
@@ -76,7 +77,7 @@ const _leftOut = <String, String>{
   'GET /system/updates': _missing,
   '* /sync/*': _missing,
   'GET /cloud_server': _nothing,
-  'GET /diagnostics*': _nothing,
+  'GET /diagnostics': _nothing,
   'GET /ping': _nothing,
   'GET /resources': _nothing,
   'GET /server': _nothing,
@@ -107,8 +108,20 @@ const _leftOut = <String, String>{
   'GET /users': _plexTv,
 
   // -- Remote control of another player -------------------------------------
-  '* /player/*': _player,
-  'GET /clients': _player,
+  // The server passes on whatever follows /player/, so the names belong to the
+  // players. `plex.players` has a method for each one that they document.
+  'POST /player/playback/audioStream': _setStreams,
+  'POST /player/playback/subtitleStream': _setStreams,
+  'POST /player/playback/videoStream': _setStreams,
+  'POST /player/playback/setTextStream': _setStreams,
+  'POST /player/playback/volume': _setParameters,
+  'POST /player/playback/mute': _setParameters,
+  'POST /player/playback/unmute': _setParameters,
+  'POST /player/playback/seek': 'players.seekTo()',
+  'POST /player/playback/setViewOffset': 'players.seekTo()',
+  'POST /player/playback/setState': 'players.play(), pause() and stop()',
+  'POST /player/playback/skipBy': 'players.skipNext() and skipPrevious()',
+  'POST /player/playback/setRating': 'playback.rate() gives the rating',
 
   // -- Twice: another method does the same ----------------------------------
   'POST /:/timeline': 'timeline() sends it as a GET, which counts plays too',
@@ -134,7 +147,8 @@ const _leftOut = <String, String>{
   'GET /library/sections/{sectionId}/all ? addedAt*': _filter,
   'GET /library/sections/{sectionId}/all ? updatedAt*': _filter,
   'GET /library/sections/{sectionId}/all ? contentRating': _filter,
-  'GET /library/sections/{sectionId}/all ? firstCharacter': _filter,
+  'GET /library/sections/{sectionId}/all ? firstCharacter':
+      'ignored: PlexFilter.firstCharacter goes in the path',
   'GET /library/sections/{sectionId}/all ? resolution': _filter,
   'GET /library/sections/{sectionId}/all ? studio': _filter,
   'GET /library/sections/{sectionId}/all ? year': _filter,
@@ -142,9 +156,8 @@ const _leftOut = <String, String>{
       'filters() and sectionSorts() read the same',
   'GET /library/sections/{sectionId}/folder ? includeMeta':
       'filters() and sectionSorts() read the same',
-  'GET /status/sessions/history/all ? viewedAt': _viewedAt,
-  'GET /status/sessions/history/all ? viewedAt<': _viewedAt,
-  'GET /status/sessions/history/all ? viewedAt>': _viewedAt,
+  'GET /status/sessions/history/all ? viewedAt':
+      'mindate and maxdate with the same value',
 
   // -- A map of the caller's carries them -----------------------------------
   'PUT /library/sections/{sectionId}/all ? album.title.*': _changes,
@@ -170,8 +183,10 @@ const _leftOut = <String, String>{
   'GET /library/sections/{sectionId}/all ? nocache': _ignored,
   'GET /library/sections/{sectionId}/all ? skipRefresh': _ignored,
   'GET /library/sections/{sectionId}/all ? includeA*': _ignored,
-  'GET /library/sections/{sectionId}/all ? includeB*': _ignored,
-  'GET /library/sections/{sectionId}/all ? includeC*': _ignored,
+  'GET /library/sections/{sectionId}/all ? includeBanner': _ignored,
+  'GET /library/sections/{sectionId}/all ? includeCh*': _ignored,
+  'GET /library/sections/{sectionId}/all ? includeCon*': _ignored,
+  'GET /library/sections/{sectionId}/all ? includeCr*': _ignored,
   'GET /library/sections/{sectionId}/all ? includeE*': _ignored,
   'GET /library/sections/{sectionId}/all ? includeFields': _ignored,
   'GET /library/sections/{sectionId}/all ? includeLoudnessRamps': _ignored,
@@ -215,12 +230,15 @@ const _leftOut = <String, String>{
 };
 
 const _missing = 'the server answers 404';
+const _noDvr =
+    'the server answers 404, and the official document has no such route. It was '
+    'tried without a DVR, so this one is less sure than the others';
 const _nothing = 'the empty container of a path that is not a route';
 const _plexTv = 'a route of plex.tv, not of the server';
-const _player = 'answered by a player: the server only passes it on';
+const _setStreams = 'players.setStreams()';
+const _setParameters = 'players.setParameters()';
 const _artwork = 'the POST of /{element}, which has a method';
 const _filter = 'a PlexFilter';
-const _viewedAt = 'mindate and maxdate, which send >= and <=';
 const _changes = 'PlexItemChanges writes it into `changes`';
 const _ignored = 'the server ignores it';
 
@@ -228,6 +246,7 @@ void main() {
   test('everything in the pinned specs can be sent, or says why not', () async {
     final sent = sentTo(await callEverySubApi());
     final gaps = <String>{};
+    final covered = <String>{};
     for (final official in const [true, false]) {
       final operations = loadSpecOperations(official: official);
       final found = specGaps(
@@ -238,18 +257,28 @@ void main() {
         resolve: (_) => const {},
       );
       final parameters = operations.values.expand((o) => o.parameters).length;
-      final open = explainGaps(found, _leftOut).open.length;
+      final open = explainGaps(
+        found.missing,
+        _leftOut,
+        sent: const {},
+      ).open.length;
       // ignore: avoid_print
       print(
         'spec coverage, ${official ? 'official' : 'only in the community one'}: '
         '${operations.length} operations and $parameters query parameters; '
-        '${found.length} gaps, $open without a reason',
+        '${found.missing.length} gaps, $open without a reason',
       );
       expect(operations.length, greaterThan(official ? 270 : 100));
-      gaps.addAll(found);
+      gaps.addAll(found.missing);
+      covered.addAll(found.sent);
     }
-    final (:open, :stale) = explainGaps(gaps, _leftOut);
+    final (:open, :stale, :tooWide) = explainGaps(
+      gaps,
+      _leftOut,
+      sent: covered,
+    );
     expect(open, isEmpty, reason: 'never sent:\n${open.join('\n')}');
     expect(stale, isEmpty, reason: 'sent now, or no longer in the spec');
+    expect(tooWide, isEmpty, reason: tooWide.join('\n'));
   });
 }

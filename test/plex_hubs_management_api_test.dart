@@ -289,8 +289,12 @@ void main() {
         'drill (by identifier)',
         (p) => p.hubs.drill(hubKeyOrIdentifier: 'home.continue'),
         'GET',
-        '/hubs/home.continue/items',
-        {'X-Plex-Container-Start': '0', 'X-Plex-Container-Size': '50'},
+        '/hubs/items',
+        {
+          'identifier': 'home.continue',
+          'X-Plex-Container-Start': '0',
+          'X-Plex-Container-Size': '50',
+        },
       ),
       (
         'drill (by key, a page)',

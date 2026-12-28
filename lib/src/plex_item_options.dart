@@ -48,6 +48,10 @@ final class PlexItemOptions {
   /// [PlexStream.endRamp], where the server has analysed the loudness.
   final bool includeLoudnessRamps;
 
+  /// Adds what each file needs to be played at any moment, as
+  /// [PlexPart.requiredBandwidths], where the server has worked it out.
+  final bool includeBandwidths;
+
   /// Adds the versions of the item in online sources to its media.
   final bool includeExternalMedia;
 
@@ -89,6 +93,7 @@ final class PlexItemOptions {
     this.includeStations = false,
     this.includePreferences = false,
     this.includeLoudnessRamps = false,
+    this.includeBandwidths = false,
     this.includeExternalMedia = false,
     this.checkFileAvailability = false,
     this.checkFiles = false,
@@ -113,6 +118,7 @@ extension PlexItemOptionsQuery on PlexItemOptions {
     if (includeStations) 'includeStations': 1,
     if (includePreferences) 'includePreferences': 1,
     if (includeLoudnessRamps) 'includeLoudnessRamps': 1,
+    if (includeBandwidths) 'includeBandwidths': 1,
     if (includeExternalMedia) 'includeExternalMedia': 1,
     if (checkFileAvailability) 'checkFileAvailability': 1,
     if (checkFiles) 'checkFiles': 1,

@@ -126,6 +126,7 @@ If the server is not signed in at all, `server.claim()` connects it to the accou
 | See the users and the devices that have used the server | `server.accounts()`, `server.knownDevices()` |
 | Let the user choose a folder of the server | `server.browse()` |
 | Choose where the information about films and music comes from | `providers.metadataProviders()`, `metadataGroups()` |
+| Save the databases or the logs of the server as a ZIP file | `server.diagnosticsDatabasesUrl()`, `diagnosticsLogsUrl()` |
 | Write a line in the server's log | `log.writeMessage()` |
 | See, add or remove the sources of content of the server | `providers.list()`, `add()`, `delete()` |
 

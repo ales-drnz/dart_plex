@@ -128,6 +128,12 @@ final class PlexPart {
   /// Whether the server may read the file; `null` as for [exists].
   final bool? accessible;
 
+  /// The bandwidth that the file needs to play without a pause, in kbps, one
+  /// number for each size of buffer that the server considered. Empty unless
+  /// it was read with `includeBandwidths` and the server has analysed the
+  /// file.
+  final List<int> requiredBandwidths;
+
   /// Full raw JSON for fields not lifted above.
   ///
   /// `null` unless `PlexClient.keepRaw` was on when it was read.
@@ -145,6 +151,7 @@ final class PlexPart {
     this.container,
     this.exists,
     this.accessible,
+    this.requiredBandwidths = const [],
   });
 
   /// Parses one `<Part>` node from a [PlexMedia].
@@ -158,6 +165,10 @@ final class PlexPart {
     streams: asObjectList(json['Stream'], PlexStream.fromJson),
     exists: json['exists'] == null ? null : asBool(json['exists']),
     accessible: json['accessible'] == null ? null : asBool(json['accessible']),
+    requiredBandwidths: [
+      for (final v in (asString(json['requiredBandwidths']) ?? '').split(','))
+        ?int.tryParse(v),
+    ],
     raw: kept(json),
   );
 }

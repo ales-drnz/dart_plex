@@ -84,6 +84,7 @@ class PlexPlaylistsApi {
     PlexMediaType? type,
     bool? smart,
     List<PlexFilter> filters = const [],
+    bool flat = false,
   }) async {
     final page = await _http.requestJson(
       '/playlists',
@@ -91,6 +92,7 @@ class PlexPlaylistsApi {
         type: type,
         smart: smart,
         filters: filters,
+        flat: flat,
         start: 0,
         size: 0,
       ),

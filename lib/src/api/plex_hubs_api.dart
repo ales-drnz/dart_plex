@@ -300,7 +300,7 @@ class PlexHubsApi {
     );
   }
 
-  /// Drill into a single hub — `/hubs/{hubIdentifier}/items` or the
+  /// Drill into a single hub — `/hubs/items?identifier=` or the
   /// `more` link from a [PlexHub] with `hub.more == true`.
   ///
   /// [hubKeyOrIdentifier] is one of:
@@ -311,13 +311,11 @@ class PlexHubsApi {
     int start = 0,
     int size = 50,
   }) async {
-    // hubKey is already a path; identifier needs the /hubs/{}/items wrap.
-    final path = hubKeyOrIdentifier.startsWith('/')
-        ? hubKeyOrIdentifier
-        : '/hubs/${seg(hubKeyOrIdentifier)}/items';
+    final isPath = hubKeyOrIdentifier.startsWith('/');
     return _http.requestJson(
-      path,
+      isPath ? hubKeyOrIdentifier : '/hubs/items',
       queryParameters: {
+        if (!isPath) 'identifier': hubKeyOrIdentifier,
         'X-Plex-Container-Start': start,
         'X-Plex-Container-Size': size,
       },

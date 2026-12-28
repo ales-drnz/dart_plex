@@ -33,6 +33,14 @@ import 'package:test/test.dart';
 
 import '_helpers/spec_calls.dart';
 
+/// The server passes the parameters on, whatever they are.
+const _relayed = 'reached a player of our own; verified on PMS 1.43.2';
+const _command = {
+  'X-Plex-Target-Client-Identifier': _relayed,
+  'commandID': _relayed,
+  'type': _relayed,
+};
+
 /// Query parameters a route does not declare, with why they are sent.
 /// Keys are `METHOD /spec/route`, values parameter name → reason.
 const _allowedExtras = <String, Map<String, String>>{
@@ -104,6 +112,8 @@ const _allowedExtras = <String, Map<String, String>>{
   'GET /library/sections/{sectionId}/composite/{updatedAt}': _composite,
   'GET /library/collections/{collectionId}/composite/{updatedAt}': _composite,
   'GET /library/metadata/{ids}': {
+    'includeBandwidths':
+        'added requiredBandwidths to the part; verified on PMS 1.43.2',
     'includeLoudnessRamps': 'adds startRamp and endRamp; PMS 1.43.2',
     'includePreferences': 'adds Preferences; verified on PMS 1.43.6',
   },
@@ -161,9 +171,27 @@ const _allowedExtras = <String, Map<String, String>>{
     'type': 'required: 400 without it; verified on PMS 1.43.2',
     'limit': 'limit=1 answered one; verified on PMS 1.43.2',
   },
-  'GET /status/sessions/history/all': {
-    'viewedAt>=': 'narrowed 3 plays to 1; verified on PMS 1.43.2',
-    'viewedAt<=': 'narrowed 3 plays to 1; verified on PMS 1.43.2',
+  'GET /player/resources': {..._command},
+  'GET /player/timeline/poll': {..._command, 'wait': _relayed},
+  'POST /player/playback/playMedia': {
+    ..._command,
+    'address': _relayed,
+    'port': _relayed,
+    'protocol': _relayed,
+    'containerKey': _relayed,
+    'token': _relayed,
+  },
+  'POST /player/playback/play': {..._command},
+  'POST /player/playback/pause': {..._command},
+  'POST /player/playback/stop': {..._command},
+  'POST /player/playback/skipTo': {..._command},
+  'POST /player/playback/stepForward': {..._command},
+  'POST /player/playback/stepBack': {..._command},
+  'POST /player/playback/setParameters': {..._command},
+  'POST /player/playback/setStreams': {..._command},
+  'POST /player/playback/refreshPlayQueue': {
+    ..._command,
+    'playQueueID': _relayed,
   },
   'GET /hubs': {
     'includeMeta':

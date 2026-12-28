@@ -236,7 +236,10 @@ final class PlexFilter {
 
   /// Titles starting with [character] — the A-Z scrubber bucket.
   ///
-  /// [PlexLibraryApi.firstCharacters] lists the buckets a section has.
+  /// [PlexLibraryApi.firstCharacters] lists the buckets a section has. Use one
+  /// in [PlexLibraryApi.allByType] or [PlexLibraryApi.countByType], spelt as
+  /// the list has it: every other call refuses it, because the server would
+  /// ignore it.
   factory PlexFilter.firstCharacter(String character) =>
       PlexFilter.text('firstCharacter', character);
 

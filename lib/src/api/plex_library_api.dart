@@ -87,6 +87,9 @@ class PlexLibraryApi
   /// ([PlexMetadata.guids]). [includeCollections] puts the collections in
   /// the list too, and leaves out the items of a collection set to hide
   /// them, as Plex's own apps do.
+  ///
+  /// [includeBandwidths] adds what each file needs to be played at any moment
+  /// ([PlexPart.requiredBandwidths]), where the server has worked it out.
   Future<PlexMediaContainer<PlexMetadata>> allByType({
     required String sectionId,
     required PlexMetadataType type,
@@ -98,7 +101,9 @@ class PlexLibraryApi
     List<String> excludeFields = const [],
     bool includeGuids = false,
     bool includeCollections = false,
+    bool includeBandwidths = false,
   }) async {
+    final (:letters, :conditions) = _letters(filters);
     final qp = <String, Object?>{
       'type': type.value,
       'X-Plex-Container-Start': start,
@@ -107,12 +112,44 @@ class PlexLibraryApi
       ...excludeQuery(elements: excludeElements, fields: excludeFields),
       if (includeGuids) 'includeGuids': 1,
       if (includeCollections) 'includeCollections': 1,
+      if (includeBandwidths) 'includeBandwidths': 1,
     };
-    applyFilters(qp, filters);
+    applyFilters(qp, conditions);
     return _http.requestJson(
-      '/library/sections/${seg(sectionId)}/all',
+      letters == null
+          ? '/library/sections/${seg(sectionId)}/all'
+          : '/library/sections/${seg(sectionId)}/firstCharacter/${seg(letters)}',
       queryParameters: qp,
       containerOf('Metadata', PlexMetadata.fromJson),
+    );
+  }
+
+  /// The letter that [PlexFilter.firstCharacter] asks for, which goes in the
+  /// path, and the other conditions.
+  static ({String? letters, List<PlexFilter> conditions}) _letters(
+    List<PlexFilter> filters,
+  ) {
+    final letters = [
+      for (final f in filters)
+        if (f.field == firstCharacterField) f,
+    ];
+    if (letters.isEmpty) return (letters: null, conditions: filters);
+    final value = letters.first.parameterValue;
+    if (letters.length > 1 ||
+        letters.first.operator != PlexFilterOperator.matches ||
+        value.isEmpty) {
+      throw ArgumentError.value(
+        letters,
+        'filters',
+        'PlexFilter.firstCharacter takes one letter, once',
+      );
+    }
+    return (
+      letters: value,
+      conditions: [
+        for (final f in filters)
+          if (f.field != firstCharacterField) f,
+      ],
     );
   }
 
@@ -192,6 +229,9 @@ class PlexLibraryApi
   /// `/library/sections/{sectionId}/timeline` — the items of a section, the
   /// last changed first, and which ones are gone. For an app that keeps a copy
   /// of the library. Admin only.
+  ///
+  /// It does not always list every item: PMS 1.43.2 gave only the deleted
+  /// artists of a music section. Read the section itself for the first copy.
   Future<PlexSectionTimeline> sectionTimeline({required String sectionId}) =>
       _http.requestJson(
         '/library/sections/${seg(sectionId)}/timeline',

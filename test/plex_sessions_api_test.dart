@@ -87,11 +87,11 @@ void main() {
         await ctx.api.history(mindate: 1000, maxdate: 2000);
 
         final qp = ctx.adapter.lastRequest!.queryParameters;
-        expect(qp['viewedAt>='], '1000');
-        expect(qp['viewedAt<='], '2000');
-        // The exclusive variants must not be emitted.
-        expect(qp.containsKey('viewedAt>'), isFalse);
-        expect(qp.containsKey('viewedAt<'), isFalse);
+        // `viewedAt>=1000` in the URL is the name `viewedAt>`.
+        expect(qp['viewedAt>'], '1000');
+        expect(qp['viewedAt<'], '2000');
+        expect(qp.containsKey('viewedAt>='), isFalse);
+        expect(qp.containsKey('viewedAt<='), isFalse);
       },
     );
 

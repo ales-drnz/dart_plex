@@ -21,6 +21,7 @@ export 'models/plex_lyrics_models.dart';
 export 'models/plex_media_models.dart';
 export 'models/plex_metadata_models.dart';
 export 'models/plex_play_queue_models.dart';
+export 'models/plex_player_models.dart';
 export 'models/plex_recording_models.dart';
 export 'models/plex_resource_models.dart';
 export 'models/plex_server_admin_models.dart';
