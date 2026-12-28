@@ -12,6 +12,8 @@ dartdoc:
       markdown: doc/search.md
     "Playback and play queues":
       markdown: doc/playback.md
+    "Sessions and players":
+      markdown: doc/sessions.md
     "Streaming":
       markdown: doc/streaming.md
     "Images and hubs":
@@ -33,6 +35,7 @@ dartdoc:
     - "Playlists"
     - "Search"
     - "Playback and play queues"
+    - "Sessions and players"
     - "Streaming"
     - "Images and hubs"
     - "Live TV"

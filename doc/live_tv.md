@@ -74,7 +74,7 @@ for (final recording in await plex.subscriptions.scheduledRecordings()) {
 }
 ```
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/record.svg" width="100%" alt="template() proposes the ways to record a program, create() makes the rule, or null when the answer holds none, scheduledRecordings() lists every recording planned. Below, the fields of PlexMediaGrabOperation and processAll(), reorder(), cancelGrab()."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/record.svg" width="100%" alt="template() proposes the ways to record a programme, create() makes the rule, or null when the answer holds none, scheduledRecordings() lists every recording planned. Below, the fields of PlexMediaGrabOperation and processAll(), reorder(), cancelGrab()."></picture>
 
 ### Changing and deleting rules
 

@@ -100,7 +100,7 @@ try {
 
 In this list a setting that nobody has touched has no `value`, so show its `defaultValue`. Three settings have another name here than in `all()`. Pass these names to `updateSettings`, and the older ones to `set`:
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs.svg" width="100%" alt="preferences.settings() reads three merged names, preferences.set() writes the older ones: ButlerSchedule is ButlerStartHour and ButlerEndHour, loggingLevel is logDebug and LogVerbose, ScheduledLibraryUpdateInterval has a second name to turn it off."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs.svg" width="100%" alt="Three settings have one name in settings() and updateSettings(), and others in all() and set(): ButlerSchedule is ButlerStartHour and ButlerEndHour, loggingLevel is logDebug and LogVerbose, ScheduledLibraryUpdateInterval has a second name to turn it off."></picture>
 
 ## Checking access from outside
 

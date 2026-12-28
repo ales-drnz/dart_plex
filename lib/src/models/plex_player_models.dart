@@ -10,7 +10,7 @@ import '../parsing/plex_json.dart';
 /// What a player does when the play queue ends, for
 /// [PlexPlayersApi.setParameters].
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 enum PlexPlayerRepeat {
   /// Stops at the end.
   off(0),
@@ -29,7 +29,7 @@ enum PlexPlayerRepeat {
 
 /// A player that the server can see (`/clients`).
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 final class PlexRemotePlayer {
   /// What the methods of [PlexPlayersApi] take as `playerId`.
   final String id;
@@ -96,7 +96,7 @@ final class PlexRemotePlayer {
 
 /// What a player is doing with one kind of media.
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 final class PlexPlayerTimeline {
   /// `music`, `video` or `photo`.
   final String type;

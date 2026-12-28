@@ -1,31 +1,23 @@
 ## [0.6.0] - 28-12-2026
 
 **Added**
-- Every operation of the server has a typed method, with nearly every parameter that changes its answer.
-- `players` lists the players on the server's network and controls them, with `play()`, `pause()`, `seekTo()`, `playMedia()` and others.
-- `PlexTranscodeOptions` has the options of a conversion, such as the channels, the bitrate and how to show the subtitles, for `streaming` and `downloadQueue`.
+- Nearly everything the server can do now has a typed method, with the parameters that change its answer.
+- `players` lists the players on the server's network and controls them.
+- `PlexTranscodeOptions` has the options of a conversion, for `streaming` and `downloadQueue`.
 - `streaming.startSubtitleTranscode()` gives the subtitles of a film as a file.
-- `PlexItemOptions` adds extras, related items, reviews and a check of the file to `library.item()` and `library.items()`.
-- `PlexItemChanges` writes the changes to fields and tags for `library.updateSectionItems()` and `library.editItem()`.
-- `library.updateSectionItems()` takes `ratingKeys` and `filters`.
-- `library` lists the codecs, the channel layouts and the languages of a section, with `videoCodecs()`, `audioCodecs()`, `audioLayouts()`, `audioLanguages()`, `subtitleCodecs()` and `subtitleLanguages()`.
-- `library` has `findMatches()`, `sectionTimeline()`, `analyzeLoudness()`, `augmentation()` and `deleteItemArtwork()`.
-- `library.all()` takes a type, filters, an order and a page, and `autocomplete()`, `firstCharacters()` and `sectionCollections()` take `filters`.
-- `library.allByType()` takes `includeGuids`, `includeCollections` and `includeBandwidths`.
-- `library.addExtra()` takes a `title`, and `sonicPath()` a `count`.
-- `library.createMarker()` and `editMarker()` take a `title`, and a marker can go without an end.
-- `PlexCompositeOptions` sets the size and the grid of a composite cover.
-- `playback` has `setPosition()` and `removeFromContinueWatching()`, `rate()` takes `ratedAt`, and `timeline()` takes the state of the buffer and the connection.
-- `playQueues.create()` takes a `playlistId`, `extrasPrefixCount`, `onDeck` and `recursive`, and `get()` and `items()` choose which side of the current entry to read and whether to take the queue over.
-- `playlists` has `get()`, `createSmart()`, `updateSmart()`, `createFromPlayQueue()`, `addPlayQueue()`, `clear()`, `generator()`, `updateGenerator()` and `searchUri()`, `list()` takes `flat`, and `items()` takes a `type`.
-- `sessions.history()` takes a `ratingKey`, `excludeElements` and `excludeFields`.
+- `PlexItemOptions` adds extras, related items, reviews and a check of the file to `library.item()` and `items()`.
+- `PlexItemChanges` writes the changes to fields and tags, and `library.updateSectionItems()` takes `ratingKeys` and `filters`.
+- `library` lists the codecs, the channel layouts and the languages of a section, and has `findMatches()`, `sectionTimeline()` and `analyzeLoudness()`.
 - `search.library()` searches every library and gives one list with a score.
-- `preferences` has `settingsScreen()`, `setting()` and `updateSettings()`, which changes all the settings or none, and `settings()` takes `groups`; these need Plex Media Server 1.43.6.
-- `providers` manages the metadata providers of the server and their groups.
-- `server` has `claim()`, `unclaim()`, `claimPin()`, `claimPageUrl()`, `webAppUrl()`, `refreshFeatures()`, `refreshReachability()`, `accounts()`, `knownDevices()`, `agents()`, `browse()`, `diagnosticsDatabasesUrl()` and `diagnosticsLogsUrl()`.
-- `epg` has `providerChannels()`, `grid()`, `watchNowTypes()` and `watchNow()`, `liveTv` and `subscriptions` take the filters they lacked, and `dvrs` has `create()`.
+- `playlists` makes and changes smart playlists, and saves a play queue as a playlist.
+- `playQueues.create()` takes a `playlistId`, and `get()` and `items()` choose which side of the current entry to read.
+- `playback` has `setPosition()` and `removeFromContinueWatching()`.
+- `preferences` has `settingsScreen()`, `setting()` and `updateSettings()`, for Plex Media Server 1.43.6.
+- `server` signs the server in and out with `claim()` and `unclaim()`, lists users, devices and folders, and gives the logs and the databases as ZIP files.
+- `providers` manages the metadata providers of the server.
+- `epg` has the grid of the guide and what is on now, and `dvrs` has `create()`.
 - `transcoder.sessions()` lists the conversions that are running.
-- `downloadQueue.add()` takes `clientProfileName`, without which the server prepares nothing for an app on macOS, Linux or the web.
+- `downloadQueue.add()` takes `clientProfileName`, which an app on macOS, Linux or the web needs.
 
 **Changed**
 - A test class that implements one of the sub-APIs needs the new methods and parameters. See [MIGRATION.md](MIGRATION.md).
@@ -36,11 +28,11 @@
 **Fixed**
 - `library.updateSectionItems()` changes only the items that match `filterExpression`, where it changed the whole section.
 - `sessions.history()` follows `mindate` and `maxdate`, where the server ignored them.
-- `PlexFilter.firstCharacter()` gives the titles under a letter in `library.allByType()` and `countByType()`, where the server ignored it, and any other call refuses it.
+- `PlexFilter.firstCharacter()` works in `library.allByType()` and `countByType()`, and any other call refuses it.
 - `hubs.drill()` opens a hub by its identifier, which always failed.
 - `PlexException` hides a claim token.
-- `library.createMarker()` and `editMarker()` keep the `attributes` you pass, where the server dropped them.
-- `transcoder.triggerFallback()` takes the `session` that the server wants, without which it was always refused.
+- `library.createMarker()` and `editMarker()` keep the `attributes` you pass.
+- `transcoder.triggerFallback()` takes the `session`, without which the server refused it.
 
 ## [0.5.2] - 28-12-2026
 

@@ -232,7 +232,7 @@ Answers of 50 KB or more are decoded and turned into objects on a background iso
 ## Limits
 
 - No playback and no cache: the client returns URLs and typed answers.
-- Live TV has not been tested with a real tuner.
+- Live TV has not been tested with a real tuner, and the remote control only with a simulated player.
 - The file helpers in `io.dart` are not there on the web. See [In a browser](https://pub.dev/documentation/dart_plex/latest/topics/In%20a%20browser-topic.html).
 
 ---
@@ -245,8 +245,9 @@ The guides:
 - [Server](https://pub.dev/documentation/dart_plex/latest/topics/Server-topic.html): identity, activities, butler tasks, settings and administration
 - [Library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html): sections, items, filters, collections, editing and sonic radio
 - [Playlists](https://pub.dev/documentation/dart_plex/latest/topics/Playlists-topic.html): listing, creating and editing playlists, smart playlists and import
-- [Search](https://pub.dev/documentation/dart_plex/latest/topics/Search-topic.html): hub, section, flat and voice search
-- [Playback and play queues](https://pub.dev/documentation/dart_plex/latest/topics/Playback%20and%20play%20queues-topic.html): timeline reports, ratings, sessions, history and play queues
+- [Search](https://pub.dev/documentation/dart_plex/latest/topics/Search-topic.html): searching by group, by library, across the server and by voice
+- [Playback and play queues](https://pub.dev/documentation/dart_plex/latest/topics/Playback%20and%20play%20queues-topic.html): timeline reports, ratings and play queues
+- [Sessions and players](https://pub.dev/documentation/dart_plex/latest/topics/Sessions%20and%20players-topic.html): who is playing, the history and the remote control of another player
 - [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html): audio and video transcodes, the remote-streaming pass, direct files, lyrics and loudness
 - [Images and hubs](https://pub.dev/documentation/dart_plex/latest/topics/Images%20and%20hubs-topic.html): resized artwork, cache keys, UltraBlur and hubs
 - [Live TV](https://pub.dev/documentation/dart_plex/latest/topics/Live%20TV-topic.html): live sessions, DVRs, recording rules, tuners and the guide

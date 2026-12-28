@@ -22,7 +22,7 @@ import 'plex_lookup_helpers.dart';
 /// dashboard, or to detect when the user is already streaming
 /// elsewhere before starting a new transcode.
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 class PlexSessionsApi {
   static const String _libraryIdentifier = 'com.plexapp.plugins.library';
 

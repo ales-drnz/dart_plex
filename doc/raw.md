@@ -1,4 +1,4 @@
-The package has a method for nearly everything the server can do. When it does not have the one you need, you can send the request yourself and still use the same client. This page shows how, and how to read a value that the server sends but the models leave out. At the end you find how to trust a certificate of your own and how to test your app without a server.
+The package has a method for nearly everything the server can do. If the one you need is missing, you can send the request yourself and still use the same client. This page shows how, and how to read a value that the server sends but the models leave out. At the end you find how to trust a certificate of your own and how to test your app without a server.
 
 ## Sending a request
 

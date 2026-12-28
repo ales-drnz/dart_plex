@@ -95,6 +95,6 @@ final spoken = await plex.search.voice(
 
 Another call, `search.flat`, is an older one that mixes every kind of item in a single list. Use it if you want to group the results yourself.
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/search.svg" width="100%" alt="Four search calls with endpoint and limit. hubs() and voice() answer with one group for each kind, 10 items a group by default. section() gives one list of a required type, flat() one list of every kind, 30 items by default."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/search.svg" width="100%" alt="Five search calls with their endpoints. hubs() and voice() answer with one group for each kind, 10 items a group by default. section() gives one list of a required type, library() one of every library with a score, flat() one of every kind."></picture>
 
 If you already have a list on screen and only want to narrow it by title, you do not need a search. Add `PlexFilter.titleContains` to the list, as shown in [Library](https://pub.dev/documentation/dart_plex/latest/topics/Library-topic.html).

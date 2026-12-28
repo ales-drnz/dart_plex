@@ -1,4 +1,4 @@
-Plex does not know what your app is playing until you tell it. Once you do, the server counts plays, remembers where the user stopped, and shows your app among the active players. This page explains how to send those reports, and then covers ratings, the list of who is playing what, and queues shared between devices.
+Plex does not know what your app is playing until you tell it. Once you do, the server counts plays, remembers where the user stopped, and shows your app among the active players. This page explains how to send those reports, and then covers ratings and queues shared between devices. To see what everyone is playing, or to control another player, read [Sessions and players](https://pub.dev/documentation/dart_plex/latest/topics/Sessions%20and%20players-topic.html).
 
 ## Reporting what plays
 
@@ -55,7 +55,7 @@ The server counts a play when the user has heard about half of the track. It com
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/count.svg" width="100%" alt="The part played against time in four measured cases. A 60 s track stopped at 30 s, at 50%, is a play. Stopped at 24 s it is not, nor is a 120 s track stopped at 35 s, nor a 3 s track played in full. A play changes three fields."></picture>
 
-When a play counts, the track's `viewCount` goes up, `lastViewedAt` changes and the play appears in the history.
+When a play counts, the track's `viewCount` goes up, `lastViewedAt` changes and the play appears in the [history](https://pub.dev/documentation/dart_plex/latest/topics/Sessions%20and%20players-topic.html).
 
 ## Marking as played
 
@@ -89,71 +89,6 @@ await plex.playback.setFavorite(ratingKey: track.ratingKey, isFavorite: true);
 ```
 
 Ratings go from 0 to 10, and 0 removes the rating. Plex has no separate mark for favourites: `setFavorite` gives a 10, and `track.isFavorite` checks for it. This means that making a track a favourite replaces the rating it had, and removing the favourite leaves it with none.
-
-## Seeing who is playing
-
-`sessions.active()` lists everything the server is playing now, for every user:
-
-```dart
-for (final session in await plex.sessions.active()) {
-  print('${session.user?.title} is playing ${session.metadata.title}');
-}
-```
-
-Each session also tells you which player it runs on and whether the server is converting the file. The owner of the server can stop one, with a message that the user will see:
-
-```dart
-await plex.sessions.terminate(
-  sessionId: session.sessionId!,
-  reason: 'The server is about to restart',
-);
-```
-
-### Playback history
-
-```dart
-final lastMonth = DateTime.now().subtract(const Duration(days: 30));
-
-final history = await plex.sessions.history(
-  mindate: lastMonth.millisecondsSinceEpoch ~/ 1000,
-  sort: const PlexSort('viewedAt').desc,
-  size: 100,
-);
-
-for (final play in history.items) {
-  print('${play.grandparentTitle}: ${play.title}');
-}
-```
-
-Dates are in seconds, not milliseconds. Pass an `accountId` to see the plays of one user only, or a `ratingKey` for those of one item. The owner of the server is 1, and `server.accounts()` lists the others.
-
-## Controlling another player
-
-Your app can be the remote control of a player on the server's network. The server sees a player while it is open, if its settings let others control it:
-
-```dart
-final players = await plex.players.list();
-
-for (final player in players) {
-  print('${player.name}: ${player.product}');
-}
-```
-
-Then send it commands with its `id`:
-
-```dart
-await plex.players.pause(playerId: player.id);
-await plex.players.seekTo(
-  playerId: player.id,
-  position: const Duration(minutes: 2),
-);
-
-final timelines = await plex.players.timeline(playerId: player.id);
-final playing = timelines.where((t) => t.state == 'playing').firstOrNull;
-print('${playing?.position} of ${playing?.duration}');
-```
-
-The server only passes the commands on, together with the token of your client, and each player decides which ones it follows. `players.send()` sends a command that has no method here. The [PlexPlayersApi](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexPlayersApi-class.html) reference lists the others.
 
 ## Play queues
 

@@ -31,7 +31,7 @@ import '../shared/response.dart';
 /// await plex.players.pause(playerId: player.id);
 /// ```
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 class PlexPlayersApi {
   final PlexConnection _http;
   int _commandId = 0;

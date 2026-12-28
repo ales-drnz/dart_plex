@@ -15,7 +15,7 @@ import 'plex_metadata_models.dart';
 /// with `User`, `Player` and (when transcoding) `TranscodeSession`
 /// sub-nodes describing **who is playing** and **how**.
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 final class PlexSession {
   /// The underlying metadata for the item being played.
   final PlexMetadata metadata;
@@ -90,7 +90,7 @@ final class PlexSession {
 /// `Player` sub-node of a [PlexSession] — identifies the device that's
 /// driving playback.
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 final class PlexSessionPlayer {
   /// Friendly device name (`Living Room Apple TV`, …).
   final String? title;
@@ -147,7 +147,7 @@ final class PlexSessionPlayer {
 /// `User` sub-node of a [PlexSession] — identifies the account streaming
 /// the item.
 ///
-/// {@category Playback and play queues}
+/// {@category Sessions and players}
 final class PlexSessionUser {
   /// Plex account id of the streaming user.
   final String id;
