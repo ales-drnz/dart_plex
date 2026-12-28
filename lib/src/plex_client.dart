@@ -532,8 +532,8 @@ class PlexClient {
   /// `401`, the token [PlexAccountApi.devices] lists for the server, if
   /// any, is tried instead.
   ///
-  /// For an owned server the resource's token can be the account's JWT;
-  /// [useJwt] then renews it on the server too. A resource without a token
+  /// If plex.tv lists the account's JWT as the token of an owned server,
+  /// [useJwt] renews it on the server too. A resource without a token
   /// is tried with [accountToken] when it is [PlexResource.owned]; one of
   /// somebody else ends with a [PlexErrorType.auth] error, so that they never
   /// receive the token of your account.

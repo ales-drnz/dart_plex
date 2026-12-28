@@ -19,7 +19,26 @@ final plex = PlexClient(
 
 The credentials describe your app, not the user. Plex shows the names in the user's list of devices, so choose something they will recognise.
 
-`clientIdentifier` is how Plex tells one installation from another. Create a UUID the first time the app runs, save it, and use the same one from then on. If it changes, the tokens that the user already has stop working.
+`clientIdentifier` is how Plex tells one installation from another. Create a UUID the first time the app runs, save it, and use the same one from then on. If it changes, the tokens that the user already has stop working. Keep it out of the backups of the phone: restored on a second one, both would be the same device for Plex.
+
+### The local network on a phone
+
+A server at home is on the local network, and phones ask the user before an app may reach it.
+
+On iOS, say why your app needs it. The text appears when the system asks. Add it to `Info.plist`:
+
+```xml
+<key>NSLocalNetworkUsageDescription</key>
+<string>To play the music on your Plex server</string>
+```
+
+On Android, an app that targets SDK 37 or later declares this permission in the manifest, and requests it before it connects:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+```
+
+Without the permission the server seems not to answer, and calls usually end with a `timeout`. An app that targets an earlier SDK needs only `INTERNET`.
 
 ## Signing in
 
@@ -57,6 +76,8 @@ Future<bool> signIn() async {
 `launchUrl` comes from the `url_launcher` package. In a real app, stop the loop when the user leaves the screen.
 
 The key belongs to this installation. plex.tv learns its public half when the PIN is created, and from then on your app can use the key to ask for a new token without the user. A session is the key together with the current token.
+
+If plex.tv cannot match the key to the PIN, it gives a token of the older kind and no error. The `isJwt` of what `PlexJwt.parse` returns is then `false`. The token works and the user is signed in, but it is never renewed. If you see this, check that `createJwtPin` and `pollJwtPin` receive the same key.
 
 ### Staying signed in
 
@@ -103,7 +124,7 @@ The stream URLs that this package builds contain the token, so build one when th
 
 ## Connecting to a server
 
-`fetchResources()` lists the servers that the user can reach, both their own and those that others share with them. Many people have one, but let the user choose if there are more, and remember the choice by its `clientIdentifier`:
+`fetchResources()` lists the servers that the user can reach, both their own and those that others share with them. The list can be empty, also for a moment while a server is restarting, so do not forget a saved server because of it. Many people have one, but let the user choose if there are more, and remember the choice by its `clientIdentifier`:
 
 ```dart
 Future<void> openServer() async {
@@ -117,7 +138,11 @@ Future<void> openServer() async {
     showHome(await plex.library.sections());
   } on PlexException catch (e) {
     if (e.isCancelled) return; // another server was chosen meanwhile
-    showError(e.isNetworkFailure ? 'The server does not answer' : e.message);
+    showError(
+      e.isNetworkFailure
+          ? 'The server does not answer'
+          : 'The connection to the server failed',
+    );
   }
 }
 ```
@@ -128,7 +153,7 @@ A server usually has several addresses: one in the user's home, one on the inter
 
 Afterwards `plex.connectionKind` tells you whether the address is local, remote or a relay. This matters for video, because playing it away from home can require a Plex Pass.
 
-Each server also has a token of its own. `connectToResource` finds it and checks that the server accepts it, so there is nothing for you to pass.
+Each server also has a token of its own. `connectToResource` finds it and checks that the server accepts it, so there is nothing for you to pass. If you connect in another way, pass the `accessToken` of the server and never the token of the account, because servers do not accept a JWT yet.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/connect.svg" width="100%" alt="connectToResource as messages between the app, the server and plex.tv. findConnection asks /identity, GET / checks the token of the resource and gets a 401. Only then account.devices() brings any other token, and GET / is sent again with it."></picture>
 
@@ -304,7 +329,11 @@ You can change these when you create the client. The other options worth knowing
 
 ### Using your own HTTP client
 
-The package sends its requests through `package:http`, so you can pass any client that works with it. On phones, the native ones from `cronet_http` and `cupertino_http` add HTTP/2 and follow the proxy settings of the system. The options that concern connections, `maxConnectionsPerHost` among them, then belong to your client. [Raw requests](https://pub.dev/documentation/dart_plex/latest/topics/Raw%20requests-topic.html) shows how to trust a certificate of your own and how to test your app without a server.
+The package sends its requests through `package:http`, so you can pass any client that works with it. On phones, the native ones from `cronet_http` and `cupertino_http` add HTTP/2 and follow the proxy settings of the system. The options that concern connections, `maxConnectionsPerHost` among them, then belong to your client.
+
+Many servers at home have only an `http` address, and these native clients follow the rules of the system, which can refuse it. The call then fails as if the server were off. Allow such addresses in your app: on Android with `cleartextTrafficPermitted` in the network security configuration, on iOS and macOS with `NSAllowsLocalNetworking` under `NSAppTransportSecurity` in `Info.plist`.
+
+[Raw requests](https://pub.dev/documentation/dart_plex/latest/topics/Raw%20requests-topic.html) shows how to trust a certificate of your own and how to test your app without a server.
 
 ```dart
 final plex = PlexClient(credentials: credentials, httpClient: myHttpClient);

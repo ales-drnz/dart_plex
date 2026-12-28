@@ -288,6 +288,9 @@ class PlexStreamingApi {
   /// `/library/parts/{partId}/{changestamp}/{filename}`, so the key is
   /// used verbatim rather than reconstructing those segments.
   ///
+  /// Pass [download] `false` for a URL to play. With `true`, the default,
+  /// the URL asks for a file to save (`download=1`).
+  ///
   /// Returns `(url, ext)` where `ext` is derived from the filename in
   /// [partKey] (the substring after the last `.`, empty if none).
   ///

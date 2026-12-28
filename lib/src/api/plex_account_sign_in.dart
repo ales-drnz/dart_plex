@@ -146,6 +146,10 @@ mixin _PlexAccountSignIn {
   /// with a device JWT signed by [key]. Once the user has signed in,
   /// [PlexPin.authToken] is the plex.tv JWT (read it with [PlexJwt.parse]).
   ///
+  /// When plex.tv cannot match [key] to the pin, it gives a token of the
+  /// older kind instead, without an error: [PlexJwt.isJwt] is then `false`.
+  /// That token works, but it is not renewed.
+  ///
   /// The device JWT carries a nonce and lasts five minutes; it is reused
   /// across polls of the same pin — through any [PlexClient.withCancelToken]
   /// view of the client — until a minute before it expires: a nonce is

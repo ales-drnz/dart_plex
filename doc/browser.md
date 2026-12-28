@@ -8,7 +8,9 @@ When permission is missing, the browser does not say so to your app. The call fa
 
 ### An https page and an http server
 
-A page that was loaded over `https` cannot call a server over `http`. This is a rule of browsers, and the error is again the one of a server that is off. Many home servers have only an `http` address, so either give the server a certificate or serve your page over `http` too. A Plex server often has `https` addresses as well, and `connectToResource` tries them all.
+A page that was loaded over `https` cannot normally call a server over `http`. This is a rule of browsers, and the error is again the one of a server that is off. Many home servers have only an `http` address, so either give the server a certificate or serve your page over `http` too.
+
+Chrome makes an exception for the local network from version 142. A page on the internet that calls an address such as `http://192.168.1.20` or `http://server.local` makes Chrome ask the user for permission. If the user agrees, the call goes through. If not, it fails like all the others. A name such as `music.example.com` stays blocked, even when it leads to a machine at home. Do not count on this in other browsers. A Plex server often has `https` addresses as well, and `connectToResource` tries them all.
 
 ## What the errors leave out
 

@@ -32,6 +32,7 @@ late String username, password, url, path, oldToken, installationId;
 late String ratingKey, sessionId, machineId, consumerId;
 late String serverId, savedServerId, savedUri, savedToken;
 late bool sessionIsGone;
+late Map<String, Object?> savedSession;
 late Directory musicFolder, movieFolder;
 late List<String> savedKeys;
 late List<int> certificate;

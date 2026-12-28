@@ -42,6 +42,10 @@ final class PlexMetadata {
   final String? titleSort;
 
   /// Original-language title when localised differently from [title].
+  ///
+  /// On a track it is the artist of the track, when that is not the one of
+  /// the album: in a compilation [grandparentTitle] is `Various Artists`,
+  /// and the name to show is here.
   final String? originalTitle;
 
   /// Long-form description / synopsis.

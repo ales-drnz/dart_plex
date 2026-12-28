@@ -7,7 +7,7 @@ Send a report whenever something changes (play, pause, stop) and every 10 second
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/timeline.svg" width="100%" alt="Position against time for a 60 s track with a pause from 25 to 33 s. Reports go at once at the start, the pause, the resume and the end at 68 s, and every 10 s while it plays. A lane below names the states playing, paused, playing."></picture>
 
 ```dart
-Future<void> report(PlexPlayState state) async {
+Future<void> sendReport(PlexPlayState state) async {
   try {
     await plex.playback.timeline(
       ratingKey: track.ratingKey,
@@ -20,6 +20,12 @@ Future<void> report(PlexPlayState state) async {
   }
 }
 
+Future<void> lastReport = Future.value();
+
+/// Sends one report at a time, in order.
+Future<void> report(PlexPlayState state) =>
+    lastReport = lastReport.then((_) => sendReport(state));
+
 // While the track plays:
 final timer = Timer.periodic(const Duration(seconds: 10), (_) {
   if (player.isPlaying) report(PlexPlayState.playing);
@@ -28,8 +34,13 @@ final timer = Timer.periodic(const Duration(seconds: 10), (_) {
 // When something changes:
 await report(PlexPlayState.playing); // also when the user resumes
 await report(PlexPlayState.paused);
-await report(PlexPlayState.stopped); // and then timer.cancel()
+
+// At the end, the timer first:
+timer.cancel();
+await report(PlexPlayState.stopped);
 ```
+
+The reports must arrive in order. A `playing` that reaches the server after `stopped` puts the track back among the active ones. For this reason each report waits for the one before, and the timer stops first.
 
 Here `player` stands for your own audio player. `durationMs` must be the real length of the track. Without it the server cannot tell how much was heard, so the method throws if you pass zero.
 

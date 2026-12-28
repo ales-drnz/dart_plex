@@ -32,8 +32,8 @@
 /// );
 ///
 /// final servers = await plex.account.fetchResources();
-/// final server = servers.firstWhere((s) => s.owned);
-/// await plex.connectToResource(server);
+/// if (servers.isEmpty) return; // this account reaches no server
+/// await plex.connectToResource(servers.first); // or let the user choose
 ///
 /// final sections = await plex.library.sections();
 /// final music = sections.firstWhere((s) => s.isMusic);

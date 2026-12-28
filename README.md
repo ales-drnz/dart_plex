@@ -3,7 +3,7 @@
 <p>
 <a href="https://pub.dev/packages/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_pub.svg" width="95" alt="pub 0.5.1"></picture></a>
 <a href="https://plexapi.dev"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_engine.svg" width="128" alt="Plex server 1.43"></picture></a>
-<a href="LICENSE"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
+<a href="https://pub.dev/packages/dart_plex/license"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
 <a href="https://discord.gg/g2Qf4Mq9MP"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_discord.svg" width="86" alt="Discord"></picture></a>
 <a href="https://www.patreon.com/cw/ales_drnz"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_patreon.svg" width="86" alt="Patreon"></picture></a>
@@ -77,7 +77,7 @@ dependencies:
   dart_plex: ^0.5.1
 ```
 
-Needs Dart 3.10 or later. Tested against Plex Media Server 1.43.2 and 1.43.6. It has no native code. Android needs the `INTERNET` permission, and macOS the `com.apple.security.network.client` entitlement.
+Needs Dart 3.10 or later. Tested against Plex Media Server 1.43.2 and 1.43.6. It has no native code. Android needs the `INTERNET` permission, iOS `NSLocalNetworkUsageDescription` in `Info.plist`, and macOS the `com.apple.security.network.client` entitlement. An Android app that targets SDK 37 also asks the user for `ACCESS_LOCAL_NETWORK`, as [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) explains.
 
 ---
 
@@ -103,14 +103,27 @@ while (!pin.isAuthenticated) {
   await Future<void>.delayed(const Duration(seconds: 1));
   pin = await plex.account.pollJwtPin(id: pin.id, key: key);
 }
-await plex.useJwt(
-  PlexJwtSession(key: key, token: PlexJwt.parse(pin.authToken!)),
+final session = PlexJwtSession(
+  key: key,
+  token: PlexJwt.parse(pin.authToken!),
+  onChanged: saveSession, // called with every new token
 );
+await saveSession(session);
+await plex.useJwt(session);
 
 final servers = await plex.account.fetchResources();
-await plex.connectToResource(servers.firstWhere((server) => server.owned));
+if (servers.isEmpty) return; // this account reaches no server
+await plex.connectToResource(servers.first); // or let the user choose
 
 print((await plex.library.sections()).map((section) => section.title));
+```
+
+The client saves nothing. In `saveSession`, keep `session.toJson()` somewhere safe, and give it back when the app starts again:
+
+```dart
+await plex.useJwt(
+  await PlexJwtSession.fromJson(savedSession, onChanged: saveSession),
+);
 ```
 
 The client holds your app, the server and the token. Each part of Plex is a group on it, such as `plex.library` or `plex.streaming`.
@@ -146,7 +159,7 @@ final transcode = await plex.streaming.startAudioTranscode(
 print(transcode.url); // hand it to your audio engine
 ```
 
-`directFileUrl()` gives the original file. While a transcode is paused, `pingUniversal()` every 30 seconds keeps it alive. See [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html).
+`directFileUrl()` gives the original file, and with `download: false` a URL to play it. While a transcode is paused, `pingUniversal()` every 30 seconds keeps it alive. See [Streaming](https://pub.dev/documentation/dart_plex/latest/topics/Streaming-topic.html).
 
 ### <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/title_history.svg" width="28" align="absmiddle" alt=""></picture> Reporting a play
 
@@ -194,7 +207,7 @@ See [Events and downloads](https://pub.dev/documentation/dart_plex/latest/topics
 try {
   await plex.library.sections();
 } on PlexException catch (e) {
-  if (e.isAuthError) return signInAgain();
+  if (e.isSessionRefused) return signInAgain();
   if (e.isTransient) return tryLater(e.retryAfter);
   rethrow;
 }
@@ -241,8 +254,8 @@ The guides:
 And also:
 
 - [API reference](https://pub.dev/documentation/dart_plex/latest/): every class and method
-- [Example](example/)
-- [CHANGELOG](CHANGELOG.md) and [MIGRATION](MIGRATION.md)
+- [Example](https://pub.dev/packages/dart_plex/example)
+- [CHANGELOG](https://pub.dev/packages/dart_plex/changelog) and [MIGRATION](https://github.com/ales-drnz/dart_plex/blob/main/MIGRATION.md)
 
 ---
 

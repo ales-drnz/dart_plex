@@ -27,10 +27,11 @@ mixin _PlexAccountDiscovery {
   /// `'server'`. Use [PlexClient.connectToResource] to reach one.
   ///
   /// A resource's [PlexResource.accessToken] is the token for that server.
-  /// For an owned server it can be the account token itself; what plex.tv
-  /// hands out when the account token is a JWT is not documented — see
-  /// [PlexClient.connectToResource] for the fallback when a server
-  /// refuses it.
+  /// Always give that one to the server, never the JWT of the account: the
+  /// server does not accept a JWT yet. Plex says so (November 2026), and
+  /// that plex.tv lists a token the server accepts, also when the account
+  /// signed in with a JWT. See [PlexClient.connectToResource] for the
+  /// fallback when a server refuses it.
   Future<List<PlexResource>> fetchResources({
     bool includeHttps = true,
     bool includeRelay = true,

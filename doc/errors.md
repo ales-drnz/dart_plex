@@ -12,7 +12,7 @@ try {
   if (e.isNetworkFailure) {
     showError('The server does not answer', onRetry: loadLibrary);
   } else if (e.isAuthError) {
-    await handleRefusal(e);
+    await handleRefusal(e); // see "When the token is refused" below
   } else if (e.isNotFound) {
     showError('This is no longer on the server');
   } else {
@@ -65,7 +65,7 @@ An argument that makes no sense, such as an empty id, throws an `ArgumentError` 
 
 ## When the token is refused
 
-If you signed the user in with `useJwt`, the client renews its token when it is refused and repeats the request. Your app only hears about it when that did not help. The status code then tells two situations apart:
+If you signed the user in with `useJwt`, the client renews its token when it is refused and repeats the request. Your app only hears about it when that did not help. `isSessionRefused` and `isForbidden` then tell two situations apart, and `isAuthError` is true for both:
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/auth.svg" width="100%" alt="isAuthError leads to two cases by statusCode. 401 or 498: the token is refused, useJwt retries once for its own JWT, and if it is still refused the person signs in again. 403: the token may be good, but this person may not do that."></picture>
 
@@ -73,7 +73,7 @@ A server can also have a token of its own, different from the one that `useJwt` 
 
 ```dart
 Future<void> handleRefusal(PlexException refusal) async {
-  if (refusal.statusCode == 403) {
+  if (refusal.isForbidden) {
     return showError('Your account cannot do this');
   }
   try {
@@ -85,7 +85,7 @@ Future<void> handleRefusal(PlexException refusal) async {
   } on PlexException catch (e) {
     if (e.isTransient) {
       showError('The server does not answer');
-    } else if (e.statusCode == 403) {
+    } else if (e.isForbidden) {
       showError('Your account cannot do this');
     } else {
       showSignIn();

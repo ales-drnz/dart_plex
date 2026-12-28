@@ -46,8 +46,8 @@ try {
   } else {
     showError(transcode.decision.text ?? 'The server cannot convert this track');
   }
-} on PlexException catch (e) {
-  showError(e.message);
+} on PlexException {
+  showError('The server cannot convert this track now');
 }
 ```
 
@@ -111,7 +111,7 @@ try {
   if (e.isPassRequired) {
     showError('Watching away from home needs a Plex Pass or Remote Watch Pass');
   } else {
-    showError(e.message);
+    showError('The film cannot be played');
   }
 }
 ```

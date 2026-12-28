@@ -127,8 +127,8 @@ try {
   } else {
     showDetails(full);
   }
-} on PlexException catch (e) {
-  showError(e.message);
+} on PlexException {
+  showError('The details cannot be read');
 }
 ```
 

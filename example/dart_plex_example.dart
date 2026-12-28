@@ -34,7 +34,15 @@ Future<void> main() async {
     );
 
     final resources = await plex.account.fetchResources();
-    final server = resources.firstWhere((r) => r.owned && r.isServer);
+    if (resources.isEmpty) {
+      print('This account reaches no server.');
+      return;
+    }
+    // One of the user's own if there is one, else one shared with them.
+    final server = resources.firstWhere(
+      (r) => r.owned,
+      orElse: () => resources.first,
+    );
     final connection = await plex.connectToResource(server);
     print(
       'Reached ${server.name} at ${connection.uri} (${connection.kind.name})',

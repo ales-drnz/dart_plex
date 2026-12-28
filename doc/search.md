@@ -45,7 +45,7 @@ Future<void> onQueryChanged(String text) async {
         .hubs(query: text, sectionId: music.id);
     showResults(hubs);
   } on PlexException catch (e) {
-    if (!e.isCancelled) showError(e.message);
+    if (!e.isCancelled) showError('The search failed');
   }
 }
 ```
