@@ -94,6 +94,40 @@ final transcode = await plex.streaming.startVideoTranscode(
 
 If part of the file already suits the player, the server copies it as it is and converts only the rest. Check the decision, and stop the session, as you do for music.
 
+### More options
+
+`PlexTranscodeOptions` holds the rest of what the server can do with a conversion, and every method that starts one takes it:
+
+```dart
+final transcode = await plex.streaming.startVideoTranscode(
+  ratingKey: movie.ratingKey,
+  session: sessionId,
+  maxVideoBitrateKbps: 8000,
+  options: const PlexTranscodeOptions(
+    audioChannels: 2,
+    subtitles: PlexSubtitleMode.burn,
+    subtitleSize: 120,
+  ),
+);
+```
+
+`burn` draws the subtitles into the picture, for a player that cannot show them. The [PlexTranscodeOptions](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexTranscodeOptions-class.html) reference says what each option does.
+
+### Subtitles as a file
+
+A player that draws subtitles itself needs them as text. Choose them with `library.setPartStreamSelection`, then ask for the format it reads:
+
+```dart
+final subtitles = await plex.streaming.startSubtitleTranscode(
+  ratingKey: movie.ratingKey,
+  session: '$sessionId-subtitles',
+  format: 'webvtt',
+);
+await player.open(subtitles.url);
+```
+
+The server reads the whole film to answer, so the first byte takes a while.
+
 ### Choosing the protocol
 
 The stream normally arrives as HLS, which splits it into short segments that the player downloads one after the other. Players on phones and desktops support it, so you rarely have to change it. Use `PlexStreamingProtocol.dash` if your player works better with DASH, a similar format. For video there is also `http`, a single continuous stream, where the user cannot jump past the part already converted.

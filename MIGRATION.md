@@ -1,3 +1,20 @@
+# Migrating to 0.6.0
+
+Your code keeps building, unless a test has a class that implements one of the sub-APIs, such as `PlexLibraryApi`. Many of them have new methods, and many methods have new optional parameters. Add those that the analyzer lists. A class that has `noSuchMethod` needs only the parameters.
+
+If you call `library.updateSectionItems()` with a `filterExpression`, check what it changed. The server ignored the expression, so the change went to every item of that type in the section. It now goes only to the items that match. Use `filters` in its place, or `ratingKeys` if you know the items:
+
+```dart
+await plex.library.updateSectionItems(
+  sectionId: music.id,
+  type: PlexMetadataType.album.value,
+  filters: [PlexFilter.year(1994)],
+  changes: const PlexItemChanges(fields: {'studio': 'Warp'}).toArgs(),
+);
+```
+
+If you call `transcoder.triggerFallback()`, pass the `session` of the conversion. The server refuses the call without it.
+
 # Migrating to 0.5.2
 
 Your code keeps building, unless a test has a class that implements `PlexLibraryApi`. Add the new method there, `loudnessCurve()`.

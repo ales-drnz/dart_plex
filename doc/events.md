@@ -165,7 +165,11 @@ Run one download at a time for each path. If the user gives up on a paused downl
 
 ```dart
 final queue = await plex.downloadQueue.create();
-await plex.downloadQueue.add(queueId: queue.id, keys: [movie.ratingKey]);
+await plex.downloadQueue.add(
+  queueId: queue.id,
+  keys: ['/library/metadata/${movie.ratingKey}'],
+  options: const PlexTranscodeOptions(videoResolution: '1280x720'),
+);
 
 // Later, when you check on the queue:
 for (final item in await plex.downloadQueue.items(queueId: queue.id)) {
@@ -177,5 +181,7 @@ for (final item in await plex.downloadQueue.items(queueId: queue.id)) {
   );
 }
 ```
+
+The server has to know what your player opens. Say it in the `clientProfileExtra` of `PlexCredentials`, or every item ends as `error`. On macOS, Linux and the web also pass `clientProfileName: 'Generic'` to `add`, because the server has no profile for them.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/dqueue.svg" width="100%" alt="The states of an entry in the download queue: deciding, waiting, processing, available. Below, the calls with their endpoints: create(), add(), items(), restart() and remove(), and itemMediaUrl(), which gives the file once it is available."></picture>

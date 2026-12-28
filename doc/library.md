@@ -142,6 +142,26 @@ final queue = await plex.library.items(ratingKeys: savedKeys);
 
 An item that is gone is left out, so the answer can be shorter than your list.
 
+### Asking for more than the details
+
+`PlexItemOptions` adds what else a page needs to the same request, such as the extras of a film and the items like it. It can also have the server check that the file is still on the disk:
+
+```dart
+final film = await plex.library.item(
+  ratingKey: movie.ratingKey,
+  options: const PlexItemOptions(
+    includeExtras: true,
+    includeRelated: true,
+    checkFiles: true,
+  ),
+);
+
+final trailers = film?.extras ?? const [];
+final missing = film?.media.any((m) => m.parts.any((p) => p.exists == false));
+```
+
+Without the option, `exists` is `null`: the server has not looked. The [PlexItemOptions](https://pub.dev/documentation/dart_plex/latest/dart_plex/PlexItemOptions-class.html) reference has the whole list.
+
 ### Intros, credits and chapters
 
 For movies and episodes, the server can tell you where the intro and the credits are, so that you can offer to skip them. It sends this only when you ask:
@@ -221,6 +241,20 @@ if (mood != null) {
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/facets.svg" width="100%" alt="Four steps from top to bottom. filters() gives the facet genre, filterValues() gives its tags, such as id 6, Jazz, PlexFilter.of() turns the tag into a filter with field genre and value 6, and allByType() returns the albums with it."></picture>
 
 Some filters, such as `unwatched`, are only on or off. They have no values to list, and `filterValues` throws for them.
+
+### Codecs and languages
+
+These lists come from the files themselves, and take filters of their own. Here, the languages one can hear in the films of the nineties:
+
+```dart
+final languages = await plex.library.audioLanguages(
+  sectionId: movies.id,
+  type: PlexMetadataType.movie,
+  filters: [PlexFilter.yearAfter(1989), PlexFilter.yearBefore(2000)],
+);
+```
+
+`videoCodecs`, `audioCodecs`, `audioLayouts`, `subtitleCodecs` and `subtitleLanguages` work in the same way.
 
 ### Filtering by any other field
 
@@ -308,6 +342,27 @@ await plex.library.refreshSection(sectionId: music.id);
 ```
 
 Locking a field keeps your value when the server next updates its information from the internet. Without the lock it may be replaced.
+
+To change the genres and other tags, or several items at once, use `updateSectionItems` with `PlexItemChanges`, which writes the names that the server reads:
+
+```dart
+await plex.library.updateSectionItems(
+  sectionId: music.id,
+  type: PlexMetadataType.album.value,
+  ratingKeys: [album.ratingKey],
+  changes: const PlexItemChanges(
+    addTags: {
+      'genre': ['Ambient'],
+    },
+    removeTags: {
+      'genre': ['Rock'],
+    },
+    lock: {'genre'},
+  ).toArgs(),
+);
+```
+
+Choose the items with `ratingKeys` or with `filters`. **With neither, the change goes to every item of that type in the library.** `editItem` treats tags in another way: the ones that you send take the place of all the others.
 
 Be careful with `deleteMetadataItem`. It deletes the media files too, not only the entry in the library.
 

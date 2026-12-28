@@ -70,6 +70,17 @@ Do not use `scrobble` in place of the reports. It raises the count, but the play
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/marks.svg" width="100%" alt="A table of five calls against viewCount, history and userRating. timeline() adds 1 and a history entry after half of the track, scrobble() only adds 1, unscrobble() clears the count and keeps the history, rate() sets 0 to 10, setFavorite() 10 or 0."></picture>
 
+To move the resume point without playing, for example when the user listened on a device without a network, set it:
+
+```dart
+await plex.playback.setPosition(
+  ratingKey: track.ratingKey,
+  position: const Duration(minutes: 12),
+);
+```
+
+`removeFromContinueWatching` takes an item off that row, and keeps its position.
+
 ## Ratings and favourites
 
 ```dart
@@ -114,7 +125,7 @@ for (final play in history.items) {
 }
 ```
 
-Dates are in seconds, not milliseconds. Pass an `accountId` to see the plays of one user only. The owner of the server is 1.
+Dates are in seconds, not milliseconds. Pass an `accountId` to see the plays of one user only, or a `ratingKey` for those of one item. The owner of the server is 1, and `server.accounts()` lists the others.
 
 ## Play queues
 
@@ -136,7 +147,7 @@ final queue = await plex.playQueues.create(
 );
 ```
 
-A queue refers to its tracks through a URI, and `seedFromItems` builds it for you. Keep `queue.id`, because every other call needs it. By default Plex may add more tracks after yours. Pass `continuous: false` if you do not want that.
+A queue refers to its tracks through a URI, and `seedFromItems` builds it for you. Keep `queue.id`, because every other call needs it. By default Plex may add more tracks after yours. Pass `continuous: false` if you do not want that. To play a playlist, pass its `playlistId` in place of the URI.
 
 ### Reading and changing it
 

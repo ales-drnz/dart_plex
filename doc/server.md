@@ -85,7 +85,20 @@ Future<List<PlexSetting>> loadSettings() async {
 }
 ```
 
-In this list a setting that nobody has touched has no `value`, so show its `defaultValue`. Three settings also have a name that you can read here but not write. Use the older names when you change them:
+`settingsScreen()` adds the names of the groups and categories, in the order in which to draw them, and `setting()` reads one again. Save the changes with `updateSettings`, which makes all of them or none:
+
+```dart
+try {
+  await plex.preferences.updateSettings({
+    'FriendlyName': 'Living room',
+    'ButlerSchedule': {'start': 2 * 3600, 'end': 5 * 3600},
+  });
+} on PlexException catch (e) {
+  showError('Nothing was changed: ${e.body}'); // says which one, and why
+}
+```
+
+In this list a setting that nobody has touched has no `value`, so show its `defaultValue`. Three settings have another name here than in `all()`. Pass these names to `updateSettings`, and the older ones to `set`:
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/prefs.svg" width="100%" alt="preferences.settings() reads three merged names, preferences.set() writes the older ones: ButlerSchedule is ButlerStartHour and ButlerEndHour, loggingLevel is logDebug and LogVerbose, ScheduledLibraryUpdateInterval has a second name to turn it off."></picture>
 
@@ -101,6 +114,8 @@ print('Remote access: ${status.mappingState} ${status.mappingError ?? ''}');
 
 After a change, the server needs a moment to test the connection. While `reachabilityPending` is `true` the result is not final, so ask again a little later. Servers older than 1.43.6 leave it `null`.
 
+If the server is not signed in at all, `server.claim()` connects it to the account that a claim token belongs to, and `server.unclaim()` signs it out. After signing out, the server accepts the owner only from its own network, so ask before you call it.
+
 ## Other calls for the owner
 
 | To do this | Use |
@@ -108,6 +123,9 @@ After a change, the server needs a moment to test the connection. While `reachab
 | See which files the server is converting in the background | `server.backgroundTasks()` |
 | Give a cast device a token that lasts up to 48 hours | `server.transientToken()` |
 | Look for an update of the server and install it | `updater.check()`, `updater.status()`, `updater.apply()` |
+| See the users and the devices that have used the server | `server.accounts()`, `server.knownDevices()` |
+| Let the user choose a folder of the server | `server.browse()` |
+| Choose where the information about films and music comes from | `providers.metadataProviders()`, `metadataGroups()` |
 | Write a line in the server's log | `log.writeMessage()` |
 | See, add or remove the sources of content of the server | `providers.list()`, `add()`, `delete()` |
 

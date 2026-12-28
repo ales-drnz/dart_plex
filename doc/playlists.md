@@ -102,6 +102,10 @@ Here `moved` is the entry that the user dragged, and `previous` is the one now a
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/move.svg" width="100%" alt="Two moves of entry 14, D, in the list A, B, C, D. With afterPlaylistItemId 11 the order becomes A, D, B, C. Without afterPlaylistItemId the entry goes to the start: D, A, B, C. Before and after are side by side."></picture>
 
+### From a play queue
+
+`createFromPlayQueue` saves the queue that is playing as a new playlist, and `addPlayQueue` adds it to one that exists. `clear` removes every track and keeps the playlist.
+
 ## Renaming and deleting
 
 ```dart
@@ -122,7 +126,26 @@ final editable = await plex.playlists.list(
 );
 ```
 
-If you want to show the rule itself, `generators` returns it.
+To make one, describe the search. `searchUri` takes the same filters and sorting as `allByType`:
+
+```dart
+final server = await plex.server.identity();
+
+final favourites = await plex.playlists.createSmart(
+  title: 'Best of 2009',
+  type: PlexMediaType.audio,
+  uri: PlexPlaylistsApi.searchUri(
+    machineIdentifier: server.machineIdentifier,
+    sectionId: music.id,
+    type: PlexMetadataType.track,
+    filters: [PlexFilter.year(2009), PlexFilter.ratingAbove(7)],
+    sort: PlexSort.titleSort,
+    limit: 100,
+  ),
+);
+```
+
+`updateSmart` gives it another rule, and `generators` returns the one it has.
 
 ## Importing playlist files
 

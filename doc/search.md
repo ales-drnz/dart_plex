@@ -67,6 +67,20 @@ final tracks = await plex.search.section(
 );
 ```
 
+For one list across every library, best match first, use `search.library`. Each result has a `score`:
+
+```dart
+final results = await plex.search.library(
+  query: 'money',
+  types: ['music'],
+  limit: 20,
+);
+
+for (final result in results) {
+  print('${result.score} ${result.item.title}');
+}
+```
+
 For a voice assistant, `search.voice` takes a sentence as the user said it. It is slow, so give it a type whenever you can:
 
 ```dart
@@ -76,7 +90,7 @@ final spoken = await plex.search.voice(
 );
 ```
 
-The fourth call, `search.flat`, is an older one that mixes every kind of item in a single list. Use it if you want to group the results yourself.
+Another call, `search.flat`, is an older one that mixes every kind of item in a single list. Use it if you want to group the results yourself.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/search.svg" width="100%" alt="Four search calls with endpoint and limit. hubs() and voice() answer with one group for each kind, 10 items a group by default. section() gives one list of a required type, flat() one list of every kind, 30 items by default."></picture>
 
