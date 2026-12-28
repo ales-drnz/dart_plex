@@ -178,8 +178,9 @@ extension PlexTranscodeOptionsQuery on PlexTranscodeOptions {
     }.entries)
       if (value != null)
         key: switch (value) {
-          true => '1',
-          false => '0',
+          // Not `true` and `false`: compiled to wasm, an int then never gets
+          // past them (Dart 3.14).
+          final bool on => on ? '1' : '0',
           _ => '$value',
         },
   };
