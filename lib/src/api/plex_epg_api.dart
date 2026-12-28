@@ -128,4 +128,71 @@ class PlexEpgApi {
       queryParameters: {'lineup': lineup},
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // What is on
+  // ---------------------------------------------------------------------------
+
+  static String _provider(String identifier, String deviceId) =>
+      '/tv.plex.providers.epg.${seg(identifier)}:${seg(deviceId)}';
+
+  /// `GET /tv.plex.providers.epg.{identifier}:{deviceId}/lineups/dvr/channels`
+  /// — the channels the server can tune to, of one [genre] when given.
+  ///
+  /// [identifier] and [deviceId] name the guide provider of a DVR. They are
+  /// the two parts of its [PlexMediaProvider.identifier] in
+  /// `providers.list()`: `cloud` and `11` for
+  /// `tv.plex.providers.epg.cloud:11`.
+  Future<List<PlexProviderChannel>> providerChannels({
+    required String identifier,
+    required String deviceId,
+    String? genre,
+  }) async => _http.requestJson(
+    '${_provider(identifier, deviceId)}/lineups/dvr/channels',
+    entriesOf('Channel', PlexProviderChannel.fromJson),
+    queryParameters: {'genre': ?genre},
+  );
+
+  /// `GET /tv.plex.providers.epg.{identifier}:{deviceId}/grid` — what one
+  /// channel shows on one day. [channelGridKey] is
+  /// [PlexProviderChannel.gridKey]. For the other two see [providerChannels].
+  Future<List<PlexMetadata>> grid({
+    required String identifier,
+    required String deviceId,
+    required String channelGridKey,
+    required DateTime date,
+  }) async => _http.requestJson(
+    '${_provider(identifier, deviceId)}/grid',
+    itemsOf('Metadata', PlexMetadata.fromJson),
+    queryParameters: {
+      'channelGridKey': channelGridKey,
+      'date': [
+        '${date.year}'.padLeft(4, '0'),
+        '${date.month}'.padLeft(2, '0'),
+        '${date.day}'.padLeft(2, '0'),
+      ].join('-'),
+    },
+  );
+
+  /// `GET /tv.plex.providers.epg.{identifier}:{deviceId}/watchnow` — the ways
+  /// to look at what is on now, such as all channels, films or sport. For
+  /// [identifier] and [deviceId] see [providerChannels].
+  Future<List<PlexWatchNowType>> watchNowTypes({
+    required String identifier,
+    required String deviceId,
+  }) async => _http.requestJson(
+    '${_provider(identifier, deviceId)}/watchnow',
+    entriesOf('Type', PlexWatchNowType.fromJson),
+  );
+
+  /// `GET /tv.plex.providers.epg.{identifier}:{deviceId}/watchnow/all` —
+  /// everything that is on now. For [identifier] and [deviceId] see
+  /// [providerChannels].
+  Future<List<PlexMetadata>> watchNow({
+    required String identifier,
+    required String deviceId,
+  }) async => _http.requestJson(
+    '${_provider(identifier, deviceId)}/watchnow/all',
+    itemsOf('Metadata', PlexMetadata.fromJson),
+  );
 }

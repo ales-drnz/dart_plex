@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// @docImport '../plex_client.dart';
+/// @docImport 'plex_collections_api.dart';
 /// @docImport 'plex_library_api.dart';
 /// @docImport 'plex_server_api.dart';
 library;
@@ -16,6 +17,7 @@ import '../plex_filter.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
+import 'plex_lookup_helpers.dart';
 
 /// Playlist endpoints — `/playlists` and `/playlists/{id}/items`.
 ///
@@ -43,6 +45,9 @@ class PlexPlaylistsApi {
   /// [type] narrows to audio, video or photo playlists. [sort] takes the
   /// section sort syntax (`PlexSort.titleSort`, `PlexSort.addedAt.desc`,
   /// `PlexSort.lastViewedAt.desc`).
+  ///
+  /// With [flat] the playlists inside playlist folders are listed too, and
+  /// the folders are not.
   Future<List<PlexMetadata>> list({
     PlexMediaType? type,
     bool? smart,
@@ -50,6 +55,7 @@ class PlexPlaylistsApi {
     List<PlexFilter> filters = const [],
     int start = 0,
     int size = 50,
+    bool flat = false,
   }) => _http.requestJson(
     '/playlists',
     queryParameters: _query(
@@ -59,9 +65,18 @@ class PlexPlaylistsApi {
       filters: filters,
       start: start,
       size: size,
+      flat: flat,
     ),
     itemsOf('Metadata', PlexMetadata.fromJson),
   );
+
+  /// One playlist (`/playlists/{id}`), without its items, or `null` when the
+  /// server has none with that id (404).
+  Future<PlexMetadata?> get({required String playlistId}) async =>
+      _http.requestJsonOrNull(
+        '/playlists/${seg(playlistId)}',
+        firstOf('Metadata', PlexMetadata.fromJson),
+      );
 
   /// Count playlists matching the same narrowing as [list], without
   /// transferring them.
@@ -91,12 +106,14 @@ class PlexPlaylistsApi {
     required List<PlexFilter> filters,
     required int start,
     required int size,
+    bool flat = false,
   }) {
     final qp = <String, Object?>{
       ...containerPage(start: start, size: size),
       'playlistType': ?type,
       if (smart != null) 'smart': smart ? 1 : 0,
       'sort': ?sort,
+      if (flat) 'type': PlexMetadataType.playlist.value,
     };
     applyFilters(qp, filters);
     return qp;
@@ -113,8 +130,12 @@ class PlexPlaylistsApi {
   /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
   /// page. An item without `Media` has no parts, streams or file details,
   /// so no stream URL can be built from it.
+  ///
+  /// [type] keeps only the items of that kind, in a playlist that mixes
+  /// films and episodes.
   Future<List<PlexMetadata>> items({
     required String playlistId,
+    PlexMetadataType? type,
     int? start,
     int? size,
     List<String> excludeElements = const [],
@@ -123,6 +144,7 @@ class PlexPlaylistsApi {
     '/playlists/${seg(playlistId)}/items',
     queryParameters: {
       ...containerPage(start: start, size: size),
+      'type': ?type?.value,
       ...excludeQuery(elements: excludeElements, fields: excludeFields),
     },
     itemsOf('Metadata', PlexMetadata.fromJson),
@@ -145,25 +167,13 @@ class PlexPlaylistsApi {
   }) async {
     final groups = _keyGroups(itemRatingKeys);
     final check = _http.sameSession();
-    final created = await _http.requestJson(
-      '/playlists',
-      method: 'POST',
-      queryParameters: {
-        'type': type,
-        'title': title,
-        'smart': 0,
-        // Empty, not left out: PMS answers 400 to a playlist without it.
-        'uri': groups.isEmpty ? '' : _itemsUri(machineIdentifier, groups.first),
-      },
-      itemsOf('Metadata', PlexMetadata.fromJson),
-    );
-    if (created.isEmpty) {
-      throw const PlexException(
-        'Plex returned no playlist after create',
-        type: PlexErrorType.parse,
-      );
-    }
-    var playlist = created.first;
+    var playlist = await _create({
+      'type': type,
+      'title': title,
+      'smart': 0,
+      // Empty, not left out: PMS answers 400 to a playlist without it.
+      'uri': groups.isEmpty ? '' : _itemsUri(machineIdentifier, groups.first),
+    });
     for (final keys in groups.skip(1)) {
       check();
       // The answer has the playlist as it is now, with its new count.
@@ -172,6 +182,109 @@ class PlexPlaylistsApi {
           playlist;
     }
     return playlist;
+  }
+
+  Future<PlexMetadata> _create(Map<String, Object?> query) async {
+    final created = await _http.requestJson(
+      '/playlists',
+      method: 'POST',
+      queryParameters: query,
+      itemsOf('Metadata', PlexMetadata.fromJson),
+    );
+    if (created.isEmpty) {
+      throw const PlexException(
+        'Plex returned no playlist after create',
+        type: PlexErrorType.parse,
+      );
+    }
+    return created.first;
+  }
+
+  /// Create a smart playlist, which the server fills from a search and keeps
+  /// up to date. [uri] is the search: write it with [searchUri].
+  ///
+  /// ```dart
+  /// final mix = await plex.playlists.createSmart(
+  ///   title: 'Jazz not heard yet',
+  ///   type: PlexMediaType.audio,
+  ///   uri: PlexPlaylistsApi.searchUri(
+  ///     machineIdentifier: machineIdentifier,
+  ///     sectionId: sectionId,
+  ///     type: PlexMetadataType.track,
+  ///     filters: [PlexFilter.of(jazz), PlexFilter.unplayed()],
+  ///     sort: PlexSort.random,
+  ///     limit: 100,
+  ///   ),
+  /// );
+  /// ```
+  Future<PlexMetadata> createSmart({
+    required String title,
+    required PlexMediaType type,
+    required String uri,
+  }) => _create({'type': type, 'title': title, 'smart': 1, 'uri': uri});
+
+  /// Give a smart playlist another search, from [searchUri].
+  Future<void> updateSmart({
+    required String playlistId,
+    required String uri,
+  }) async {
+    await _http.request<void>(
+      '/playlists/${seg(playlistId)}/items',
+      method: 'PUT',
+      queryParameters: {'uri': uri},
+    );
+  }
+
+  /// The search of a smart playlist or collection, for [createSmart],
+  /// [updateSmart] and [PlexCollectionsApi.create]: the items of [type] in a
+  /// section, with [filters] and [sort] as in [PlexLibraryApi.allByType],
+  /// [limit] of them at most.
+  static String searchUri({
+    required String machineIdentifier,
+    required String sectionId,
+    required PlexMetadataType type,
+    List<PlexFilter> filters = const [],
+    PlexSort? sort,
+    int? limit,
+  }) {
+    final qp = <String, Object?>{
+      'type': type.value,
+      'sort': ?sort,
+      'limit': ?limit,
+    };
+    applyFilters(qp, filters);
+    final query = [
+      for (final MapEntry(:key, :value) in qp.entries)
+        for (final v in value is List<Object?> ? value : [value])
+          '${Uri.encodeQueryComponent(key)}=${Uri.encodeComponent('$v')}',
+    ].join('&');
+    return 'server://$machineIdentifier/com.plexapp.plugins.library'
+        '/library/sections/${seg(sectionId)}/all?$query';
+  }
+
+  /// Save a play queue as a playlist: the items of [playQueueId], in order.
+  Future<PlexMetadata> createFromPlayQueue({
+    required String title,
+    required PlexMediaType type,
+    required int playQueueId,
+  }) => _create({
+    'type': type,
+    'title': title,
+    'smart': 0,
+    'playQueueID': playQueueId,
+  });
+
+  /// Append the items of a play queue to a playlist. As in [addItems], one
+  /// that is already there is left out.
+  Future<void> addPlayQueue({
+    required String playlistId,
+    required int playQueueId,
+  }) async {
+    await _http.request<void>(
+      '/playlists/${seg(playlistId)}/items',
+      method: 'PUT',
+      queryParameters: {'playQueueID': playQueueId},
+    );
   }
 
   /// Append items to an existing playlist, in the order of
@@ -251,6 +364,14 @@ class PlexPlaylistsApi {
     );
   }
 
+  /// Take every item out of a playlist. The playlist stays.
+  Future<void> clear({required String playlistId}) async {
+    await _http.request<void>(
+      '/playlists/${seg(playlistId)}/items',
+      method: 'DELETE',
+    );
+  }
+
   /// Delete a playlist.
   Future<void> delete({required String playlistId}) async {
     await _http.request<void>(
@@ -296,6 +417,40 @@ class PlexPlaylistsApi {
     '/playlists/${seg(playlistId)}/generators',
     itemsOf('PlayQueueGenerator', PlexPlayQueueGenerator.fromJson),
   );
+
+  /// `GET /playlists/{playlistId}/items/{generatorId}` — one generator, or
+  /// `null` when there is none (404). Only the playlist of optimised versions
+  /// has generators to read this way.
+  Future<PlexPlayQueueGenerator?> generator({
+    required String playlistId,
+    required int generatorId,
+  }) async => _http.requestJsonOrNull(
+    '/playlists/${seg(playlistId)}/items/$generatorId',
+    firstOf('Item', PlexPlayQueueGenerator.fromJson),
+  );
+
+  /// `PUT /playlists/{playlistId}/items/{generatorId}` — change a generator
+  /// of the playlist of optimised versions. [item] holds what to change, such
+  /// as `{'title': 'For the phone', 'target': 'mobile'}`; a map inside it
+  /// (`Location`, `Policy`) goes along.
+  Future<void> updateGenerator({
+    required String playlistId,
+    required int generatorId,
+    required Map<String, Object?> item,
+  }) async {
+    Map<String, Object?> flat(String at, Map<String, Object?> map) => {
+      for (final MapEntry(:key, :value) in map.entries)
+        if (value is Map<String, Object?>)
+          ...flat('$at[$key]', value)
+        else
+          '$at[$key]': value,
+    };
+    await _http.request<void>(
+      '/playlists/${seg(playlistId)}/items/$generatorId',
+      method: 'PUT',
+      queryParameters: flat('Item', item),
+    );
+  }
 
   /// `GET /playlists/{playlistId}/items/{generatorId}/items` — items
   /// produced by one generator inside a smart playlist.

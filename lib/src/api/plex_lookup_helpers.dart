@@ -28,7 +28,13 @@ extension PlexLookups on PlexConnection {
     String path,
     R? Function(Object? json) parse, {
     Map<String, Object?>? queryParameters,
+    bool coalesce = true,
   }) => nullOnNotFound(
-    () => requestJson(path, parse, queryParameters: queryParameters),
+    () => requestJson(
+      path,
+      parse,
+      queryParameters: queryParameters,
+      coalesce: coalesce,
+    ),
   );
 }

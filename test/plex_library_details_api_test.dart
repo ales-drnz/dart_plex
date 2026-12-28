@@ -49,6 +49,22 @@ void main() {
         },
       ),
       (
+        'createMarker (a bookmark at one moment)',
+        (p) => p.library.createMarker(
+          ids: '7',
+          type: const PlexMarkerType('bookmark'),
+          startTimeOffset: 1000,
+          title: 'The chase',
+        ),
+        'POST',
+        '/library/metadata/7/marker',
+        {
+          'type': 'bookmark',
+          'startTimeOffset': '1000',
+          'attributes[title]': 'The chase',
+        },
+      ),
+      (
         'editMarker (nothing to change)',
         (p) => p.library.editMarker(ids: '7', marker: '3'),
         'PUT',
@@ -71,7 +87,7 @@ void main() {
           'type': 'commercial',
           'startTimeOffset': '10',
           'endTimeOffset': '20',
-          'title': 'Ad & more',
+          'attributes[title]': 'Ad & more',
         },
       ),
       (

@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 /// @docImport '../plex_client.dart';
+/// @docImport '../plex_exception.dart';
 /// @docImport 'plex_search_api.dart';
 library;
 
@@ -27,11 +28,13 @@ class PlexHubsApi {
   PlexHubsApi(this._http);
 
   /// Global hubs (`/hubs`). Returns rails the server thinks belong on
-  /// the home page across every library.
+  /// the home page across every library. [identifier] keeps the one rail with
+  /// that [PlexHub.hubIdentifier].
   Future<List<PlexHub>> global({
     int count = 16,
     bool onlyTransient = false,
     bool includeMeta = true,
+    String? identifier,
   }) async {
     return _http.requestJson(
       '/hubs',
@@ -39,6 +42,7 @@ class PlexHubsApi {
         'count': count,
         'onlyTransient': onlyTransient ? 1 : 0,
         'includeMeta': includeMeta ? 1 : 0,
+        'identifier': ?identifier,
       },
       itemsOf('Hub', PlexHub.fromJson),
     );
@@ -75,6 +79,22 @@ class PlexHubsApi {
       itemsOf('Hub', PlexHub.fromJson),
     );
   }
+
+  /// `/hubs/popularInLibraries` — what the people who use the server watch
+  /// most, in the sections [sectionIds] or in all of them. [count] caps each
+  /// hub's item list. PMS 1.43.6 still answers 404, a `notFound`
+  /// [PlexException].
+  Future<List<PlexHub>> popularInLibraries({
+    List<String> sectionIds = const [],
+    int? count,
+  }) => _http.requestJson(
+    '/hubs/popularInLibraries',
+    queryParameters: {
+      'count': ?count,
+      if (sectionIds.isNotEmpty) 'contentDirectoryID': sectionIds.join(','),
+    },
+    itemsOf('Hub', PlexHub.fromJson),
+  );
 
   /// `/hubs/continueWatching` — Plex's "On Deck" / "Continue Listening"
   /// rail merged across libraries.
@@ -124,30 +144,35 @@ class PlexHubsApi {
   }
 
   /// `/hubs/metadata/{metadataId}/postplay` — hubs to display after
-  /// the user finishes playing this item (next-up suggestions).
+  /// the user finishes playing this item (next-up suggestions). [count] caps
+  /// each hub's item list.
   Future<List<PlexHub>> postplay({
     required String metadataId,
     bool? onlyTransient,
+    int? count,
   }) async {
     return _http.requestJson(
       '/hubs/metadata/${seg(metadataId)}/postplay',
       queryParameters: {
         if (onlyTransient != null) 'onlyTransient': onlyTransient ? 1 : 0,
+        'count': ?count,
       },
       itemsOf('Hub', PlexHub.fromJson),
     );
   }
 
   /// `/hubs/metadata/{metadataId}/related` — hubs related to a
-  /// specific metadata item.
+  /// specific metadata item. [count] caps each hub's item list.
   Future<List<PlexHub>> related({
     required String metadataId,
     bool? onlyTransient,
+    int? count,
   }) async {
     return _http.requestJson(
       '/hubs/metadata/${seg(metadataId)}/related',
       queryParameters: {
         if (onlyTransient != null) 'onlyTransient': onlyTransient ? 1 : 0,
+        'count': ?count,
       },
       itemsOf('Hub', PlexHub.fromJson),
     );

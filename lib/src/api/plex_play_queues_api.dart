@@ -53,25 +53,41 @@ class PlexPlayQueuesApi {
   /// because that is the common client expectation. Pass `false` for a
   /// fixed-length queue.
   ///
+  /// Pass [playlistId] and no [uri] to play a playlist, and exactly one of
+  /// the two: anything else throws an [ArgumentError].
+  ///
+  /// [extrasPrefixCount] puts that many trailers before a film, and the
+  /// pre-roll of the server too, even with `0`; without it there is neither.
+  /// [onDeck] starts a show or season at the episode to watch next. For
+  /// photos, `recursive: false` leaves out the ones in the folders below.
+  ///
   /// Returns a [PlexPlayQueue] carrying the server-assigned queue id
   /// (needed by every subsequent call: [get], [addItems],
   /// [removeItem], …) plus the queue's initial contents.
   Future<PlexPlayQueue> create({
     required PlexMediaType type,
-    required String uri,
+    String? uri,
+    String? playlistId,
     String? key,
     bool shuffle = false,
     bool repeat = false,
     bool continuous = true,
     bool includeChapters = false,
     int? playQueueItemId,
+    int? extrasPrefixCount,
+    bool onDeck = false,
+    bool recursive = true,
   }) async {
+    if ((uri == null) == (playlistId == null)) {
+      throw ArgumentError('Pass exactly one of uri or playlistId.');
+    }
     final res = await _http.request<Map<String, Object?>>(
       '/playQueues',
       method: 'POST',
       queryParameters: {
         'type': type,
-        'uri': uri,
+        'uri': ?uri,
+        'playlistID': ?playlistId,
         'shuffle': shuffle ? 1 : 0,
         'repeat': repeat ? 1 : 0,
         'continuous': continuous ? 1 : 0,
@@ -81,6 +97,9 @@ class PlexPlayQueuesApi {
         'key': ?key,
         // Not in the community document; sent as 0.1 did (not verified).
         'playQueueItemID': ?playQueueItemId,
+        'extrasPrefixCount': ?extrasPrefixCount,
+        if (onDeck) 'onDeck': 1,
+        if (!recursive) 'recursive': 0,
       },
     );
     return PlexPlayQueue.fromJson(res.data ?? const {});
@@ -107,17 +126,35 @@ class PlexPlayQueuesApi {
   ///   window: 100,
   /// );
   /// ```
+  ///
+  /// Instead of dropping them, pass `includeBefore: false`: the answer then
+  /// has only what comes after [center]. `includeAfter: false` gives only
+  /// what comes before. Neither has [center] itself.
+  ///
+  /// [takeOver] makes the queue this client's own, or that of the client
+  /// whose identifier is [owner]: to go on playing here what another device
+  /// was playing.
   Future<PlexPlayQueue?> get({
     required int playQueueId,
     bool includeChapters = false,
     int? center,
     int? window,
+    bool includeBefore = true,
+    bool includeAfter = true,
+    bool takeOver = false,
+    String? owner,
   }) => _http.requestJsonOrNull(
     '/playQueues/$playQueueId',
+    // Taking a queue over changes the server: never joined.
+    coalesce: !takeOver,
     queryParameters: {
       'includeChapters': includeChapters ? 1 : 0,
       'center': ?center,
       'window': ?window,
+      if (!includeBefore) 'includeBefore': 0,
+      if (!includeAfter) 'includeAfter': 0,
+      if (takeOver) 'own': 1,
+      'owner': ?owner,
     },
     (json) =>
         PlexPlayQueue.fromJson(json is Map<String, Object?> ? json : const {}),
@@ -131,12 +168,22 @@ class PlexPlayQueuesApi {
     bool includeChapters = false,
     int? center,
     int? window,
+    bool includeBefore = true,
+    bool includeAfter = true,
+    bool takeOver = false,
+    String? owner,
   }) => _http.requestJson(
     '/playQueues/$playQueueId',
+    // Taking a queue over changes the server: never joined.
+    coalesce: !takeOver,
     queryParameters: {
       'includeChapters': includeChapters ? 1 : 0,
       'center': ?center,
       'window': ?window,
+      if (!includeBefore) 'includeBefore': 0,
+      if (!includeAfter) 'includeAfter': 0,
+      if (takeOver) 'own': 1,
+      'owner': ?owner,
     },
     itemsOf('Metadata', PlexMetadata.fromJson),
   );

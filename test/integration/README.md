@@ -6,7 +6,7 @@ Docker, seeded with a small royalty-free media library.
 
 The spec checks at
 [`../spec_drift_watchdog_test.dart`](../spec_drift_watchdog_test.dart)
-do not require Docker: the local coverage check runs on every
+do not require Docker: the pinned copy is checked on every
 `dart test`, and the upstream comparison, tagged `network`, runs with
 `dart test -P network test/spec_drift_watchdog_test.dart` (and weekly in
 CI). The Docker-backed
@@ -89,7 +89,9 @@ library — roughly 30-40 endpoints across:
 
 `video_integration_test.dart` creates a movie section of the seed's
 `/data/Movies` for its video transcodes and media filters, and deletes
-it afterwards.
+it afterwards. `parameters_integration_test.dart` does the same for the
+parameters whose effect only a real server shows: for each one it checks
+that the answer changes, not that it is a 200.
 
 Destructive admin endpoints (deleteSection, uninstallPlugin, …),
 hardware-dependent endpoints (DVR tuner discovery, EPG lineup
@@ -104,5 +106,5 @@ cold start, so they do not run on every push. The `integration` job of
 `.github/workflows/ci.yml` runs them on demand (Actions → CI → Run
 workflow, with "integration" ticked), from the `PLEX_TEST_USERNAME` and
 `PLEX_TEST_PASSWORD` (or `PLEX_TEST_TOKEN`) repository secrets. The spec
-coverage check and the contract test are the lightweight counterparts
+coverage test and the contract test are the lightweight counterparts
 and run on every `dart test`.

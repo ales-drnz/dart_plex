@@ -7,8 +7,10 @@
 library;
 
 import '../models/plex_server_models.dart';
+import '../parsing/plex_json.dart';
 import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
+import '../plex_urls.dart';
 import 'plex_lookup_helpers.dart';
 
 /// `/:/prefs` — server preferences (setting names and values).
@@ -42,10 +44,56 @@ class PlexPreferencesApi {
   /// `logDebug` and `LogVerbose` for `loggingLevel`, and
   /// `ScheduledLibraryUpdatesEnabled` with `ScheduledLibraryUpdateInterval`,
   /// whose `0` here means never.
-  Future<List<PlexSetting>> settings() => _http.requestJson(
-    '/:/settings',
-    itemsOf('Setting', PlexSetting.fromJson),
+  ///
+  /// [groups] keeps the settings of those [PlexSetting.group]s. An empty list
+  /// asks for the settings in no group, which no settings screen shows. For
+  /// the labels of the groups too, use [settingsScreen].
+  Future<List<PlexSetting>> settings({List<String>? groups}) =>
+      _http.requestJson(
+        '/:/settings',
+        queryParameters: {'group': ?groups?.join(',')},
+        itemsOf('Setting', PlexSetting.fromJson),
+      );
+
+  /// [settings], with the labels of the groups and categories to arrange them
+  /// under (PMS 1.43.6 and later).
+  Future<PlexSettingsScreen> settingsScreen({List<String>? groups}) =>
+      _http.requestJson(
+        '/:/settings',
+        queryParameters: {'group': ?groups?.join(','), 'includeMeta': 1},
+        (json) => PlexSettingsScreen.fromJson(mediaContainer(json)),
+      );
+
+  /// `GET /:/settings/{id}` — one of [settings], or `null` when the server
+  /// has none with that id (404). PMS 1.43.6 and later.
+  Future<PlexSetting?> setting({required String id}) => _http.requestJsonOrNull(
+    '/:/settings/${seg(id)}',
+    firstOf('Setting', PlexSetting.fromJson),
   );
+
+  /// `PATCH /:/settings` — change several of [settings] at once, all of them
+  /// or none (PMS 1.43.6 and later). Answers the settings as they are now.
+  ///
+  /// [values] gives each setting its new value, of the type of the setting: a
+  /// `bool`, a number or a text. A range takes `{'start': …, 'end': …}`.
+  /// Times of day are in seconds from midnight.
+  /// When one is refused the server answers 400, and
+  /// [PlexException.body] says which and why (`unknownSetting`,
+  /// `typeMismatch`, …).
+  ///
+  /// ```dart
+  /// await plex.preferences.updateSettings({
+  ///   'FriendlyName': 'Living room',
+  ///   'ButlerSchedule': {'start': 2 * 3600, 'end': 5 * 3600},
+  /// });
+  /// ```
+  Future<List<PlexSetting>> updateSettings(Map<String, Object?> values) =>
+      _http.requestJson(
+        '/:/settings',
+        method: 'PATCH',
+        data: values,
+        itemsOf('Setting', PlexSetting.fromJson),
+      );
 
   /// `GET /:/prefs/get?id={id}` — one preference, as in [all],
   /// or `null` when the server has none with that id (404).

@@ -36,7 +36,13 @@ const String _upstreamUrl =
 ///   https://raw.githubusercontent.com/LukeHagar/plex-api-spec/$pinnedSpecCommit/plex-api-spec.yaml
 /// ```
 ///
-/// and recheck `plexLocalCoverageFloor` and the contract test.
+/// and run the contract and coverage tests.
+///
+/// The other pinned document, `docs/plex-official-openapi.json`, is Plex's
+/// own, version 1.2.5 with 273 operations, downloaded from
+/// <https://developer.plex.tv/pms/> and kept as it came: sha256
+/// `0f81ebab5ee01ef3137d3b191279850878857eba600dbdfd458b3a08df2b5a39`.
+/// Nothing watches it: that page has no address for the file alone.
 const String pinnedSpecCommit = '23137a920c17';
 const String _pinnedPath = 'docs/plex-api-spec.yaml';
 const String _cacheDir = 'test/.spec_cache';

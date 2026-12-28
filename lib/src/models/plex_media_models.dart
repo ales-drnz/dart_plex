@@ -121,6 +121,13 @@ final class PlexPart {
   /// Audio/video/subtitle/lyrics streams inside this part.
   final List<PlexStream> streams;
 
+  /// Whether the file is on the disk. `null` unless the item was read with
+  /// `PlexItemOptions.checkFileAvailability` or `checkFiles`.
+  final bool? exists;
+
+  /// Whether the server may read the file; `null` as for [exists].
+  final bool? accessible;
+
   /// Full raw JSON for fields not lifted above.
   ///
   /// `null` unless `PlexClient.keepRaw` was on when it was read.
@@ -136,6 +143,8 @@ final class PlexPart {
     this.file,
     this.size,
     this.container,
+    this.exists,
+    this.accessible,
   });
 
   /// Parses one `<Part>` node from a [PlexMedia].
@@ -147,6 +156,8 @@ final class PlexPart {
     size: asInt(json['size']),
     container: asString(json['container']),
     streams: asObjectList(json['Stream'], PlexStream.fromJson),
+    exists: json['exists'] == null ? null : asBool(json['exists']),
+    accessible: json['accessible'] == null ? null : asBool(json['accessible']),
     raw: kept(json),
   );
 }

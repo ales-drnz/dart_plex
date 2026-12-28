@@ -7,7 +7,9 @@ library;
 import '../parsing/plex_json.dart';
 import '../plex_vocabulary.dart';
 import 'plex_base_models.dart';
+import 'plex_hub_models.dart';
 import 'plex_media_models.dart';
+import 'plex_server_models.dart';
 import 'plex_ultra_blur_models.dart';
 
 // ---------------------------------------------------------------------------
@@ -253,6 +255,34 @@ final class PlexMetadata {
   /// [thumb]; it goes to `PlexImagesApi.transcodeUrl` the same way.
   final String? composite;
 
+  /// Trailers and other extras (`Extras`). Only with
+  /// `PlexItemOptions.includeExtras`.
+  final List<PlexMetadata> extras;
+
+  /// Rows of related items (`Related`). Only with
+  /// `PlexItemOptions.includeRelated`.
+  final List<PlexHub> related;
+
+  /// The most played tracks of an artist (`PopularLeaves`). Only with
+  /// `PlexItemOptions.includePopularLeaves`.
+  final List<PlexMetadata> popularLeaves;
+
+  /// The episode to watch next of a show (`OnDeck`). Only with
+  /// `PlexItemOptions.includeOnDeck`.
+  final PlexMetadata? onDeck;
+
+  /// The radio stations of an artist (`Stations`). Only with
+  /// `PlexItemOptions.includeStations`.
+  final List<PlexMetadata> stations;
+
+  /// What critics wrote (`Review`). Only with
+  /// `PlexItemOptions.includeReviews`.
+  final List<PlexReview> reviews;
+
+  /// The item's own settings (`Preferences`). Only with
+  /// `PlexItemOptions.includePreferences`.
+  final List<PlexSetting> preferences;
+
   /// Full raw map — keep around for fields not lifted onto strongly
   /// typed properties yet.
   ///
@@ -325,6 +355,13 @@ final class PlexMetadata {
     this.studio,
     this.tagline,
     this.guids = const [],
+    this.extras = const [],
+    this.related = const [],
+    this.popularLeaves = const [],
+    this.onDeck,
+    this.stations = const [],
+    this.reviews = const [],
+    this.preferences = const [],
   });
 
   /// Parses one `<Video>` / `<Track>` / `<Directory>` metadata entry. The
@@ -401,6 +438,25 @@ final class PlexMetadata {
       studio: asString(json['studio']),
       tagline: asString(json['tagline']),
       guids: _guids(json['Guid']),
+      extras: _inside(json['Extras'], 'Metadata', PlexMetadata.fromJson),
+      related: _inside(json['Related'], 'Hub', PlexHub.fromJson),
+      popularLeaves: _inside(
+        json['PopularLeaves'],
+        'Metadata',
+        PlexMetadata.fromJson,
+      ),
+      onDeck: _inside(
+        json['OnDeck'],
+        'Metadata',
+        PlexMetadata.fromJson,
+      ).firstOrNull,
+      stations: _inside(json['Stations'], 'Metadata', PlexMetadata.fromJson),
+      reviews: asObjectList(json['Review'], PlexReview.fromJson),
+      preferences: _inside(
+        json['Preferences'],
+        'Setting',
+        PlexSetting.fromJson,
+      ),
       raw: kept(json),
     );
   }
@@ -412,6 +468,20 @@ final class PlexMetadata {
   /// Where to resume playback, or `null` when there is nothing to resume
   /// ([viewOffsetMs]).
   Duration? get viewOffset => _milliseconds(viewOffsetMs);
+
+  /// The [key] entries of a container inside the item. One entry may come as
+  /// the object itself, not in a list.
+  static List<T> _inside<T>(
+    Object? container,
+    String key,
+    T Function(Map<String, Object?>) parser,
+  ) {
+    if (container is! Map<String, Object?>) return const [];
+    return switch (container[key]) {
+      final Map<String, Object?> one => [parser(one)],
+      final entries => asObjectList(entries, parser),
+    };
+  }
 
   static List<String> _guids(Object? v) => v is! List
       ? const []
@@ -506,6 +576,9 @@ final class PlexMarker {
   /// which nothing of the item remains.
   final bool isFinal;
 
+  /// The name given to a bookmark (`Attributes.title`).
+  final String? title;
+
   /// The entry as received.
   ///
   /// `null` unless `PlexClient.keepRaw` was on when it was read.
@@ -518,6 +591,7 @@ final class PlexMarker {
     required this.end,
     this.id,
     this.isFinal = false,
+    this.title,
     this.raw,
   });
 
@@ -533,6 +607,7 @@ final class PlexMarker {
     start: Duration(milliseconds: asInt(json['startTimeOffset']) ?? 0),
     end: Duration(milliseconds: asInt(json['endTimeOffset']) ?? 0),
     isFinal: asBool(json['final']),
+    title: asString(json['title'] ?? asObject(json['Attributes'])?['title']),
     raw: kept(json),
   );
 }
@@ -653,4 +728,50 @@ abstract final class PlexArtwork {
     if (version.isEmpty || int.tryParse(version) == null) return null;
     return version;
   }
+}
+
+/// What a critic wrote about an item (`Review`).
+///
+/// {@category Library}
+final class PlexReview {
+  /// Who wrote it (`tag`).
+  final String author;
+
+  /// What it says.
+  final String? text;
+
+  /// Where it was published.
+  final String? source;
+
+  /// The address of the whole review.
+  final String? link;
+
+  /// The picture that goes with the verdict, as a Plex image name such as
+  /// `rottentomatoes://image.review.fresh`.
+  final String? image;
+
+  /// The decoded entry.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a review.
+  const PlexReview({
+    required this.author,
+    this.text,
+    this.source,
+    this.link,
+    this.image,
+    this.raw,
+  });
+
+  /// Parses one `Review`.
+  factory PlexReview.fromJson(Map<String, Object?> json) => PlexReview(
+    author: asString(json['tag']) ?? '',
+    text: asString(json['text']),
+    source: asString(json['source']),
+    link: asString(json['link']),
+    image: asString(json['image']),
+    raw: kept(json),
+  );
 }

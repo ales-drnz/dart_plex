@@ -7,6 +7,7 @@ library;
 
 import '../parsing/plex_json.dart';
 import '../parsing/plex_parsing.dart';
+import '../parsing/plex_query.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
@@ -40,7 +41,11 @@ class PlexSessionsApi {
   ///
   /// [accountId] filters to one user (`1` is the owner). [mindate]
   /// uses `viewedAt >= unixtime` and [maxdate] uses `viewedAt <= unixtime`
-  /// (both bounds inclusive).
+  /// (both bounds inclusive). [ratingKey] keeps the plays of one item; for an
+  /// item the server does not have it answers 404.
+  ///
+  /// [excludeElements] and [excludeFields] leave child elements and
+  /// attributes out of each entry, for a lighter page.
   Future<PlexMediaContainer<PlexHistoryEntry>> history({
     int? accountId,
     int? mindate,
@@ -49,6 +54,9 @@ class PlexSessionsApi {
     int start = 0,
     int size = 50,
     PlexSort? sort,
+    String? ratingKey,
+    List<String> excludeElements = const [],
+    List<String> excludeFields = const [],
   }) => _http.requestJson(
     '/status/sessions/history/all',
     queryParameters: {
@@ -58,7 +66,9 @@ class PlexSessionsApi {
       'viewedAt>=': ?mindate,
       'viewedAt<=': ?maxdate,
       'librarySectionID': ?librarySectionId,
+      'metadataItemID': ?ratingKey,
       'sort': ?sort,
+      ...excludeQuery(elements: excludeElements, fields: excludeFields),
     },
     containerOf('Metadata', PlexHistoryEntry.fromJson),
   );

@@ -8,7 +8,10 @@
 /// @docImport 'plex_streaming_api.dart';
 library;
 
+import '../models/plex_transcode_models.dart';
+import '../parsing/plex_parsing.dart';
 import '../plex_connection.dart';
+import '../plex_transcode_options.dart';
 import '../plex_urls.dart';
 
 /// `/photo/:/transcode` and `/{audio|video|photo}/:/transcode/...` —
@@ -87,24 +90,46 @@ class PlexTranscoderApi {
   /// reports direct-play / direct-stream failed and wants the
   /// server to fall back to a full transcode).
   ///
-  /// [transcodeType] is `'audio' | 'video' | 'photo'`.
-  Future<void> triggerFallback({required String transcodeType}) async {
+  /// [transcodeType] is `'audio' | 'video' | 'photo'`. [session] is the
+  /// session that failed, as given to `streaming.startVideoTranscode`:
+  /// without it PMS 1.43.6 always answers 400. A 412 means that there is
+  /// nothing to fall back to, and a 404 that there is no such session.
+  Future<void> triggerFallback({
+    required String transcodeType,
+    String? session,
+  }) async {
     await _http.request<void>(
       '/${seg(transcodeType)}/:/transcode/universal/fallback',
       method: 'POST',
+      // The API document calls it `transcodeSessionId`, which PMS 1.43.6
+      // does not read.
+      queryParameters: {'session': ?session},
     );
   }
 
-  /// `GET /{transcodeType}/:/transcode/universal/subtitles` — URL
-  /// for transcoded subtitle stream.
+  /// `GET /transcode/sessions` — the conversions the server is running, for
+  /// every client. [PlexStreamingApi.stopUniversal] takes the
+  /// [PlexTranscodeSession.key] of one.
+  Future<List<PlexTranscodeSession>> sessions() => _http.requestJson(
+    '/transcode/sessions',
+    itemsOf('TranscodeSession', PlexTranscodeSession.fromJson),
+  );
+
+  /// `GET /{transcodeType}/:/transcode/universal/subtitles` — URL of the
+  /// subtitles of a transcode, from [params] of your own.
+  ///
+  /// [PlexStreamingApi.startSubtitleTranscode] writes the parameters, and asks
+  /// for the decision that the server wants first. A key of [params] wins over
+  /// [options].
   ///
   /// The URL carries the token: do not log it. Throws a `state`
   /// [PlexException] before [PlexClient.connect].
   String subtitlesUrl({
     required String transcodeType,
     Map<String, String> params = const {},
+    PlexTranscodeOptions options = const PlexTranscodeOptions(),
   }) => _http.signedUrl(
     '/${seg(transcodeType)}/:/transcode/universal/subtitles',
-    params,
+    {...options.query, ...params},
   );
 }

@@ -221,3 +221,68 @@ enum PlexWatchlistFilter {
   /// What has been released.
   released,
 }
+
+/// How the subtitles of a converted film travel
+/// (`PlexTranscodeOptions.subtitles`).
+///
+/// {@category Streaming}
+enum PlexSubtitleMode {
+  /// The server chooses from the client profile.
+  auto('auto'),
+
+  /// Drawn on the picture.
+  burn('burn'),
+
+  /// None.
+  none('none'),
+
+  /// In a file of their own, which the player asks for.
+  sidecar('sidecar'),
+
+  /// Inside the container, beside the picture and the sound.
+  embedded('embedded'),
+
+  /// In segments of their own, beside those of an HLS or DASH stream.
+  segmented('segmented');
+
+  /// The `subtitles` value.
+  final String wire;
+
+  const PlexSubtitleMode(this.wire);
+}
+
+/// What the server does with styled subtitles that a player cannot draw
+/// (`PlexTranscodeOptions.advancedSubtitles`).
+///
+/// {@category Streaming}
+enum PlexAdvancedSubtitleMode {
+  /// Draws them on the picture, with their style.
+  burn('burn'),
+
+  /// Turns them into plain text, without part of their style.
+  text('text');
+
+  /// The `advancedSubtitles` value.
+  final String wire;
+
+  const PlexAdvancedSubtitleMode(this.wire);
+}
+
+/// Where a player is (`PlexTranscodeOptions.location`).
+///
+/// {@category Streaming}
+enum PlexNetworkLocation {
+  /// On the server's own network.
+  lan('lan'),
+
+  /// Elsewhere.
+  wan('wan'),
+
+  /// On a mobile network.
+  cellular('cellular');
+
+  /// The `location` value.
+  final String wire;
+
+  const PlexNetworkLocation(this.wire);
+}

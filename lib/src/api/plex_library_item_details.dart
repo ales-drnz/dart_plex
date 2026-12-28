@@ -21,13 +21,17 @@ mixin _PlexItemDetails {
   /// [Duration]s. For the id of the new marker, read the item again with
   /// `includeMarkers`.
   ///
+  /// [title] names a bookmark, and [attributes] holds any other attribute of
+  /// it. Leave [endTimeOffset] out for a bookmark at one moment.
+  ///
   /// On PMS 1.43.6 only [PlexMarkerType.bookmark] was accepted: `intro`,
   /// `credits` and `commercial` answered 400, without a reason.
   Future<void> createMarker({
     required String ids,
     required PlexMarkerType type,
     required int startTimeOffset,
-    required int endTimeOffset,
+    int? endTimeOffset,
+    String? title,
     Map<String, Object?>? attributes,
   }) async {
     await _http.request<void>(
@@ -36,20 +40,22 @@ mixin _PlexItemDetails {
       queryParameters: {
         'type': type,
         'startTimeOffset': startTimeOffset,
-        'endTimeOffset': endTimeOffset,
-        ...?attributes,
+        'endTimeOffset': ?endTimeOffset,
+        ..._markerAttributes(title, attributes),
       },
     );
   }
 
   /// `PUT /library/metadata/{ids}/marker/{marker}` — edit a marker.
-  /// [marker] is its [PlexMarker.id]. The offsets are milliseconds, as in [createMarker].
+  /// [marker] is its [PlexMarker.id]. The offsets are milliseconds, and
+  /// [title] and [attributes] work, as in [createMarker].
   Future<void> editMarker({
     required String ids,
     required String marker,
     PlexMarkerType? type,
     int? startTimeOffset,
     int? endTimeOffset,
+    String? title,
     Map<String, Object?>? attributes,
   }) async {
     await _http.request<void>(
@@ -59,10 +65,23 @@ mixin _PlexItemDetails {
         'type': ?type,
         'startTimeOffset': ?startTimeOffset,
         'endTimeOffset': ?endTimeOffset,
-        ...?attributes,
+        ..._markerAttributes(title, attributes),
       },
     );
   }
+
+  /// PMS reads `attributes[title]`, and ignores a bare `title`. A key that is
+  /// already written that way stays as it is.
+  static Map<String, Object?> _markerAttributes(
+    String? title,
+    Map<String, Object?>? attributes,
+  ) => {
+    for (final MapEntry(:key, :value) in {
+      'title': ?title,
+      ...?attributes,
+    }.entries)
+      key.startsWith('attributes[') ? key : 'attributes[$key]': value,
+  };
 
   /// `DELETE /library/metadata/{ids}/marker/{marker}` — delete a
   /// marker, by its [PlexMarker.id].

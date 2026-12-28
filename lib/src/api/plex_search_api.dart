@@ -40,6 +40,25 @@ class PlexSearchApi {
     itemsOf('Hub', PlexHub.fromJson),
   );
 
+  /// Search every library, best match first (`/library/search`): one list of
+  /// items of every kind, each with how well it matches.
+  ///
+  /// [types] keeps some kinds of result: `movies`, `tv`, `music`, `people`,
+  /// `otherVideos`. [limit] is how many of them to answer.
+  Future<List<PlexSearchResult>> library({
+    required String query,
+    List<String> types = const [],
+    int? limit,
+  }) => _http.requestJson(
+    '/library/search',
+    queryParameters: {
+      'query': query,
+      if (types.isNotEmpty) 'searchTypes': types.join(','),
+      'limit': ?limit,
+    },
+    entriesOf('SearchResult', PlexSearchResult.fromJson),
+  );
+
   /// Legacy flat search (`/search?query=…`).
   Future<List<PlexMetadata>> flat({required String query, int limit = 30}) =>
       _http.requestJson(

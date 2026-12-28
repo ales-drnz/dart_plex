@@ -17,6 +17,7 @@ pubspec.lock
 # Docs (the pinned API document is tracked: the contract test reads it)
 docs/*
 !docs/plex-api-spec.yaml
+!docs/plex-official-openapi.json
 
 # AI tooling
 .claude/

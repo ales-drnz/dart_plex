@@ -4,6 +4,7 @@
 
 /// @docImport '../plex_client.dart';
 /// @docImport '../plex_credentials.dart';
+/// @docImport 'plex_library_api.dart';
 library;
 
 import 'dart:convert';
@@ -16,6 +17,7 @@ import '../plex_error_type.dart';
 import '../plex_exception.dart';
 import '../plex_models.dart';
 import '../plex_pass.dart' as pass;
+import '../plex_transcode_options.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
 import '../shared/response.dart';
@@ -105,6 +107,9 @@ class PlexStreamingApi {
   /// client's transcodes together, and in the integration suite a new
   /// session's bitrate cap was not applied while other transcodes of the
   /// same client were still open.
+  ///
+  /// [options] holds the finer settings, such as the number of channels or
+  /// the volume.
   Future<PlexAudioTranscode> startAudioTranscode({
     required String ratingKey,
     required String session,
@@ -116,6 +121,7 @@ class PlexStreamingApi {
     int partIndex = 0,
     String? clientProfileName = 'Generic',
     String? container,
+    PlexTranscodeOptions options = const PlexTranscodeOptions(),
   }) async {
     _http.requireConnected();
     final protocolContainer = switch (protocol) {
@@ -127,7 +133,6 @@ class PlexStreamingApi {
         'hls or dash',
       ),
     };
-    final creds = _http.credentials;
     final qp = <String, String>{
       'path': '/library/metadata/$ratingKey',
       'mediaIndex': '$mediaIndex',
@@ -135,15 +140,11 @@ class PlexStreamingApi {
       'protocol': protocol.wire,
       'directPlay': '0',
       'directStream': '0',
+      ...options.query,
       'fastSeek': '1',
       'offset': '$offsetSeconds',
       'session': session,
-      'X-Plex-Client-Identifier': creds.clientIdentifier,
-      'X-Plex-Product': creds.product,
-      'X-Plex-Version': creds.version,
-      'X-Plex-Platform': creds.platform,
-      'X-Plex-Device': creds.device,
-      'X-Plex-Device-Name': creds.deviceName,
+      ..._identity,
       'X-Plex-Client-Profile-Name': ?clientProfileName,
       'X-Plex-Client-Profile-Extra': musicProfileExtra(
         protocol: protocol.wire,
@@ -179,9 +180,10 @@ class PlexStreamingApi {
   /// and HTTP (`start.mkv`, one Matroska stream).
   ///
   /// [maxVideoBitrateKbps] and [videoResolution] (`'1280x720'`) cap the
-  /// output; [directStream] lets the server copy streams it need not
-  /// re-encode. Check [PlexVideoTranscode.decision]: when it is not
-  /// playable the URL will not work either.
+  /// output; [directStream], on by default, lets the server copy
+  /// streams it need not re-encode. Check [PlexVideoTranscode.decision]: when it is not
+  /// playable the URL will not work either. [options] holds the finer
+  /// settings, such as the subtitles or the number of channels.
   ///
   /// Throws a [PlexException] of type [PlexErrorType.passRequired] when
   /// the server refuses remote playback for want of a Plex Pass or Remote
@@ -196,32 +198,29 @@ class PlexStreamingApi {
     String audioCodec = 'aac',
     int? maxVideoBitrateKbps,
     String? videoResolution,
-    bool directStream = true,
+    bool? directStream,
     int offsetSeconds = 0,
     int mediaIndex = 0,
     int partIndex = 0,
     String? clientProfileName = 'Generic',
+    PlexTranscodeOptions options = const PlexTranscodeOptions(),
   }) async {
     _http.requireConnected();
-    final creds = _http.credentials;
     final qp = <String, String>{
       'path': '/library/metadata/$ratingKey',
       'mediaIndex': '$mediaIndex',
       'partIndex': '$partIndex',
       'protocol': protocol.wire,
       'directPlay': '0',
-      'directStream': directStream ? '1' : '0',
+      'directStream': '1',
+      ...options.query,
+      if (directStream != null) 'directStream': directStream ? '1' : '0',
       'fastSeek': '1',
       'offset': '$offsetSeconds',
       'session': session,
       'maxVideoBitrate': ?maxVideoBitrateKbps?.toString(),
       'videoResolution': ?videoResolution,
-      'X-Plex-Client-Identifier': creds.clientIdentifier,
-      'X-Plex-Product': creds.product,
-      'X-Plex-Version': creds.version,
-      'X-Plex-Platform': creds.platform,
-      'X-Plex-Device': creds.device,
-      'X-Plex-Device-Name': creds.deviceName,
+      ..._identity,
       'X-Plex-Client-Profile-Name': ?clientProfileName,
       'X-Plex-Client-Profile-Extra': videoProfileExtra(
         protocol: protocol,
@@ -241,6 +240,79 @@ class PlexStreamingApi {
       session: session,
       protocol: protocol,
     );
+  }
+
+  /// Ask for the selected subtitles of a film as a file of their own, for a
+  /// player that draws them itself, and get the address of it.
+  ///
+  /// Choose the subtitles first with [PlexLibraryApi.setPartStreamSelection].
+  /// [format] is what the player reads: `srt`, `ass` or `webvtt`. The server
+  /// converts from any other text format. [offsetSeconds] leaves out what
+  /// comes before.
+  ///
+  /// The server reads the whole film before it answers the URL, so the first
+  /// byte takes a while. Check [PlexSubtitleTranscode.decision] as for a
+  /// video.
+  ///
+  /// ```dart
+  /// final subtitles = await plex.streaming.startSubtitleTranscode(
+  ///   ratingKey: film.ratingKey,
+  ///   session: 'phone-1-subtitles',
+  ///   format: 'webvtt',
+  /// );
+  /// ```
+  ///
+  /// The URL carries the token: do not log it.
+  Future<PlexSubtitleTranscode> startSubtitleTranscode({
+    required String ratingKey,
+    required String session,
+    String format = 'srt',
+    int offsetSeconds = 0,
+    int mediaIndex = 0,
+    int partIndex = 0,
+  }) async {
+    _http.requireConnected();
+    final qp = <String, String>{
+      'path': '/library/metadata/$ratingKey',
+      'mediaIndex': '$mediaIndex',
+      'partIndex': '$partIndex',
+      'protocol': 'http',
+      'directPlay': '0',
+      'directStream': '1',
+      'offset': '$offsetSeconds',
+      'subtitles': PlexSubtitleMode.sidecar.wire,
+      'session': session,
+      ..._identity,
+      'X-Plex-Client-Profile-Name': 'Generic',
+      'X-Plex-Client-Profile-Extra':
+          'add-transcode-target(type=videoProfile&context=streaming'
+          '&protocol=http&container=mkv&videoCodec=h264&audioCodec=aac'
+          '&subtitleCodec=$format)+add-transcode-target('
+          'type=subtitleProfile&context=all&protocol=http'
+          '&container=$format&subtitleCodec=$format)',
+    };
+    // PMS 1.43.6 answers 400 to the URL of a client it has made no decision
+    // for.
+    final decision = await decisionUniversal(params: qp);
+    _throwIfPassRequired(decision);
+    return PlexSubtitleTranscode(
+      decision: decision,
+      url: _http.signedUrl('/video/:/transcode/universal/subtitles', qp),
+      session: session,
+    );
+  }
+
+  /// Who is asking, for a URL that a player opens without the headers.
+  Map<String, String> get _identity {
+    final creds = _http.credentials;
+    return {
+      'X-Plex-Client-Identifier': creds.clientIdentifier,
+      'X-Plex-Product': creds.product,
+      'X-Plex-Version': creds.version,
+      'X-Plex-Platform': creds.platform,
+      'X-Plex-Device': creds.device,
+      'X-Plex-Device-Name': creds.deviceName,
+    };
   }
 
   /// The `X-Plex-Client-Profile-Extra` value that asks for a video
@@ -314,7 +386,8 @@ class PlexStreamingApi {
   /// only), or full transcode (re-encode). The same endpoint serves
   /// audio, video, and photo — set [transcodeType] (`'video'` by
   /// default, or `'music'` / `'photo'`) and pass the relevant
-  /// `audioCodec`/`videoCodec` hints in [params].
+  /// `audioCodec`/`videoCodec` hints in [params]. [options] holds the finer
+  /// settings; a key of [params] wins over it.
   ///
   /// Returns a [PlexTranscodeDecision]:
   ///   - `generalDecisionCode` in [1000, 2000) means playback can
@@ -337,12 +410,13 @@ class PlexStreamingApi {
     required Map<String, Object?> params,
     String transcodeType = 'video',
     Map<String, String>? extraHeaders,
+    PlexTranscodeOptions options = const PlexTranscodeOptions(),
   }) async {
     final PlexResponse<Map<String, Object?>> res;
     try {
       res = await _http.request<Map<String, Object?>>(
         '/${seg(transcodeType)}/:/transcode/universal/decision',
-        queryParameters: params,
+        queryParameters: {...options.query, ...params},
         extraHeaders: extraHeaders,
       );
     } on PlexException catch (e) {

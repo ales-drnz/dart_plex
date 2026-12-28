@@ -2,6 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+/// @docImport '../models/plex_metadata_models.dart';
 /// @docImport '../plex_client.dart';
 /// @docImport 'plex_play_queues_api.dart';
 library;
@@ -65,6 +66,16 @@ class PlexPlaybackApi {
   /// A [timeMs] past [durationMs] (a playhead that rounds past the end) is
   /// sent as [durationMs]: PMS answers 400 to `time > duration`.
   ///
+  /// The rest is optional, for an app that has it to tell:
+  ///
+  /// * [offline] and [updated]: this happened while the device was away from
+  ///   the server, at that moment;
+  /// * [timeToFirstFrame], on the first report, and [timeStalled], since the
+  ///   last one: how long the user waited;
+  /// * [bandwidthKbps] and either [buffered], in time, or [bufferedKb], in
+  ///   size: what the server follows when
+  ///   `PlexTranscodeOptions.autoAdjustQuality` is on.
+  ///
   /// Throws an [ArgumentError] when [durationMs] is not positive, [timeMs]
   /// is negative or [playState] is [PlexPlayState.unknown].
   Future<void> timeline({
@@ -74,6 +85,13 @@ class PlexPlaybackApi {
     required int durationMs,
     int? playQueueItemID,
     bool continuing = false,
+    DateTime? updated,
+    bool offline = false,
+    Duration? timeToFirstFrame,
+    Duration? timeStalled,
+    int? bandwidthKbps,
+    Duration? buffered,
+    int? bufferedKb,
   }) async {
     if (playState == PlexPlayState.unknown) {
       throw ArgumentError.value(playState, 'playState', 'is not reportable');
@@ -102,7 +120,49 @@ class PlexPlaybackApi {
         'duration': durationMs,
         'continuing': continuing ? 1 : 0,
         'playQueueItemID': ?playQueueItemID,
+        'updated': ?_seconds(updated),
+        if (offline) 'offline': 1,
+        'timeToFirstFrame': ?timeToFirstFrame?.inSeconds,
+        'timeStalled': ?timeStalled?.inSeconds,
+        'bandwidth': ?bandwidthKbps,
+        'bufferedTime': ?buffered?.inSeconds,
+        'bufferedSize': ?bufferedKb,
       },
+    );
+  }
+
+  static int? _seconds(DateTime? time) =>
+      time == null ? null : time.millisecondsSinceEpoch ~/ 1000;
+
+  /// Set where an item resumes from (`/:/progress`), without a playback
+  /// session: to bring over a position from another app. The item then has
+  /// this [PlexMetadata.viewOffset]. To report listening or watching, send
+  /// [timeline] reports instead.
+  Future<void> setPosition({
+    required String ratingKey,
+    required Duration position,
+  }) async {
+    await _http.request<void>(
+      '/:/progress',
+      // It changes state on the server: never joined, and later GETs
+      // do not join one sent before it.
+      coalesce: false,
+      queryParameters: {
+        'key': ratingKey,
+        'identifier': _libraryIdentifier,
+        'time': position.inMilliseconds,
+        'state': 'stopped',
+      },
+    );
+  }
+
+  /// Take an item out of the "Continue Watching" row. Its position and its
+  /// play count stay.
+  Future<void> removeFromContinueWatching({required String ratingKey}) async {
+    await _http.request<void>(
+      '/actions/removeFromContinueWatching',
+      method: 'PUT',
+      queryParameters: {'ratingKey': ratingKey},
     );
   }
 
@@ -128,8 +188,13 @@ class PlexPlaybackApi {
   }
 
   /// Set the user rating for an item, 0..10 (audio uses 0–10 in half-star
-  /// increments). Pass 0 to clear.
-  Future<void> rate({required String ratingKey, required double rating}) async {
+  /// increments). Pass 0 to clear. [ratedAt] is when the user rated it, now
+  /// by default ([PlexMetadata.lastRatedAt]).
+  Future<void> rate({
+    required String ratingKey,
+    required double rating,
+    DateTime? ratedAt,
+  }) async {
     await _http.request<void>(
       '/:/rate',
       method: 'PUT',
@@ -137,6 +202,7 @@ class PlexPlaybackApi {
         'key': ratingKey,
         'identifier': _libraryIdentifier,
         'rating': rating,
+        'ratedAt': ?_seconds(ratedAt),
       },
     );
   }

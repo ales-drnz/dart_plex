@@ -7,16 +7,13 @@ library;
 
 import 'package:test/test.dart';
 
-import '_helpers/spec_coverage.dart';
 import '_helpers/spec_watchdog.dart';
 
 /// Two checks on the pinned Plex OpenAPI spec (`docs/plex-api-spec.yaml`):
 ///
-/// 1. **Local coverage**, on every `dart test`, offline: an approximate
-///    static count of the spec paths `lib/src/api/` references, with a
-///    floor, and a sanity floor on the pinned spec's operation count
-///    (guards against a corrupted or truncated copy parsing to nothing).
-///    Lossy by design: a sudden drop is the signal worth investigating.
+/// 1. **The pinned copy**, on every `dart test`, offline: a sanity floor on
+///    its operation count, which guards against a corrupted or truncated copy
+///    that parses to nothing.
 /// 2. **Upstream drift**, tagged `network` and skipped by default: fetches
 ///    the community spec at <https://github.com/LukeHagar/plex-api-spec>
 ///    and fails, naming them, when it has operations the pinned one lacks
@@ -27,7 +24,8 @@ import '_helpers/spec_watchdog.dart';
 ///    Parameters, fields and enum values that differ are printed as a
 ///    warning and do not fail it.
 ///
-/// Real correctness is enforced by the integration tests in
+/// What the library covers of it is `spec_coverage_test.dart`. Real
+/// correctness is enforced by the integration tests in
 /// `test/integration/`, which exercise the library against a real Plex
 /// Media Server in Docker.
 void main() {
@@ -53,7 +51,7 @@ void main() {
     timeout: const Timeout(Duration(seconds: 30)),
   );
 
-  test('pinned spec and local coverage floors', () async {
+  test('the pinned spec is whole', () async {
     final pinnedCount = pinnedSpecOperationCount();
 
     // Sanity floor: the pinned spec is read from disk unconditionally
@@ -68,29 +66,6 @@ void main() {
       reason:
           'pinned Plex spec parsed to too few ops (the pin has 406) — '
           'likely corrupted or schema changed',
-    );
-
-    final cov = computePlexLocalCoverage();
-    final ratio = cov.total == 0 ? 0.0 : cov.matched / cov.total;
-    final pct = ratio * 100;
-    // ignore: avoid_print
-    print(
-      'ℹ Local static coverage: ${cov.matched}/${cov.total} spec paths '
-      'referenced in lib/src/api/ (~${pct.toStringAsFixed(0)}%, approximate)',
-    );
-
-    // Local coverage is a real regression tripwire (not just printed):
-    // removing a meaningful chunk of the typed wrappers drops this ratio
-    // below the committed floor and fails CI — the "sudden drop is the
-    // signal" mechanism the docstring promises.
-    expect(
-      ratio,
-      greaterThan(plexLocalCoverageFloor),
-      reason:
-          'local static coverage (${cov.matched}/${cov.total}) fell below '
-          'the $plexLocalCoverageFloor floor — typed API wrappers may have '
-          'been removed; if intentional, update plexLocalCoverageFloor in '
-          'test/_helpers/spec_coverage.dart',
     );
   }, timeout: const Timeout(Duration(seconds: 30)));
 }

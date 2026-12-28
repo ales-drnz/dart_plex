@@ -81,3 +81,24 @@ final class PlexHub {
   @override
   String toString() => 'PlexHub($hubIdentifier, $title, ${items.length} items)';
 }
+
+/// One result of `search.library`, with how well it matches.
+///
+/// {@category Search}
+final class PlexSearchResult {
+  /// How well it matches, up to 1.
+  final double? score;
+
+  /// What was found.
+  final PlexMetadata item;
+
+  /// Builds a result.
+  const PlexSearchResult({required this.item, this.score});
+
+  /// Parses one `SearchResult`.
+  factory PlexSearchResult.fromJson(Map<String, Object?> json) =>
+      PlexSearchResult(
+        score: asDouble(json['score']),
+        item: PlexMetadata.fromJson(asObject(json['Metadata']) ?? const {}),
+      );
+}

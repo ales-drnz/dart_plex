@@ -8,12 +8,16 @@ library;
 
 import 'dart:convert';
 
+import '../parsing/plex_json.dart';
 import '../parsing/plex_parsing.dart';
 import '../parsing/plex_query.dart';
+import '../plex_composite_options.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
 import '../plex_filter.dart';
+import '../plex_item_changes.dart';
+import '../plex_item_options.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
 import '../plex_vocabulary.dart';
@@ -78,6 +82,11 @@ class PlexLibraryApi
   /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
   /// page. An item without `Media` has no parts, streams or file details,
   /// so no stream URL can be built from it.
+  ///
+  /// [includeGuids] adds the ids of each item in other databases
+  /// ([PlexMetadata.guids]). [includeCollections] puts the collections in
+  /// the list too, and leaves out the items of a collection set to hide
+  /// them, as Plex's own apps do.
   Future<PlexMediaContainer<PlexMetadata>> allByType({
     required String sectionId,
     required PlexMetadataType type,
@@ -87,6 +96,8 @@ class PlexLibraryApi
     List<PlexFilter> filters = const [],
     List<String> excludeElements = const [],
     List<String> excludeFields = const [],
+    bool includeGuids = false,
+    bool includeCollections = false,
   }) async {
     final qp = <String, Object?>{
       'type': type.value,
@@ -94,6 +105,8 @@ class PlexLibraryApi
       'X-Plex-Container-Size': size,
       'sort': ?sort,
       ...excludeQuery(elements: excludeElements, fields: excludeFields),
+      if (includeGuids) 'includeGuids': 1,
+      if (includeCollections) 'includeCollections': 1,
     };
     applyFilters(qp, filters);
     return _http.requestJson(
@@ -176,6 +189,138 @@ class PlexLibraryApi
     );
   }
 
+  /// `/library/sections/{sectionId}/timeline` — the items of a section, the
+  /// last changed first, and which ones are gone. For an app that keeps a copy
+  /// of the library. Admin only.
+  Future<PlexSectionTimeline> sectionTimeline({required String sectionId}) =>
+      _http.requestJson(
+        '/library/sections/${seg(sectionId)}/timeline',
+        (json) => PlexSectionTimeline.fromJson(mediaContainer(json)),
+      );
+
+  /// `/library/sections/{sectionId}/videoCodec` — the video codecs in a section, each
+  /// with the value to filter by:
+  ///
+  /// ```dart
+  /// final page = await plex.library.allByType(
+  ///   sectionId: sectionId,
+  ///   type: PlexMetadataType.movie,
+  ///   filters: [PlexFilter.videoCodec(['hevc'])],
+  /// );
+  /// ```
+  ///
+  /// [type] and [filters] look only at the items that match.
+  Future<List<PlexTag>> videoCodecs({
+    required String sectionId,
+    PlexMetadataType? type,
+    List<PlexFilter> filters = const [],
+  }) => _facet(sectionId, 'videoCodec', type, filters);
+
+  /// `/library/sections/{sectionId}/audioCodec` — the audio codecs in a section, each
+  /// with the value to filter by:
+  ///
+  /// ```dart
+  /// final page = await plex.library.allByType(
+  ///   sectionId: sectionId,
+  ///   type: PlexMetadataType.movie,
+  ///   filters: [PlexFilter.audioCodec(['flac'])],
+  /// );
+  /// ```
+  ///
+  /// [type] and [filters] look only at the items that match.
+  Future<List<PlexTag>> audioCodecs({
+    required String sectionId,
+    PlexMetadataType? type,
+    List<PlexFilter> filters = const [],
+  }) => _facet(sectionId, 'audioCodec', type, filters);
+
+  /// `/library/sections/{sectionId}/audioLayout` — the channel layouts of the sound in a section, each
+  /// with the value to filter by:
+  ///
+  /// ```dart
+  /// final page = await plex.library.allByType(
+  ///   sectionId: sectionId,
+  ///   type: PlexMetadataType.movie,
+  ///   filters: [PlexFilter.audioLayout(['stereo'])],
+  /// );
+  /// ```
+  ///
+  /// [type] and [filters] look only at the items that match.
+  Future<List<PlexTag>> audioLayouts({
+    required String sectionId,
+    PlexMetadataType? type,
+    List<PlexFilter> filters = const [],
+  }) => _facet(sectionId, 'audioLayout', type, filters);
+
+  /// `/library/sections/{sectionId}/audioLanguage` — the languages of the sound in a section, each
+  /// with the value to filter by:
+  ///
+  /// ```dart
+  /// final page = await plex.library.allByType(
+  ///   sectionId: sectionId,
+  ///   type: PlexMetadataType.movie,
+  ///   filters: [PlexFilter.audioLanguage(['it-IT'])],
+  /// );
+  /// ```
+  ///
+  /// [type] and [filters] look only at the items that match.
+  Future<List<PlexTag>> audioLanguages({
+    required String sectionId,
+    PlexMetadataType? type,
+    List<PlexFilter> filters = const [],
+  }) => _facet(sectionId, 'audioLanguage', type, filters);
+
+  /// `/library/sections/{sectionId}/subtitleCodec` — the formats of the subtitles in a section, each
+  /// with the value to filter by:
+  ///
+  /// ```dart
+  /// final page = await plex.library.allByType(
+  ///   sectionId: sectionId,
+  ///   type: PlexMetadataType.movie,
+  ///   filters: [PlexFilter.subtitleCodec(['srt'])],
+  /// );
+  /// ```
+  ///
+  /// [type] and [filters] look only at the items that match.
+  Future<List<PlexTag>> subtitleCodecs({
+    required String sectionId,
+    PlexMetadataType? type,
+    List<PlexFilter> filters = const [],
+  }) => _facet(sectionId, 'subtitleCodec', type, filters);
+
+  /// `/library/sections/{sectionId}/subtitleLanguage` — the languages of the subtitles in a section, each
+  /// with the value to filter by:
+  ///
+  /// ```dart
+  /// final page = await plex.library.allByType(
+  ///   sectionId: sectionId,
+  ///   type: PlexMetadataType.movie,
+  ///   filters: [PlexFilter.subtitleLanguage(['it-IT'])],
+  /// );
+  /// ```
+  ///
+  /// [type] and [filters] look only at the items that match.
+  Future<List<PlexTag>> subtitleLanguages({
+    required String sectionId,
+    PlexMetadataType? type,
+    List<PlexFilter> filters = const [],
+  }) => _facet(sectionId, 'subtitleLanguage', type, filters);
+
+  Future<List<PlexTag>> _facet(
+    String sectionId,
+    String field,
+    PlexMetadataType? type,
+    List<PlexFilter> filters,
+  ) async {
+    final qp = <String, Object?>{'type': ?type?.value};
+    applyFilters(qp, filters);
+    return _tagIndex(
+      path: '/library/sections/${seg(sectionId)}/$field',
+      field: field,
+      queryParameters: qp,
+    );
+  }
+
   /// Fetch a tag index (`/library/sections/{id}/genre`, `/mood`, …) and
   /// decode its `Directory` entries as [PlexTag]s belonging to [field].
   Future<List<PlexTag>> _tagIndex({
@@ -198,15 +343,20 @@ class PlexLibraryApi
   /// [includeMarkers] adds the intro, credits and commercial markers
   /// ([PlexMetadata.markers]) and [includeChapters] the chapters
   /// ([PlexMetadata.chapters]); the server leaves both out otherwise.
+  ///
+  /// [options] adds more, such as extras and related items, and can have the
+  /// server check that the files are still there.
   Future<PlexMetadata?> item({
     required String ratingKey,
     bool includeMarkers = false,
     bool includeChapters = false,
+    PlexItemOptions options = const PlexItemOptions(),
   }) async => _http.requestJsonOrNull(
     '/library/metadata/${seg(ratingKey)}',
     queryParameters: {
       if (includeMarkers) 'includeMarkers': 1,
       if (includeChapters) 'includeChapters': 1,
+      ...options.query,
     },
     (json) => itemsOf('Metadata', PlexMetadata.fromJson)(json).firstOrNull,
   );
@@ -224,11 +374,13 @@ class PlexLibraryApi
   /// [excludeElements] and [excludeFields] leave child elements (`Media`,
   /// `Genre`) and attributes (`summary`) out of the answer, for a lighter
   /// page. An item without `Media` has no parts, streams or file details,
-  /// so no stream URL can be built from it.
+  /// so no stream URL can be built from it. [options] adds more, as in
+  /// [item].
   Future<List<PlexMetadata>> items({
     required List<String> ratingKeys,
     List<String> excludeElements = const [],
     List<String> excludeFields = const [],
+    PlexItemOptions options = const PlexItemOptions(),
   }) async {
     const group = 100;
     final wanted = List.of(ratingKeys);
@@ -241,10 +393,10 @@ class PlexLibraryApi
       // 404 when the server has none of the group.
       final items = await _http.requestJsonOrNull(
         '/library/metadata/$keys',
-        queryParameters: excludeQuery(
-          elements: excludeElements,
-          fields: excludeFields,
-        ),
+        queryParameters: {
+          ...excludeQuery(elements: excludeElements, fields: excludeFields),
+          ...options.query,
+        },
         itemsOf('Metadata', PlexMetadata.fromJson),
       );
       for (final item in items ?? const <PlexMetadata>[]) {
@@ -419,11 +571,13 @@ class PlexLibraryApi
   /// `/library/sections/{sectionId}/computePath?startID=...&endID=...&maxDistance=...`
   /// — sonic transition path between two tracks. Used to bridge two
   /// songs with intermediate tracks for smooth crossfade compilations.
+  /// [count] is how many tracks the path has, 50 by default.
   Future<List<PlexMetadata>> sonicPath({
     required String sectionId,
     required String startId,
     required String endId,
     double? maxDistance,
+    int? count,
   }) async {
     return _http.requestJson(
       '/library/sections/${seg(sectionId)}/computePath',
@@ -431,6 +585,7 @@ class PlexLibraryApi
         'startID': startId,
         'endID': endId,
         'maxDistance': ?maxDistance,
+        'count': ?count,
       },
       itemsOf('Metadata', PlexMetadata.fromJson),
     );
@@ -607,14 +762,18 @@ class PlexLibraryApi
   /// `fieldQuery: {'title.query': 'Tra'}`.
   ///
   /// [type] is required: PMS 1.43.2 answers 400 without it (verified).
+  /// [filters] narrows the suggestions as in [allByType].
   Future<Map<String, Object?>> autocomplete({
     required String sectionId,
     required PlexMetadataType type,
     Map<String, Object?>? fieldQuery,
+    List<PlexFilter> filters = const [],
   }) async {
+    final qp = <String, Object?>{'type': type.value, ...?fieldQuery};
+    applyFilters(qp, filters);
     final res = await _http.request<Map<String, Object?>>(
       '/library/sections/${seg(sectionId)}/autocomplete',
-      queryParameters: {'type': type.value, ...?fieldQuery},
+      queryParameters: qp,
     );
     return res.data ?? const {};
   }
@@ -622,15 +781,19 @@ class PlexLibraryApi
   /// `GET /library/sections/{sectionId}/firstCharacter?type=...&sort=...` (singular:
   /// `firstCharacters`, as the community API document spells it, answers
   /// 404 on PMS 1.43.2)
-  /// — A-Z scrubber index.
+  /// — A-Z scrubber index. [filters] counts only the items that match, as in
+  /// [allByType].
   Future<List<PlexMetadata>> firstCharacters({
     required String sectionId,
     PlexMetadataType? type,
     PlexSort? sort,
+    List<PlexFilter> filters = const [],
   }) async {
+    final qp = <String, Object?>{'type': ?type?.value, 'sort': ?sort};
+    applyFilters(qp, filters);
     return _http.requestJson(
       '/library/sections/${seg(sectionId)}/firstCharacter',
-      queryParameters: {'type': ?type?.value, 'sort': ?sort},
+      queryParameters: qp,
       itemsOf('Directory', PlexMetadata.fromJson),
     );
   }
@@ -645,12 +808,17 @@ class PlexLibraryApi
   }
 
   /// `GET /library/sections/{sectionId}/collections` — collections
-  /// inside a section.
+  /// inside a section. [filters] narrows them as in [allByType]:
+  /// `[PlexFilter.titleContains('jazz')]`.
   Future<List<PlexMetadata>> sectionCollections({
     required String sectionId,
+    List<PlexFilter> filters = const [],
   }) async {
+    final qp = <String, Object?>{};
+    applyFilters(qp, filters);
     return _http.requestJson(
       '/library/sections/${seg(sectionId)}/collections',
+      queryParameters: qp,
       itemsOf('Metadata', PlexMetadata.fromJson),
     );
   }
@@ -673,11 +841,15 @@ class PlexLibraryApi
   ///
   /// Throws a `state` [PlexException] before [PlexClient.connect]. The URL
   /// carries the token: keep it out of logs.
+  ///
+  /// [options] sets the size of the image and how the covers are laid out.
   String sectionCompositeImageUrl({
     required String sectionId,
     required int updatedAt,
+    PlexCompositeOptions options = const PlexCompositeOptions(),
   }) => _http.signedUrl(
     '/library/sections/${seg(sectionId)}/composite/$updatedAt',
+    options.query,
   );
 
   // -------------------------------------------------------------------------
@@ -686,10 +858,36 @@ class PlexLibraryApi
 
   /// `GET /library/all` — every item across every section. Heavy
   /// query; use sections / `allByType` for normal browsing.
-  Future<List<PlexMetadata>> all() => _http.requestJson(
-    '/library/all',
-    itemsOf('Metadata', PlexMetadata.fromJson),
-  );
+  ///
+  /// [type], [filters] and [sort] work as in [allByType], here over the
+  /// whole server. Pages with [size] (and [start], default 0).
+  ///
+  /// ```dart
+  /// final jazz = await plex.library.all(
+  ///   type: PlexMetadataType.album,
+  ///   filters: [PlexFilter.titleContains('jazz')],
+  ///   size: 50,
+  /// );
+  /// ```
+  Future<List<PlexMetadata>> all({
+    PlexMetadataType? type,
+    PlexSort? sort,
+    List<PlexFilter> filters = const [],
+    int? start,
+    int? size,
+  }) async {
+    final qp = <String, Object?>{
+      'type': ?type?.value,
+      ...containerPage(start: start, size: size),
+      'sort': ?sort,
+    };
+    applyFilters(qp, filters);
+    return _http.requestJson(
+      '/library/all',
+      queryParameters: qp,
+      itemsOf('Metadata', PlexMetadata.fromJson),
+    );
+  }
 
   /// `GET /library/sections/all` — every section's metadata (Media
   /// Provider Only view). Lighter than [sections]; useful for the
@@ -744,9 +942,71 @@ class PlexLibraryApi
     return res.data ?? const {};
   }
 
-  /// `GET /library/matches` — the metadata the agents match for a
-  /// description: [filters] holds the route's parameters (`type`,
-  /// `title`, `year`, `guid`, `path`, …).
+  /// `GET /library/matches` — the items of this server that fit a
+  /// description: a film the user has in another app, a track of a playlist
+  /// made elsewhere.
+  ///
+  /// Say what you know. A film or show needs its [title], and [year] leaves
+  /// out the others; an episode or a track needs the show or artist in
+  /// [grandparentTitle], with the season or disc in [parentIndex] and its
+  /// number in [index]. [guid] finds the item with that very id.
+  ///
+  /// ```dart
+  /// final found = await plex.library.findMatches(
+  ///   type: PlexMetadataType.track,
+  ///   grandparentTitle: 'Nina Simone',
+  ///   parentTitle: 'Pastel Blues',
+  ///   parentIndex: 1,
+  ///   index: 10,
+  /// );
+  /// ```
+  ///
+  /// For a track, PMS 1.43.6 goes by [index] and [parentIndex] together.
+  /// Without both it answers every track of the album, whatever the [title].
+  ///
+  /// [path] is the whole path of a file. [includeFullMetadata],
+  /// [includeAncestorMetadata] and [includeAlternateMetadataSources] ask for
+  /// more in each answer.
+  Future<List<PlexMetadata>> findMatches({
+    required PlexMetadataType type,
+    String? title,
+    int? year,
+    String? guid,
+    String? path,
+    String? parentTitle,
+    int? parentIndex,
+    String? grandparentTitle,
+    int? grandparentYear,
+    int? index,
+    DateTime? originallyAvailableAt,
+    bool includeFullMetadata = false,
+    bool includeAncestorMetadata = false,
+    bool includeAlternateMetadataSources = false,
+  }) => matches({
+    'type': type.value,
+    'title': ?title,
+    'year': ?year,
+    'guid': ?guid,
+    'path': ?path,
+    'parentTitle': ?parentTitle,
+    'parentIndex': ?parentIndex,
+    'grandparentTitle': ?grandparentTitle,
+    'grandparentYear': ?grandparentYear,
+    'index': ?index,
+    'originallyAvailableAt': ?_date(originallyAvailableAt),
+    if (includeFullMetadata) 'includeFullMetadata': 1,
+    if (includeAncestorMetadata) 'includeAncestorMetadata': 1,
+    if (includeAlternateMetadataSources) 'includeAlternateMetadataSources': 1,
+  });
+
+  static String? _date(DateTime? day) => day == null
+      ? null
+      : '${'${day.year}'.padLeft(4, '0')}-'
+            '${'${day.month}'.padLeft(2, '0')}-'
+            '${'${day.day}'.padLeft(2, '0')}';
+
+  /// [findMatches] with the route's parameters as a map: [filters] holds
+  /// `type`, `title`, `year`, `guid`, `path`, …
   Future<List<PlexMetadata>> matches(Map<String, Object?> filters) =>
       _http.requestJson(
         '/library/matches',

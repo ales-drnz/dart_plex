@@ -79,6 +79,7 @@ Future<void> main(List<String> args) async {
   // 1. Seed media
   _step('Preparing seed media in $_seedDir/');
   await _ensureSeedMedia(_seedDir, force: force);
+  await _ensureRichMovie(_seedDir);
 
   // 2. plex.tv auth — sign in with username/password, or fall back
   // to a stored token if that's all .env.test has.
@@ -271,6 +272,34 @@ Future<PlexResource> _waitForClaimedServer(
 }
 
 // ─── Shared steps ───────────────────────────────────────────────────
+
+/// A film with what the first one lacks: sound in two languages and two
+/// codecs, subtitles, and enough length to convert part of it.
+Future<void> _ensureRichMovie(String dir) async {
+  final folder = Directory('$dir/Movies/Rich Movie (2010)');
+  final film = File('${folder.path}/Rich Movie (2010).mkv');
+  if (film.existsSync() || !await _hasCommand('ffmpeg')) return;
+  print('   ▶ ffmpeg: generating a film with everything');
+  await folder.create(recursive: true);
+  final srt = File('${Directory.systemTemp.path}/dart_plex_seed.srt');
+  await srt.writeAsString('1\n00:00:01,000 --> 00:01:20,000\nHello\n');
+  final r = await Process.run('ffmpeg', [
+    ...['-y', '-loglevel', 'error'],
+    ...['-f', 'lavfi', '-i', 'testsrc2=s=1280x720:d=90:r=24'],
+    ...['-f', 'lavfi', '-i', 'anullsrc=channel_layout=5.1:sample_rate=48000'],
+    ...['-f', 'lavfi', '-i', 'sine=880:d=90'],
+    ...['-i', srt.path, '-t', '90'],
+    ...['-map', '0', '-map', '1', '-map', '2', '-map', '3', '-map', '3'],
+    ...['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'],
+    ...['-c:a:0', 'ac3', '-c:a:1', 'aac', '-ac:a:1', '2'],
+    ...['-c:s:0', 'srt', '-c:s:1', 'ass'],
+    ...['-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=ita'],
+    ...['-metadata:s:s:0', 'language=eng', '-metadata:s:s:1', 'language=ita'],
+    film.path,
+  ]);
+  await srt.delete();
+  if (r.exitCode != 0) print('     ✗ ffmpeg failed: ${r.stderr}');
+}
 
 Future<void> _ensureSeedMedia(String dir, {required bool force}) async {
   final root = Directory(dir);

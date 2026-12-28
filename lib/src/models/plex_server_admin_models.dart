@@ -5,7 +5,10 @@
 library;
 
 import '../parsing/plex_json.dart';
+import 'plex_base_models.dart';
+import 'plex_metadata_models.dart';
 import 'plex_resource_models.dart';
+import 'plex_server_models.dart';
 
 // ---------------------------------------------------------------------------
 // Server administration: updater, security, background jobs, providers,
@@ -436,4 +439,369 @@ final class PlexSectionView {
         prompt: asString(json['prompt']),
         raw: kept(json),
       );
+}
+
+/// Where the server takes metadata from (`/media/providers/metadata`): one of
+/// its own agents, or an online service that was added to it.
+///
+/// {@category Server}
+final class PlexMetadataProvider {
+  /// Its number on this server.
+  final int id;
+
+  /// Its name, such as `tv.plex.agents.movie`.
+  final String identifier;
+
+  /// What to show a person.
+  final String title;
+
+  /// Where it answers; empty for one inside the server.
+  final String? uri;
+
+  /// `primary` for one that can lead a group.
+  final String? agentType;
+
+  /// Whether it works over the internet.
+  final bool online;
+
+  /// The kinds of item it knows, as [PlexMetadataType.value].
+  final List<int> metadataTypes;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a metadata provider.
+  const PlexMetadataProvider({
+    required this.id,
+    required this.identifier,
+    required this.title,
+    this.uri,
+    this.agentType,
+    required this.online,
+    required this.metadataTypes,
+    this.raw,
+  });
+
+  /// Parses one `MetadataAgentProvider`.
+  factory PlexMetadataProvider.fromJson(Map<String, Object?> json) =>
+      PlexMetadataProvider(
+        id: asInt(json['id']) ?? 0,
+        identifier: asString(json['identifier']) ?? '',
+        title: asString(json['title']) ?? '',
+        uri: asString(json['uri']),
+        agentType: asString(json['agentType']),
+        online: asBool(json['online']),
+        metadataTypes: _metadataTypes(json['MetadataType']),
+        raw: kept(json),
+      );
+}
+
+List<int> _metadataTypes(Object? entries) =>
+    asObjectList(entries, (t) => asInt(t['type'])).nonNulls.toList();
+
+/// Metadata providers that work together (`/media/providers/metadata/group`):
+/// a first one, and others that fill in what it does not know. A library uses
+/// one through `metadataAgentProviderGroupId`.
+///
+/// {@category Server}
+final class PlexMetadataProviderGroup {
+  /// Its number on this server.
+  final int id;
+
+  /// What to show a person.
+  final String title;
+
+  /// The [PlexMetadataProvider.identifier] of the first provider.
+  final String? primaryIdentifier;
+
+  /// The providers in it.
+  final List<PlexMetadataProviderGroupItem> items;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a group.
+  const PlexMetadataProviderGroup({
+    required this.id,
+    required this.title,
+    this.primaryIdentifier,
+    required this.items,
+    this.raw,
+  });
+
+  /// Parses one `MetadataAgentProviderGroup`.
+  factory PlexMetadataProviderGroup.fromJson(Map<String, Object?> json) =>
+      PlexMetadataProviderGroup(
+        id: asInt(json['id']) ?? 0,
+        title: asString(json['title']) ?? '',
+        primaryIdentifier: asString(json['primaryIdentifier']),
+        items: asObjectList(
+          json['MetadataAgentProviderGroupItem'],
+          PlexMetadataProviderGroupItem.fromJson,
+        ),
+        raw: kept(json),
+      );
+}
+
+/// One provider in a [PlexMetadataProviderGroup].
+///
+/// {@category Server}
+final class PlexMetadataProviderGroupItem {
+  /// The number of this entry, which `after` takes.
+  final int id;
+
+  /// The [PlexMetadataProviderGroup.id].
+  final int? groupId;
+
+  /// The [PlexMetadataProvider.id].
+  final int? providerId;
+
+  /// Its place: the lowest comes first.
+  final double? order;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds an entry.
+  const PlexMetadataProviderGroupItem({
+    required this.id,
+    this.groupId,
+    this.providerId,
+    this.order,
+    this.raw,
+  });
+
+  /// Parses one `MetadataAgentProviderGroupItem`.
+  factory PlexMetadataProviderGroupItem.fromJson(Map<String, Object?> json) =>
+      PlexMetadataProviderGroupItem(
+        id: asInt(json['id']) ?? 0,
+        groupId: asInt(json['metadataAgentProviderGroupId']),
+        providerId: asInt(json['metadataAgentProviderId']),
+        order: asDouble(json['order']),
+        raw: kept(json),
+      );
+}
+
+/// Somebody who uses the server, as it keeps them (`/accounts`). A play in the
+/// history names one by [PlexHistoryEntry.accountId].
+///
+/// {@category Server}
+final class PlexServerAccount {
+  /// Its number on this server; `1` is the owner.
+  final int id;
+
+  /// The user name.
+  final String name;
+
+  /// The picture.
+  final String? thumb;
+
+  /// The language they listen in.
+  final String? defaultAudioLanguage;
+
+  /// The language they read subtitles in.
+  final String? defaultSubtitleLanguage;
+
+  /// Whether the server picks the audio track for them.
+  final bool autoSelectAudio;
+
+  /// When the server turns subtitles on for them.
+  final int? subtitleMode;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds an account.
+  const PlexServerAccount({
+    required this.id,
+    required this.name,
+    this.thumb,
+    this.defaultAudioLanguage,
+    this.defaultSubtitleLanguage,
+    required this.autoSelectAudio,
+    this.subtitleMode,
+    this.raw,
+  });
+
+  /// Parses one `Account`.
+  factory PlexServerAccount.fromJson(Map<String, Object?> json) =>
+      PlexServerAccount(
+        id: asInt(json['id']) ?? 0,
+        name: asString(json['name']) ?? '',
+        thumb: asString(json['thumb']),
+        defaultAudioLanguage: asString(json['defaultAudioLanguage']),
+        defaultSubtitleLanguage: asString(json['defaultSubtitleLanguage']),
+        autoSelectAudio: asBool(json['autoSelectAudio']),
+        subtitleMode: asInt(json['subtitleMode']),
+        raw: kept(json),
+      );
+}
+
+/// A device that has used the server (`/devices`). A play in the history names
+/// one by [PlexHistoryEntry.deviceId].
+///
+/// {@category Server}
+final class PlexServerDevice {
+  /// Its number on this server.
+  final int id;
+
+  /// What it calls itself.
+  final String name;
+
+  /// What it runs on.
+  final String? platform;
+
+  /// The identifier the app sends.
+  final String? clientIdentifier;
+
+  /// When the server first saw it.
+  final DateTime? createdAt;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a device.
+  const PlexServerDevice({
+    required this.id,
+    required this.name,
+    this.platform,
+    this.clientIdentifier,
+    this.createdAt,
+    this.raw,
+  });
+
+  /// Parses one `Device`.
+  factory PlexServerDevice.fromJson(Map<String, Object?> json) =>
+      PlexServerDevice(
+        id: asInt(json['id']) ?? 0,
+        name: asString(json['name']) ?? '',
+        platform: asString(json['platform']),
+        clientIdentifier: asString(json['clientIdentifier']),
+        createdAt: asEpochSeconds(json['createdAt']),
+        raw: kept(json),
+      );
+}
+
+/// An agent that a library can take its metadata from (`/system/agents`).
+///
+/// {@category Server}
+final class PlexAgent {
+  /// What `addSection` takes as `agent`.
+  final String identifier;
+
+  /// What to show a person.
+  final String name;
+
+  /// Whether it has settings of its own.
+  final bool hasPreferences;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds an agent.
+  const PlexAgent({
+    required this.identifier,
+    required this.name,
+    required this.hasPreferences,
+    this.raw,
+  });
+
+  /// Parses one `Agent`.
+  factory PlexAgent.fromJson(Map<String, Object?> json) => PlexAgent(
+    identifier: asString(json['identifier']) ?? '',
+    name: asString(json['name']) ?? '',
+    hasPreferences: asBool(json['hasPrefs']),
+    raw: kept(json),
+  );
+}
+
+/// A folder or file on the computer of the server (`/services/browse`).
+///
+/// {@category Server}
+final class PlexServerPath {
+  /// The whole path, as `addSection` takes it.
+  final String path;
+
+  /// The last part of it.
+  final String title;
+
+  /// Whether it is a file and not a folder.
+  final bool isFile;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a path.
+  const PlexServerPath({
+    required this.path,
+    required this.title,
+    this.isFile = false,
+    this.raw,
+  });
+
+  /// Parses one `Path` or `File`.
+  factory PlexServerPath.fromJson(Map<String, Object?> json) => PlexServerPath(
+    path: asString(json['path']) ?? '',
+    title: asString(json['title']) ?? '',
+    isFile: asBool(json['file']),
+    raw: kept(json),
+  );
+}
+
+/// What changed in a section (`/library/sections/{id}/timeline`), for an app
+/// that keeps a copy of it.
+///
+/// {@category Library}
+final class PlexSectionTimeline {
+  /// The items of the section, the last changed first.
+  final List<PlexMetadata> items;
+
+  /// The rating keys of the items the server has deleted.
+  final List<String> deletedRatingKeys;
+
+  /// When the section last changed. When it is what it was, so is the rest.
+  final DateTime? latestEntryAt;
+
+  /// How many items the server is still working on.
+  final int updateQueueSize;
+
+  /// Builds a timeline.
+  const PlexSectionTimeline({
+    required this.items,
+    this.deletedRatingKeys = const [],
+    this.latestEntryAt,
+    this.updateQueueSize = 0,
+  });
+
+  /// Reads a `MediaContainer`.
+  factory PlexSectionTimeline.fromJson(Map<String, Object?> json) {
+    final entries = asObjectList(json['Metadata'], (e) => e);
+    bool deleted(Map<String, Object?> e) => e['metadataState'] == 'deleted';
+    return PlexSectionTimeline(
+      items: [
+        for (final e in entries)
+          if (!deleted(e)) PlexMetadata.fromJson(e),
+      ],
+      deletedRatingKeys: [
+        for (final e in entries)
+          if (deleted(e)) ?asString(e['ratingKey']),
+      ],
+      latestEntryAt: asEpochSeconds(json['latestEntryTime']),
+      updateQueueSize: asInt(json['updateQueueSize']) ?? 0,
+    );
+  }
 }

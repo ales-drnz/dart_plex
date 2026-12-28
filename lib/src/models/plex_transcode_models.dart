@@ -128,3 +128,106 @@ final class PlexAudioTranscode {
     required this.session,
   });
 }
+
+/// Subtitles as a file of their own: the server's [decision] and the [url] to
+/// read (see [PlexStreamingApi.startSubtitleTranscode]).
+///
+/// {@category Streaming}
+final class PlexSubtitleTranscode {
+  /// What the server decided for the session.
+  final PlexTranscodeDecision decision;
+
+  /// The address of the file.
+  final String url;
+
+  /// The session id, for `pingUniversal` / `stopUniversal`.
+  final String session;
+
+  /// Wraps a started transcode.
+  const PlexSubtitleTranscode({
+    required this.decision,
+    required this.url,
+    required this.session,
+  });
+}
+
+/// A conversion the server is running (`/transcode/sessions`).
+///
+/// {@category Streaming}
+final class PlexTranscodeSession {
+  /// The session, as [PlexStreamingApi.stopUniversal] takes it.
+  final String key;
+
+  /// `hls`, `dash` or `http`.
+  final String? protocol;
+
+  /// The container it writes.
+  final String? container;
+
+  /// The codec it writes the picture in.
+  final String? videoCodec;
+
+  /// The codec it writes the sound in.
+  final String? audioCodec;
+
+  /// `copy` or `transcode`, for the picture.
+  final String? videoDecision;
+
+  /// `copy` or `transcode`, for the sound.
+  final String? audioDecision;
+
+  /// How much is ready, in percent.
+  final double? progress;
+
+  /// How many times faster than playback it goes.
+  final double? speed;
+
+  /// Whether it waits because it is far enough ahead.
+  final bool throttled;
+
+  /// Whether it is done.
+  final bool complete;
+
+  /// Whether it failed.
+  final bool hasError;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a conversion.
+  const PlexTranscodeSession({
+    required this.key,
+    this.protocol,
+    this.container,
+    this.videoCodec,
+    this.audioCodec,
+    this.videoDecision,
+    this.audioDecision,
+    this.progress,
+    this.speed,
+    required this.throttled,
+    required this.complete,
+    required this.hasError,
+    this.raw,
+  });
+
+  /// Parses one `TranscodeSession`.
+  factory PlexTranscodeSession.fromJson(Map<String, Object?> json) =>
+      PlexTranscodeSession(
+        key: (asString(json['key']) ?? '').split('/').last,
+        protocol: asString(json['protocol']),
+        container: asString(json['container']),
+        videoCodec: asString(json['videoCodec']),
+        audioCodec: asString(json['audioCodec']),
+        videoDecision: asString(json['videoDecision']),
+        audioDecision: asString(json['audioDecision']),
+        progress: asDouble(json['progress']),
+        speed: asDouble(json['speed']),
+        throttled: asBool(json['throttled']),
+        complete: asBool(json['complete']),
+        hasError: asBool(json['error']),
+        raw: kept(json),
+      );
+}

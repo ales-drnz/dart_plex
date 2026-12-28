@@ -27,17 +27,23 @@ class PlexLiveTvApi {
   PlexLiveTvApi(this._http);
 
   /// `GET /livetv/sessions` — currently-streaming Live TV sessions, as the
-  /// items being watched.
-  Future<List<PlexMetadata>> sessions() => _http.requestJson(
-    '/livetv/sessions',
-    itemsOf('Metadata', PlexMetadata.fromJson),
-  );
+  /// items being watched. [dvrId] and [channelId] keep those of one DVR or
+  /// channel.
+  Future<List<PlexMetadata>> sessions({String? dvrId, String? channelId}) =>
+      _http.requestJson(
+        '/livetv/sessions',
+        queryParameters: {'dvrId': ?dvrId, 'channel': ?channelId},
+        itemsOf('Metadata', PlexMetadata.fromJson),
+      );
 
-  /// `GET /livetv/dvrs` — configured DVR backends.
-  Future<List<PlexDvr>> dvrs() => _http.requestJson(
-    '/livetv/dvrs',
-    entriesOf('Dvr', PlexDvr.fromJson, altKey: 'DVR'),
-  );
+  /// `GET /livetv/dvrs` — configured DVR backends. [uuid] and [lineup] keep
+  /// those that match.
+  Future<List<PlexDvr>> dvrs({String? uuid, String? lineup}) =>
+      _http.requestJson(
+        '/livetv/dvrs',
+        queryParameters: {'uuid': ?uuid, 'lineup': ?lineup},
+        entriesOf('Dvr', PlexDvr.fromJson, altKey: 'DVR'),
+      );
 
   /// Helper to drill into the EPG inside a Live TV DVR: [dvrKey] is
   /// [PlexDvr.key]. Returns the channel listing.

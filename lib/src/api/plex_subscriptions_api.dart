@@ -8,6 +8,7 @@ library;
 
 import '../parsing/plex_json.dart';
 import '../parsing/plex_parsing.dart';
+import '../parsing/plex_query.dart';
 import '../plex_connection.dart';
 import '../plex_models.dart';
 import '../plex_urls.dart';
@@ -28,16 +29,19 @@ class PlexSubscriptionsApi {
 
   /// `GET /media/subscriptions` — every subscription; with
   /// [includeGrabs] their recordings, with [includeStorage] the space
-  /// they use.
+  /// they use. Pages with [size] (and [start], default 0).
   Future<List<PlexMediaSubscription>> list({
     bool includeGrabs = false,
     bool includeStorage = false,
+    int? start,
+    int? size,
   }) => _http.requestJson(
     '/media/subscriptions',
     entriesOf('MediaSubscription', PlexMediaSubscription.fromJson),
     queryParameters: {
       'includeGrabs': includeGrabs ? 1 : 0,
       'includeStorage': includeStorage ? 1 : 0,
+      ...containerPage(start: start, size: size),
     },
   );
 
@@ -90,12 +94,22 @@ class PlexSubscriptionsApi {
   /// `GET /media/subscriptions/template?guid={guid}` — the subscriptions
   /// the server proposes for a program: one per way of recording it
   /// (this airing, the whole show, …), each with its default settings.
-  Future<List<PlexMediaSubscription>> template({required String guid}) =>
-      _http.requestJson(
-        '/media/subscriptions/template',
-        _templates,
-        queryParameters: {'guid': guid},
-      );
+  ///
+  /// [type] keeps the ways for one kind of item, and
+  /// [targetLibrarySectionID] those that record into that section.
+  Future<List<PlexMediaSubscription>> template({
+    required String guid,
+    PlexMetadataType? type,
+    int? targetLibrarySectionID,
+  }) => _http.requestJson(
+    '/media/subscriptions/template',
+    _templates,
+    queryParameters: {
+      'guid': guid,
+      'type': ?type?.value,
+      'targetLibrarySectionID': ?targetLibrarySectionID,
+    },
+  );
 
   /// `SubscriptionTemplate[].MediaSubscription[]`, flattened.
   static List<PlexMediaSubscription> _templates(Object? json) {

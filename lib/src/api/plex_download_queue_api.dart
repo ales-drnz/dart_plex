@@ -13,6 +13,7 @@ import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
 import '../plex_models.dart';
+import '../plex_transcode_options.dart';
 import '../plex_urls.dart';
 import 'plex_lookup_helpers.dart';
 
@@ -57,12 +58,38 @@ class PlexDownloadQueueApi {
       );
 
   /// `POST /downloadQueue/{queueId}/add?keys={ratingKeysJoinedByComma}` —
-  /// queue items for offline sync.
-  Future<void> add({required int queueId, required List<String> keys}) async {
+  /// queue items for offline sync. [keys] are paths such as
+  /// `/library/metadata/123`.
+  ///
+  /// [options] says how to convert them, for example to a size that fits the
+  /// device. [mediaIndex] and [partIndex] choose the version and the file of
+  /// an item that has more than one.
+  ///
+  /// The server also needs to know what the device plays: without a profile
+  /// every item ends in the `error` status. Set
+  /// `PlexCredentials.clientProfileExtra` to one such as
+  /// `add-transcode-target(type=videoProfile&context=static&protocol=http&container=mp4&videoCodec=h264&audioCodec=aac)`.
+  /// The server adds it to the profile of `PlexCredentials.platform`, which it
+  /// has for `iOS`, `Android` and `Windows` but not for `macOS`, `Linux` or
+  /// `Web` (PMS 1.43.2): there, send `Generic` as [clientProfileName].
+  Future<void> add({
+    required int queueId,
+    required List<String> keys,
+    int? mediaIndex,
+    int? partIndex,
+    String? clientProfileName,
+    PlexTranscodeOptions options = const PlexTranscodeOptions(),
+  }) async {
     await _http.request<void>(
       '/downloadQueue/$queueId/add',
       method: 'POST',
-      queryParameters: {'keys': keys.join(',')},
+      queryParameters: {
+        'keys': keys.join(','),
+        'mediaIndex': ?mediaIndex,
+        'partIndex': ?partIndex,
+        ...options.query,
+        'X-Plex-Client-Profile-Name': ?clientProfileName,
+      },
     );
   }
 

@@ -7,6 +7,7 @@
 library;
 
 import '../parsing/plex_parsing.dart';
+import '../plex_composite_options.dart';
 import '../plex_connection.dart';
 import '../plex_error_type.dart';
 import '../plex_exception.dart';
@@ -40,6 +41,7 @@ class PlexCollectionsApi {
   /// [seedUri] is the play-queue-style URI of the items to seed the
   /// collection with, built like:
   /// `server://{machineIdentifier}/com.plexapp.plugins.library/library/metadata/{id1},{id2}`.
+  /// For a smart one, `PlexPlaylistsApi.searchUri` writes it.
   /// It is optional for a regular collection (omit it to create an
   /// empty collection, then add items with [addItems]) but is
   /// **required when [smart] is `true`** — the server returns 400
@@ -148,10 +150,14 @@ class PlexCollectionsApi {
   ///
   /// The URL carries the token: do not log it. Throws a `state`
   /// [PlexException] before [PlexClient.connect].
+  ///
+  /// [options] sets the size of the image and how the covers are laid out.
   String compositeImageUrl({
     required String collectionId,
     required int updatedAt,
+    PlexCompositeOptions options = const PlexCompositeOptions(),
   }) => _http.signedUrl(
     '/library/collections/${seg(collectionId)}/composite/$updatedAt',
+    options.query,
   );
 }

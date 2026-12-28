@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 import '_fixture.dart';
 
 /// Video against the Docker PMS: the suite makes a movie section of the
-/// seed's `/data/Movies` (one 5 s h264 clip) and removes it afterwards.
+/// seed's `/data/Movies` (two h264 films) and removes it afterwards.
 /// Covers the video transcode decision for every protocol, the media
 /// filters of PMS 1.43.2, the section's details, folders and tags, and
 /// item details with markers and chapters.
@@ -38,19 +38,21 @@ void main() {
         (s) => s.title == 'dart_plex video it',
       );
       sectionId = section.id;
-      // The scan is asynchronous: wait for the clip.
+      // The scan is asynchronous: wait for the films.
       for (var i = 0; i < 60; i++) {
         final page = await plex.library.allByType(
           sectionId: sectionId,
           type: PlexMetadataType.movie,
         );
-        if (page.items.isNotEmpty) {
-          movieKey = page.items.first.ratingKey;
+        if (page.items.length == 2) {
+          movieKey = page.items
+              .firstWhere((m) => m.title.startsWith('Test Movie'))
+              .ratingKey;
           return;
         }
         await Future<void>.delayed(const Duration(seconds: 1));
       }
-      fail('the movie section never listed the clip');
+      fail('the movie section never listed the films');
     });
 
     tearDownAll(() async {
@@ -84,12 +86,12 @@ void main() {
         type: PlexMetadataType.movie,
         filters: [f],
       );
-      expect(await count(PlexFilter.videoCodec(['h264'])), 1);
+      expect(await count(PlexFilter.videoCodec(['h264'])), 2);
       expect(await count(PlexFilter.videoCodec(['hevc'])), 0);
       expect(await count(PlexFilter.atmos()), 0);
-      expect(await count(PlexFilter.atmos(value: false)), 1);
+      expect(await count(PlexFilter.atmos(value: false)), 2);
       expect(await count(PlexFilter.dolbyVision()), 0);
-      expect(await count(PlexFilter.hdr(value: false)), 1);
+      expect(await count(PlexFilter.hdr(value: false)), 2);
     });
 
     test('section details, folder, sort', () async {
@@ -102,7 +104,7 @@ void main() {
         type: PlexMetadataType.movie,
         sort: PlexSort.addedAt.desc,
       );
-      expect(page.items.single.ratingKey, movieKey);
+      expect(page.items.map((m) => m.ratingKey), contains(movieKey));
     });
 
     test('item details with markers, chapters and images', () async {

@@ -643,33 +643,72 @@ void main() {
   });
 
   group('PlexLibraryApi.updateSectionItems', () {
-    test('sends the write route\'s own plural "filters" expression', () async {
+    test('sends each filter as a parameter, as the list does', () async {
       final ctx = _makeApi();
       await ctx.api.updateSectionItems(
         sectionId: '3',
         type: 9,
-        filterExpression: 'genre=6',
+        filters: [PlexFilter.genre(6), PlexFilter.yearAfter(2009)],
         changes: {'title.value': 'New title'},
       );
 
       final req = ctx.adapter.lastRequest!;
       expect(req.method, 'PUT');
-      expect(req.uri.queryParameters['filters'], 'genre=6');
-      expect(req.uri.queryParameters['title.value'], 'New title');
-      expect(req.uri.queryParameters['type'], '9');
+      expect(req.uri.queryParameters, {
+        'type': '9',
+        'genre': '6',
+        'year>>': '2009',
+        'title.value': 'New title',
+      });
     });
 
-    test('omits filters when no expression is given', () async {
+    // PMS ignores `filters=…` here and then changes the whole section.
+    test('never sends filterExpression as `filters`', () async {
       final ctx = _makeApi();
       await ctx.api.updateSectionItems(
         sectionId: '3',
+        // The older form still has to narrow.
+        // ignore: deprecated_member_use_from_same_package
+        filterExpression: 'genre=6&year>>=2009&title!==a%26b&unwatched=1',
         changes: {'title.value': 'New title'},
       );
+      expect(ctx.adapter.lastRequest!.uri.queryParameters, {
+        'genre': '6',
+        'year>>': '2009',
+        'title!=': 'a&b',
+        'unwatched': '1',
+        'title.value': 'New title',
+      });
+    });
 
-      expect(
-        ctx.adapter.lastRequest!.uri.queryParameters.containsKey('filters'),
-        isFalse,
+    test('an expression it cannot read is an error, not every item', () async {
+      final ctx = _makeApi();
+      await expectLater(
+        ctx.api.updateSectionItems(
+          sectionId: '3',
+          // ignore: deprecated_member_use_from_same_package
+          filterExpression: 'the jazz ones',
+          changes: {'title.value': 'New title'},
+        ),
+        throwsArgumentError,
       );
+      expect(ctx.adapter.requests, isEmpty);
+    });
+
+    test('ratingKeys chooses the items, and none chooses nothing', () async {
+      final ctx = _makeApi();
+      await ctx.api.updateSectionItems(
+        sectionId: '3',
+        ratingKeys: const [],
+        changes: {'title.value': 'New title'},
+      );
+      expect(ctx.adapter.requests, isEmpty);
+      await ctx.api.updateSectionItems(
+        sectionId: '3',
+        ratingKeys: const ['7', '8'],
+        changes: {'title.value': 'New title'},
+      );
+      expect(ctx.adapter.lastRequest!.uri.queryParameters['id'], '7,8');
     });
   });
 

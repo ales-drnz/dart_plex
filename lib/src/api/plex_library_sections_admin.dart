@@ -158,14 +158,16 @@ mixin _PlexSectionAdmin {
   /// All mutations travel as query parameters (the endpoint has no
   /// request body). [type] is the item type integer.
   ///
-  /// [filterExpression] selects the items to mutate and is sent under
-  /// the PUT route's own `filters` parameter, which takes one whole
-  /// expression as a string (e.g. `'genre=6'`). It is a different
-  /// mechanism from the per-parameter [PlexFilter] list that
-  /// [PlexLibraryApi.allByType] takes — the read and write routes genuinely disagree
-  /// here.
+  /// [ratingKeys] and [filters] select the items to change; [filters] works
+  /// as in [PlexLibraryApi.allByType]. **Without either, every item of [type]
+  /// in the section is changed.** An empty [ratingKeys] list changes nothing
+  /// and sends nothing.
   ///
-  /// [changes] holds already-flattened Plex keys, e.g.
+  /// [filterExpression] is the older form of [filters], one text such as
+  /// `'genre=6&year>>=2009'`. It throws an [ArgumentError] when it is not a
+  /// list of `field=value`.
+  ///
+  /// [PlexItemChanges.toArgs] writes [changes] for you. It holds already-flattened Plex keys, e.g.
   /// `<field>.value` to set a value and `<field>.locked` (`1`/`0`) to
   /// lock it. Tags are added with `<tagtype>[<idx>].tag.tag` and
   /// removed with a trailing `-` on the key
@@ -173,18 +175,48 @@ mixin _PlexSectionAdmin {
   Future<void> updateSectionItems({
     required String sectionId,
     int? type,
-    String? filterExpression,
+    @Deprecated('Use filters') String? filterExpression,
     required Map<String, Object?> changes,
+    List<String>? ratingKeys,
+    List<PlexFilter> filters = const [],
   }) async {
+    if (ratingKeys != null && ratingKeys.isEmpty) return;
+    final qp = <String, Object?>{
+      'type': ?type,
+      'id': ?ratingKeys?.join(','),
+      ...changes,
+    };
+    // PMS 1.43.6 ignores the `filters` parameter that the API document
+    // lists here, and then changes the whole section. It reads the filters
+    // as it does when it lists a section: one parameter for each.
+    applyFilters(qp, filters);
+    _parseFilters(
+      filterExpression,
+    ).forEach((k, v) => qp.putIfAbsent(k, () => v));
     await _http.request<void>(
       '/library/sections/${seg(sectionId)}/all',
       method: 'PUT',
-      queryParameters: {
-        'type': ?type,
-        'filters': ?filterExpression,
-        ...changes,
-      },
+      queryParameters: qp,
     );
+  }
+
+  /// `genre=6&year>>=2009` as `{genre: 6, year>>: 2009}`.
+  static Map<String, List<String>> _parseFilters(String? expression) {
+    final out = <String, List<String>>{};
+    for (final part in expression?.split('&') ?? const <String>[]) {
+      final match = RegExp(
+        r'^([\w.]+(?:!=|!|>>|<<|=|>|<)?)=(.*)$',
+      ).firstMatch(part);
+      if (match == null) {
+        throw ArgumentError.value(
+          expression,
+          'filterExpression',
+          'expected field=value, joined with &',
+        );
+      }
+      (out[match[1]!] ??= []).add(Uri.decodeQueryComponent(match[2]!));
+    }
+    return out;
   }
 
   /// `POST /library/sections` — add a new section to the server.

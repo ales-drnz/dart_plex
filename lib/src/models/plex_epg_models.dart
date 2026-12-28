@@ -229,3 +229,106 @@ final class PlexEpgChannel {
     raw: kept(json),
   );
 }
+
+/// A channel of a guide provider (`Channel`), with the key its programmes are
+/// read by.
+///
+/// {@category Live TV}
+final class PlexProviderChannel {
+  /// Its identifier.
+  final String id;
+
+  /// What `epg.grid` takes as `channelGridKey`.
+  final String gridKey;
+
+  /// Its name.
+  final String? title;
+
+  /// Its call sign.
+  final String? callSign;
+
+  /// The number to tune to, such as `6.1`.
+  final String? number;
+
+  /// Its language.
+  final String? language;
+
+  /// The address of its logo.
+  final String? thumb;
+
+  /// Whether it is in high definition.
+  final bool hd;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a channel.
+  const PlexProviderChannel({
+    required this.id,
+    required this.gridKey,
+    this.title,
+    this.callSign,
+    this.number,
+    this.language,
+    this.thumb,
+    required this.hd,
+    this.raw,
+  });
+
+  /// Parses one `Channel`.
+  factory PlexProviderChannel.fromJson(Map<String, Object?> json) =>
+      PlexProviderChannel(
+        id: asString(json['id']) ?? '',
+        gridKey: asString(json['gridKey']) ?? '',
+        title: asString(json['title']),
+        callSign: asString(json['callSign']),
+        number: asString(json['vcn']),
+        language: asString(json['language']),
+        thumb: asString(json['thumb']),
+        hd: asBool(json['isHd']),
+        raw: kept(json),
+      );
+}
+
+/// A way to look at what is on now (`Type`): all channels, films, sport.
+///
+/// {@category Live TV}
+final class PlexWatchNowType {
+  /// The path to read, for `PlexClient.request`.
+  final String key;
+
+  /// What to show a person.
+  final String title;
+
+  /// The kind of item in it, or `mixed`.
+  final String? type;
+
+  /// Whether it is the one to show first.
+  final bool active;
+
+  /// The entry as received.
+  ///
+  /// `null` unless `PlexClient.keepRaw` was on when it was read.
+  final Map<String, Object?>? raw;
+
+  /// Builds a view.
+  const PlexWatchNowType({
+    required this.key,
+    required this.title,
+    this.type,
+    required this.active,
+    this.raw,
+  });
+
+  /// Parses one `Type`.
+  factory PlexWatchNowType.fromJson(Map<String, Object?> json) =>
+      PlexWatchNowType(
+        key: asString(json['key']) ?? '',
+        title: asString(json['title']) ?? '',
+        type: asString(json['type']),
+        active: asBool(json['active']),
+        raw: kept(json),
+      );
+}

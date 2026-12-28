@@ -34,6 +34,27 @@ class PlexDvrsApi {
         firstOf('Dvr', PlexDvr.fromJson, altKey: 'DVR'),
       );
 
+  /// `POST /livetv/dvrs` — set up a DVR with the tuners [devices] and the
+  /// guide [lineup], once both exist. [devices] are [PlexTunerDevice.uuid]s,
+  /// such as `device://tv.plex.grabbers.hdhomerun/1053C0CA`; [lineup] is a
+  /// [PlexLineup.uuid] from `epg`. [language] is the language of the guide,
+  /// such as `eng`.
+  Future<void> create({
+    required String lineup,
+    required List<String> devices,
+    String? language,
+  }) async {
+    await _http.request<void>(
+      '/livetv/dvrs',
+      method: 'POST',
+      queryParameters: {
+        'lineup': lineup,
+        'device': devices,
+        'language': ?language,
+      },
+    );
+  }
+
   /// `DELETE /livetv/dvrs/{dvrId}` — drop a DVR (its recordings
   /// stay on disk).
   Future<void> delete({required String dvrId}) async {

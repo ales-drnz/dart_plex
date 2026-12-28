@@ -39,6 +39,39 @@ mixin _PlexItemEditing {
     );
   }
 
+  /// `PUT /library/metadata/{ids}/analyzeLoudness` — measure how loud the
+  /// audio streams are, which `PlexTranscodeOptions.normalizeLoudness` and
+  /// [PlexLibraryApi.loudnessCurve] need. It answers at once and works on.
+  ///
+  /// [force] measures again what already was. [manual] says that a person
+  /// asked for it. Without a Plex Pass the server answers 403.
+  Future<void> analyzeLoudness({
+    required String ids,
+    bool force = false,
+    bool manual = false,
+  }) async {
+    await _http.request<void>(
+      '/library/metadata/${seg(ids)}/analyzeLoudness',
+      method: 'PUT',
+      queryParameters: {'force': force ? 1 : 0, 'manual': manual ? 1 : 0},
+    );
+  }
+
+  /// `GET /library/metadata/augmentations/{augmentationId}` — whether the
+  /// additions asked for with `PlexItemOptions.asyncAugmentMetadata` are
+  /// done. With [wait] the answer comes when they are. A `notFound`
+  /// [PlexException] means there is no such request.
+  Future<void> augmentation({
+    required String augmentationId,
+    bool wait = false,
+  }) async {
+    await _http.request<void>(
+      '/library/metadata/augmentations/${seg(augmentationId)}',
+      coalesce: false,
+      queryParameters: {'wait': wait ? 1 : 0},
+    );
+  }
+
   /// `PUT /library/metadata/{ids}/intro?force={b}&threshold={n}` —
   /// intro detection.
   Future<void> detectIntros({
@@ -209,6 +242,12 @@ mixin _PlexItemEditing {
   /// `{'title.value': 'New title', 'title.locked': 1}`. Pass [type]
   /// (the item's [PlexMetadataType]) when the server needs the type
   /// discriminator, mirroring plexapi's `Movie.edit`.
+  ///
+  /// [PlexItemChanges.toArgs] writes these keys for you.
+  ///
+  /// **A tag sent here replaces every tag of its kind on the item**: to add or
+  /// remove one, use [PlexLibraryApi.updateSectionItems] with the item in
+  /// `ratingKeys`.
   Future<void> editItem({
     required String ids,
     required Map<String, Object?> args,
@@ -235,16 +274,20 @@ mixin _PlexItemEditing {
   }
 
   /// `POST /library/metadata/{ids}/extras?extraType=...&url=...` —
-  /// attach a new extra item.
+  /// attach a new extra item, named [title].
+  ///
+  /// PMS 1.43.6 answers 503 unless the `AllowLegacyAgents` setting is on or
+  /// a library uses a legacy agent.
   Future<void> addExtra({
     required String ids,
     required String extraType,
     required String url,
+    String? title,
   }) async {
     await _http.request<void>(
       '/library/metadata/${seg(ids)}/extras',
       method: 'POST',
-      queryParameters: {'extraType': extraType, 'url': url},
+      queryParameters: {'extraType': extraType, 'url': url, 'title': ?title},
     );
   }
 
@@ -298,6 +341,22 @@ mixin _PlexItemEditing {
       method: update ? 'PUT' : 'POST',
       queryParameters: {'url': ?url},
       data: data,
+    );
+  }
+
+  /// `DELETE /library/metadata/{ids}/{element}` — take a picture or a theme
+  /// off an item, and lock the field so that a refresh does not bring it
+  /// back.
+  ///
+  /// [element] is one of `thumb`, `art`, `clearLogo`, `squareArt`, `banner`,
+  /// `poster`, `theme`. Any other answers 404.
+  Future<void> deleteItemArtwork({
+    required String ids,
+    required String element,
+  }) async {
+    await _http.request<void>(
+      '/library/metadata/${seg(ids)}/${seg(element)}',
+      method: 'DELETE',
     );
   }
 }

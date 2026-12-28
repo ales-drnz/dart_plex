@@ -459,6 +459,43 @@ final class PlexSetting {
   }
 }
 
+/// The settings a person can change and how to arrange them on a screen
+/// (`/:/settings?includeMeta=1`).
+///
+/// {@category Server}
+final class PlexSettingsScreen {
+  /// The settings, in the order to show them.
+  final List<PlexSetting> settings;
+
+  /// The label of each [PlexSetting.group], by its name, in order.
+  final Map<String, String> groups;
+
+  /// The label of each [PlexSetting.category], by its name.
+  final Map<String, String> categories;
+
+  /// Builds a screen.
+  const PlexSettingsScreen({
+    required this.settings,
+    this.groups = const {},
+    this.categories = const {},
+  });
+
+  /// Reads a `MediaContainer` that has a `Meta`.
+  factory PlexSettingsScreen.fromJson(Map<String, Object?> json) {
+    final meta = asObject(json['Meta']) ?? const <String, Object?>{};
+    Map<String, String> labels(String key) => {
+      for (final e in asObjectList(meta[key], (e) => e))
+        ?asString(e['value']):
+            asString(e['label']) ?? asString(e['value']) ?? '',
+    };
+    return PlexSettingsScreen(
+      settings: asObjectList(json['Setting'], PlexSetting.fromJson),
+      groups: labels('Group'),
+      categories: labels('Category'),
+    );
+  }
+}
+
 /// The server's plex.tv sign-in and remote access mapping
 /// (`GET /myplex/account` → `MyPlex`).
 ///
@@ -657,4 +694,24 @@ final class PlexMaintenance {
       raw: kept(json),
     );
   }
+}
+
+/// The PIN that claims a server on plex.tv (`POST /myplex/pin`).
+///
+/// {@category Server}
+final class PlexClaimPin {
+  /// What the owner types at <https://plex.tv/link>.
+  final String code;
+
+  /// The [PlexServerIdentity.machineIdentifier] of the server.
+  final String? machineIdentifier;
+
+  /// Builds a PIN.
+  const PlexClaimPin({required this.code, this.machineIdentifier});
+
+  /// Reads a `PIN`.
+  factory PlexClaimPin.fromJson(Map<String, Object?> json) => PlexClaimPin(
+    code: asString(json['code']) ?? '',
+    machineIdentifier: asString(json['clientID']),
+  );
 }
