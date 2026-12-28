@@ -21,9 +21,9 @@ import 'plex_error_type.dart';
 /// try {
 ///   await plex.library.sections();
 /// } on PlexException catch (e) {
-///   if (e.isAuthError) await reAuthenticate();
+///   if (e.isSessionRefused) await reAuthenticate();
 ///   else if (e.isTransient) scheduleRetry();
-///   else showError(e.message);
+///   else showError('Something went wrong');
 /// }
 /// ```
 ///
@@ -136,8 +136,18 @@ final class PlexException implements Exception {
   /// than reporting it.
   bool get isCancelled => type == PlexErrorType.cancelled;
 
-  /// Shorthand for [PlexErrorType.isAuthError] on [type] — token expired / invalid.
+  /// The server refused the request, with `401`, `403` or `498`. To know
+  /// whether the token is the reason, ask [isSessionRefused].
   bool get isAuthError => type.isAuthError;
+
+  /// The server answered `401` or `498`: it does not accept the token.
+  /// Connect again, and if that is refused too the user has to sign in.
+  bool get isSessionRefused =>
+      isAuthError && (statusCode == 401 || statusCode == 498);
+
+  /// The server answered `403`: it does not allow this to the user. The
+  /// token stays good, so do not sign the user out.
+  bool get isForbidden => isAuthError && statusCode == 403;
 
   /// The server refused playback or a transcode because the account needs
   /// a Plex Pass or a Remote Watch Pass ([PlexErrorType.passRequired]).

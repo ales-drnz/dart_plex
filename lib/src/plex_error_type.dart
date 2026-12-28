@@ -70,7 +70,9 @@ enum PlexErrorType {
   /// Anything else.
   unknown;
 
-  /// Whether the error means the saved token is no longer valid.
+  /// Whether the server refused the request: a `401`, a `403` or a `498`.
+  /// [PlexException.isSessionRefused] and [PlexException.isForbidden] tell
+  /// a refused token from a refused permission.
   bool get isAuthError => this == PlexErrorType.auth;
 
   /// Classify an HTTP status code.
