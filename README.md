@@ -1,7 +1,7 @@
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/banner.svg" width="100%" alt="dart_plex. Plex Media Server client for Dart and Flutter."></picture>
 
 <p>
-<a href="https://pub.dev/packages/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_pub.svg" width="95" alt="pub 0.6.0"></picture></a>
+<a href="https://pub.dev/packages/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_pub.svg" width="95" alt="pub 0.6.1"></picture></a>
 <a href="https://plexapi.dev"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_engine.svg" width="128" alt="Plex server 1.43"></picture></a>
 <a href="https://pub.dev/packages/dart_plex/license"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/dart_plex"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
@@ -74,7 +74,7 @@ final albums = await plex.library.allByType(sectionId: '1', type: .album);
 
 ```yaml
 dependencies:
-  dart_plex: ^0.6.0
+  dart_plex: ^0.6.1
 ```
 
 Needs Dart 3.10 or later. Tested against Plex Media Server 1.43.2 and 1.43.6. It has no native code. Android needs the `INTERNET` permission, iOS `NSLocalNetworkUsageDescription` in `Info.plist`, and macOS the `com.apple.security.network.client` entitlement. An Android app that targets SDK 37 also asks the user for `ACCESS_LOCAL_NETWORK`, as [Client and sign-in](https://pub.dev/documentation/dart_plex/latest/topics/Client%20and%20sign-in-topic.html) explains.
@@ -274,7 +274,7 @@ The four packages share one style and work on their own. Together they take a tr
 
 ## Star history
 
-<a href="https://star-history.com/#ales-drnz/mpv_audio_kit&ales-drnz/dart_smb2&ales-drnz/dart_jellyfin&ales-drnz/dart_plex&Date"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/stars.svg" width="100%" alt="GitHub stars on 2026-12-27: mpv_audio_kit 50, dart_smb2 10, dart_jellyfin 2, dart_plex 1"></picture></a>
+<a href="https://star-history.com/#ales-drnz/mpv_audio_kit&ales-drnz/dart_smb2&ales-drnz/dart_jellyfin&ales-drnz/dart_plex&Date"><picture><img src="https://raw.githubusercontent.com/ales-drnz/dart_plex/main/imgs/figures/stars.svg" width="100%" alt="GitHub stars on 2027-01-02: mpv_audio_kit 50, dart_smb2 10, dart_jellyfin 2, dart_plex 1"></picture></a>
 
 ---
 
